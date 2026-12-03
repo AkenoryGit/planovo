@@ -25,7 +25,7 @@ import kotlinx.datetime.LocalDate
 // правила «с даты». Корректировки счёта здесь не правятся (этап 6).
 
 /** Можно ли править операцию в карточке: вхождения правил и разовые — да, корректировки — нет. */
-val Operation.isEditable: Boolean get() = source != OperationSource.ADJUSTMENT
+val Operation.isEditable: Boolean get() = source != OperationSource.ADJUSTMENT && source != OperationSource.CUSHION
 
 val Operation.isRule: Boolean get() = source == OperationSource.RULE
 
@@ -70,14 +70,14 @@ fun Budget.setStatus(op: Operation, status: OpStatus): Change = when (op.source)
         val planned = if (status == OpStatus.PLAN && it.plannedAmount == null) it.amount else it.plannedAmount
         it.copy(status = status, plannedAmount = planned)
     }
-    OperationSource.ADJUSTMENT -> Change()
+    OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
 }
 
 /** Статус операции по данным [this] (а не по, возможно, устаревшей операции с экрана). */
 fun Budget.currentStatus(op: Operation): OpStatus = when (op.source) {
     OperationSource.RULE -> edits.firstOrNull { it.ruleId == op.sourceId && it.originalDate == op.nominalDate }?.status ?: OpStatus.PLAN
     OperationSource.ONE_OFF -> oneOffOf(op)?.status ?: op.status
-    OperationSource.ADJUSTMENT -> op.status
+    OperationSource.ADJUSTMENT, OperationSource.CUSHION -> op.status
 }
 
 /** «Прошло как в плане» одним касанием: план → факт, факт → обратно в план (по текущим данным). */
@@ -88,7 +88,7 @@ fun Budget.toggleDone(op: Operation): Change =
 fun Budget.move(op: Operation, date: LocalDate): Change = when (op.source) {
     OperationSource.RULE -> editOccurrence(op) { it.copy(newDate = date) }
     OperationSource.ONE_OFF -> editOneOff(op) { it.copy(date = date) }
-    OperationSource.ADJUSTMENT -> Change()
+    OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
 }
 
 /** Сумма только этого раза. У запланированной разовой план меняется вместе с суммой. */
@@ -97,13 +97,13 @@ fun Budget.setAmount(op: Operation, amount: Money): Change = when (op.source) {
     OperationSource.ONE_OFF -> editOneOff(op) {
         it.copy(amount = amount, plannedAmount = if (it.status == OpStatus.PLAN) amount else it.plannedAmount)
     }
-    OperationSource.ADJUSTMENT -> Change()
+    OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
 }
 
 fun Budget.setNote(op: Operation, note: String): Change = when (op.source) {
     OperationSource.RULE -> editOccurrence(op) { it.copy(note = note.trim()) }
     OperationSource.ONE_OFF -> editOneOff(op) { it.copy(note = note.trim()) }
-    OperationSource.ADJUSTMENT -> Change()
+    OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
 }
 
 /** Сменить статью разовой операции (у регулярной статья меняется в правиле, этап 5). */
@@ -230,6 +230,7 @@ fun Budget.delete(op: Operation): Change = when (op.source) {
             changeOf(rule, rule.removeFrom(nominal, edits)) + Change(oneOffs = factsToOneOffs(rule, facts))
         }
     }
+    OperationSource.CUSHION -> if (cushionMoves.any { it.id == op.sourceId }) Change(cushionMoves = mapOf(op.sourceId to null)) else Change()
     OperationSource.ADJUSTMENT -> Change()
 }
 

@@ -23,7 +23,7 @@ object History {
     fun items(change: Change, budget: Budget, money: (Money) -> String): List<String> {
         val total = change.rules.size + change.edits.size + change.oneOffs.size + change.sections.size +
             change.categories.size + change.purchases.size + change.adjustments.size + change.earners.size + change.calendar.size +
-            change.debts.size
+            change.debts.size + change.cushionMoves.size
         if (total > BULK) return listOf("Данные целиком: $total ${Words.plural(total, "запись", "записи", "записей")}")
         val out = ArrayList<String>()
         fun category(id: Long) = budget.categories.firstOrNull { it.id == id }
@@ -83,6 +83,16 @@ object History {
             out += if (d == null) "Удалён долг" else "Долг «${category(d.categoryId)?.name ?: "долг"}»: ${money(d.balance)} на ${Words.short(d.date)}"
         }
         change.cushion?.let { out += "Подушка: ${money(it.amount)}" }
+        for ((_, m) in change.cushionMoves) {
+            out += when {
+                m == null -> "Удалено движение подушки"
+                m.taken -> "Из подушки ${money(m.amount)} на ${Words.short(m.date)}"
+                else -> "В подушку ${money(-m.amount)} на ${Words.short(m.date)}"
+            }
+        }
+        change.path?.let { p ->
+            if (p.rank > 0) out += "Ранг ${p.rank}" + (p.rankDate?.let { " с ${Words.short(it)}" } ?: "")
+        }
         for ((_, c) in change.categories) {
             out += when {
                 c == null -> "Удалена статья"

@@ -43,6 +43,8 @@ data class DebtPlan(
     val interest: Money,
     val next: DebtPayment?,
     val points: List<DebtPayment>,
+    /** Платежи плана после сегодня по день закрытия (этап 17: переплата = они минус остаток сейчас). */
+    val ahead: Money = Money.ZERO,
 ) {
     val closed: Boolean get() = now == Money.ZERO
 
@@ -72,7 +74,7 @@ data class Goals(
     val cushion: Cushion,
     val levels: List<LevelState>,
 ) {
-    val loans: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.LOAN }
+    val loans: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
     val mortgages: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.MORTGAGE }
     val family: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.FAMILY }
 
@@ -135,7 +137,9 @@ fun Budget.goals(today: LocalDate): Goals {
         }
         .sortedBy { it.category.order }
 
-    val loans = plans.filter { it.debt.kind == DebtKind.LOAN }
+    val loans = plans.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
+    // Подушка сейчас — последняя сверка и движения после неё (этап 15б: «Взять» и «Вернуть»).
+    val cushion = com.akenory.planovo.core.model.Cushion(cushionOn(today), cushion.date)
     val one = cushion.amount >= Goals.LEVEL_ONE_CUSHION
     val two = loans.all { it.closed } && suggestions.none { it.kind == DebtKind.LOAN }
     val three = cushion.amount >= Goals.LEVEL_THREE_CUSHION
@@ -240,6 +244,7 @@ private fun Budget.debtPlan(
         interest = Money(interest),
         next = payments.firstOrNull { it.date > today && (payoff == null || it.date <= payoff) },
         points = points,
+        ahead = Money(payments.filter { it.date > today && (payoff == null || it.date <= payoff) }.sumOf { it.amount.kopecks }),
     )
 }
 

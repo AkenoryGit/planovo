@@ -8,6 +8,9 @@ import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.CalendarDay
 import com.akenory.planovo.core.model.Category
 import com.akenory.planovo.core.model.Cushion
+import com.akenory.planovo.core.model.CushionMove
+import com.akenory.planovo.core.model.CushionReason
+import com.akenory.planovo.core.model.PathState
 import com.akenory.planovo.core.model.Debt
 import com.akenory.planovo.core.model.DebtKind
 import com.akenory.planovo.core.model.Earner
@@ -42,10 +45,14 @@ object PlanovoFile {
     const val FORMAT = "planovo"
 
     /** Самая новая версия, которую это приложение читает и пишет. */
-    const val VERSION = 2
+    const val VERSION = 3
 
-    /** Версия файла для бюджета: 2 — если есть данные «Целей». */
-    fun versionFor(budget: Budget): Int = if (budget.debts.isNotEmpty() || budget.cushion != Cushion()) 2 else 1
+    /** Версия файла для бюджета: 3 — Путь (ранг, движения подушки, договор кредита); 2 — данные «Целей». */
+    fun versionFor(budget: Budget): Int = when {
+        budget.cushionMoves.isNotEmpty() || budget.path != PathState() || budget.debts.any { it.usesV3() } -> 3
+        budget.debts.isNotEmpty() || budget.cushion != Cushion() -> 2
+        else -> 1
+    }
 
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
@@ -166,6 +173,9 @@ internal data class FileDto(
     /** «Цели» (версия 2): долги и подушка. */
     val debts: List<DebtDto> = emptyList(),
     val cushion: CushionDto? = null,
+    /** Путь (версия 3): движения подушки, ранг и срок «подумать». */
+    val cushionMoves: List<CushionMoveDto> = emptyList(),
+    val path: PathDto? = null,
 )
 
 @Serializable
@@ -275,10 +285,21 @@ internal data class DebtDto(
     val kind: String = "loan",
     val startBalance: Long? = null,
     val startDate: String? = null,
+    val amount: Long? = null,
+    val issued: String? = null,
+    val months: Int? = null,
+    val payment: Long? = null,
 )
 
 @Serializable
 internal data class CushionDto(val amount: Long, val date: String? = null)
+
+/** amount: + взяли из подушки, − положили; reason: health / breakdown / essential / income / want. */
+@Serializable
+internal data class CushionMoveDto(val id: Long, val date: String, val amount: Long, val reason: String? = null, val note: String = "")
+
+@Serializable
+internal data class PathDto(val rank: Int = 0, val rankDate: String? = null, val coolingDays: Int = PathState.DEFAULT_COOLING)
 
 /** workday = true — рабочий выходной (перенос); иначе праздник или перенесённый выходной. */
 @Serializable
@@ -380,6 +401,8 @@ private fun FileDto.toBudget(): Budget = Budget(
     calendar = calendar.map { it.toModel() },
     debts = debts.map { it.toModel() },
     cushion = cushion?.toModel() ?: Cushion(),
+    cushionMoves = cushionMoves.map { it.toModel() },
+    path = path?.toModel() ?: PathState(),
 )
 
 private fun Budget.toDto(createdAt: String?, source: String?): FileDto = FileDto(
@@ -399,6 +422,8 @@ private fun Budget.toDto(createdAt: String?, source: String?): FileDto = FileDto
     calendar = calendar.map { it.toDto() },
     debts = debts.map { it.toDto() },
     cushion = cushion.takeIf { it != Cushion() }?.toDto(),
+    cushionMoves = cushionMoves.map { it.toDto() },
+    path = path.takeIf { it != PathState() }?.toDto(),
 )
 
 // ——— Записи по одной: общие для файла и журнала изменений ([ChangeCodec]) ———
@@ -522,6 +547,7 @@ private fun debtKind(text: String): DebtKind = when (text) {
     "loan" -> DebtKind.LOAN
     "mortgage" -> DebtKind.MORTGAGE
     "family" -> DebtKind.FAMILY
+    "card" -> DebtKind.CARD
     else -> throw PlanovoFileException("Неизвестный вид долга «$text»")
 }
 
@@ -529,7 +555,11 @@ private fun DebtKind.code() = when (this) {
     DebtKind.LOAN -> "loan"
     DebtKind.MORTGAGE -> "mortgage"
     DebtKind.FAMILY -> "family"
+    DebtKind.CARD -> "card"
 }
+
+/** Долг требует версии 3: кредитка или данные договора. */
+internal fun Debt.usesV3(): Boolean = kind == DebtKind.CARD || amount != null || issued != null || months != null || payment != null
 
 internal fun DebtDto.toModel(): Debt {
     val where = "Долг $id"
@@ -543,6 +573,10 @@ internal fun DebtDto.toModel(): Debt {
         kind = debtKind(kind),
         startBalance = Money(startBalance ?: balance),
         startDate = startDate?.let { date(it, where) } ?: day,
+        amount = amount?.let(::Money),
+        issued = issued?.let { date(it, where) },
+        months = months,
+        payment = payment?.let(::Money),
     )
 }
 
@@ -555,8 +589,38 @@ internal fun Debt.toDto() = DebtDto(
     kind = kind.code(),
     startBalance = startBalance.kopecks.takeIf { startBalance != balance || startDate != date },
     startDate = startDate.toString().takeIf { startBalance != balance || startDate != date },
+    amount = amount?.kopecks,
+    issued = issued?.toString(),
+    months = months,
+    payment = payment?.kopecks,
 )
 
 internal fun CushionDto.toModel() = Cushion(Money(amount), date?.let { date(it, "Подушка") })
 
 internal fun Cushion.toDto() = CushionDto(amount.kopecks, date?.toString())
+
+private fun reason(text: String?): CushionReason? = when (text) {
+    null -> null
+    "health" -> CushionReason.HEALTH
+    "breakdown" -> CushionReason.BREAKDOWN
+    "essential" -> CushionReason.ESSENTIAL
+    "income" -> CushionReason.INCOME
+    "want" -> CushionReason.WANT
+    else -> throw PlanovoFileException("Неизвестная причина «$text»")
+}
+
+internal fun CushionReason.code(): String = when (this) {
+    CushionReason.HEALTH -> "health"
+    CushionReason.BREAKDOWN -> "breakdown"
+    CushionReason.ESSENTIAL -> "essential"
+    CushionReason.INCOME -> "income"
+    CushionReason.WANT -> "want"
+}
+
+internal fun CushionMoveDto.toModel() = CushionMove(id, date(date, "Подушка"), Money(amount), reason(reason), note)
+
+internal fun CushionMove.toDto() = CushionMoveDto(id, date.toString(), amount.kopecks, reason?.code(), note)
+
+internal fun PathDto.toModel() = PathState(rank, rankDate?.let { date(it, "Путь") }, coolingDays)
+
+internal fun PathState.toDto() = PathDto(rank, rankDate?.toString(), coolingDays)

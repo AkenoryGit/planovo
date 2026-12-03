@@ -16,10 +16,11 @@ import kotlinx.serialization.json.Json
  * У текста есть версия [VERSION]: правку из более новой версии приложение не применяет, а просит обновиться.
  * Версия 2 (0.12) — правка с долгами или подушкой «Целей»; остальные правки по-прежнему версии 1, чтобы
  * телефон с прежней версией приложения продолжал обмен, пока «Цели» не трогают.
+ * Версия 3 (этап 15б + 17) — правка с движениями подушки, рангом или договором кредита.
  */
 object ChangeCodec {
     /** Самая новая версия, которую это приложение читает. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
@@ -77,6 +78,9 @@ internal data class ChangeDto(
     val debts: List<DebtDto> = emptyList(),
     val debtsRemoved: List<Long> = emptyList(),
     val cushion: CushionDto? = null,
+    val cushionMoves: List<CushionMoveDto> = emptyList(),
+    val cushionMovesRemoved: List<Long> = emptyList(),
+    val path: PathDto? = null,
 )
 
 @Serializable
@@ -87,7 +91,11 @@ private fun <K, V : Any, D> Map<K, V?>.puts(toDto: (V) -> D): List<D> = values.m
 private fun <K, V> Map<K, V?>.removed(): List<K> = filterValues { it == null }.keys.toList()
 
 private fun Change.toDto() = ChangeDto(
-    v = if (debts.isNotEmpty() || (cushion != null && cushion != Cushion())) 2 else 1,
+    v = when {
+        cushionMoves.isNotEmpty() || path != null || debts.values.any { it?.usesV3() == true } -> 3
+        debts.isNotEmpty() || (cushion != null && cushion != Cushion()) -> 2
+        else -> 1
+    },
     sections = sections.puts { it.toDto() },
     sectionsRemoved = sections.removed(),
     categories = categories.puts { it.toDto() },
@@ -111,6 +119,9 @@ private fun Change.toDto() = ChangeDto(
     debts = debts.puts { it.toDto() },
     debtsRemoved = debts.removed(),
     cushion = cushion?.toDto(),
+    cushionMoves = cushionMoves.puts { it.toDto() },
+    cushionMovesRemoved = cushionMoves.removed(),
+    path = path?.toDto(),
 )
 
 /** Сначала то, что ставится (в прежнем порядке), потом то, что убирается. */
@@ -144,4 +155,6 @@ private fun ChangeDto.toChange() = Change(
     calendar = entries(calendar, calendarRemoved.map(::day), { it.toModel() }) { it.date },
     debts = entries(debts, debtsRemoved, { it.toModel() }) { it.id },
     cushion = cushion?.toModel(),
+    cushionMoves = entries(cushionMoves, cushionMovesRemoved, { it.toModel() }) { it.id },
+    path = path?.toModel(),
 )

@@ -202,8 +202,12 @@ data class Settings(
     val largeOperation: Money = Money.rub(5_000),
 )
 
-/** Вид долга на экране «Цели»: потребкредиты закрываются к уровню 2, ипотеки — к уровню 7, долги родным — отдельно. */
-enum class DebtKind { LOAN, MORTGAGE, FAMILY }
+/**
+ * Вид долга на экране «Цели»: потребкредиты закрываются к уровню 2, ипотеки — к уровню 7, долги родным — отдельно.
+ * [CARD] — кредитка (этап 17): её долг уже внутри «на картах», платежа в плане нет; нужна для переплаты, советов
+ * и ранга «Без долгов».
+ */
+enum class DebtKind { LOAN, MORTGAGE, FAMILY, CARD }
 
 /**
  * Долг (экран «Цели», 0.12): кредит, рассрочка, ипотека или долг родным. Платежи по нему — операции статьи
@@ -221,9 +225,15 @@ data class Debt(
     val kind: DebtKind = DebtKind.LOAN,
     val startBalance: Money = balance,
     val startDate: LocalDate = date,
+    /** Договор (этап 17, по желанию): сумма кредита, дата выдачи, срок в месяцах, платёж по банку. */
+    val amount: Money? = null,
+    val issued: LocalDate? = null,
+    val months: Int? = null,
+    val payment: Money? = null,
 ) {
     init {
         require(!balance.isNegative && !startBalance.isNegative) { "Остаток долга не бывает меньше нуля" }
+        require(months == null || months in 1..600) { "Срок кредита — от 1 до 600 месяцев" }
         require(rate == null || rate in 0..MAX_RATE) { "Ставка — от 0 до 100 %" }
     }
 
@@ -240,6 +250,43 @@ data class Debt(
 data class Cushion(val amount: Money = Money.ZERO, val date: LocalDate? = null) {
     init {
         require(!amount.isNegative) { "Подушка не бывает меньше нуля" }
+    }
+}
+
+/** Зачем взяли из подушки (этап 15б): первые четыре — сразу; «хочу купить» — после охлаждения. */
+enum class CushionReason { HEALTH, BREAKDOWN, ESSENTIAL, INCOME, WANT }
+
+/**
+ * Движение подушки (этап 15б): [amount] больше нуля — взяли (деньги пришли на карты), меньше — положили в подушку
+ * (возврат или пополнение). На «на картах» влияет, в доходы и расходы отчётов не входит. Дата позже сегодня — план
+ * (возврат по темпу). [reason] — только у «взяли».
+ */
+data class CushionMove(
+    val id: Long,
+    val date: LocalDate,
+    val amount: Money,
+    val reason: CushionReason? = null,
+    val note: String = "",
+) {
+    init {
+        require(amount != Money.ZERO) { "Движение подушки — не ноль" }
+    }
+
+    val taken: Boolean get() = amount > Money.ZERO
+}
+
+/**
+ * Путь семьи (этап 15б): достигнутый ранг 0–10 и когда; хранится, а не вычисляется — взятая подушка его не снимает.
+ * [coolingDays] — «подумать» перед «хочу купить» из подушки (общий для семьи, по умолчанию 7 дней).
+ */
+data class PathState(val rank: Int = 0, val rankDate: LocalDate? = null, val coolingDays: Int = DEFAULT_COOLING) {
+    init {
+        require(rank in 0..10) { "Ранг — от 0 до 10" }
+        require(coolingDays in 0..90) { "Срок на подумать — от 0 до 90 дней" }
+    }
+
+    companion object {
+        const val DEFAULT_COOLING = 7
     }
 }
 
@@ -267,6 +314,10 @@ data class Budget(
     /** Долги для экрана «Цели»: не больше одного на статью. */
     val debts: List<Debt> = emptyList(),
     val cushion: Cushion = Cushion(),
+    /** Движения подушки (этап 15б). */
+    val cushionMoves: List<CushionMove> = emptyList(),
+    /** Ранг семьи и срок «подумать» (этап 15б). */
+    val path: PathState = PathState(),
 ) {
     private val sectionById by lazy { sections.associateBy { it.id } }
     private val categoryById by lazy { categories.associateBy { it.id } }

@@ -28,6 +28,8 @@ fun Budget.snapshot(): Change = Change(
     calendar = calendar.associateBy { it.date },
     debts = debts.associateBy { it.id },
     cushion = cushion,
+    cushionMoves = cushionMoves.associateBy { it.id },
+    path = path,
 )
 
 /**
@@ -35,7 +37,8 @@ fun Budget.snapshot(): Change = Change(
  * счёт и настройки не дал бы — они не меняются, а у снимка они должны быть: новый телефон берёт их отсюда.
  */
 fun Budget.snapshotKeys(): List<String> =
-    (snapshot().records(this).keys + listOf(RecordKey.ACCOUNT, RecordKey.HORIZON, RecordKey.MINIMUM, RecordKey.LARGE_OPERATION, RecordKey.CUSHION))
+    (snapshot().records(this).keys + listOf(RecordKey.ACCOUNT, RecordKey.HORIZON, RecordKey.MINIMUM, RecordKey.LARGE_OPERATION, RecordKey.CUSHION) +
+        (if (path != com.akenory.planovo.core.model.PathState()) listOf(RecordKey.PATH) else emptyList()))
         .distinct()
 
 /**
@@ -66,6 +69,8 @@ fun Budget.diffTo(target: Budget): Change {
         calendar = diff(calendar, target.calendar) { it.date },
         debts = diff(debts, target.debts) { it.id },
         cushion = target.cushion.takeIf { it != cushion },
+        cushionMoves = diff(cushionMoves, target.cushionMoves) { it.id },
+        path = target.path.takeIf { it != path },
     )
 }
 

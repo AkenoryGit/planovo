@@ -35,6 +35,7 @@ object RecordKey {
     fun earner(id: Long) = "earner:$id"
     fun calendar(date: LocalDate) = "calendar:$date"
     fun debt(id: Long) = "debt:$id"
+    fun cushionMove(id: Long) = "cushionMove:$id"
 
     /** Дата и сумма на старте и лимиты — одной записью: меняются вместе. */
     const val ACCOUNT = "account"
@@ -44,6 +45,9 @@ object RecordKey {
 
     /** Подушка «Целей»: сумма и дата — одной записью. */
     const val CUSHION = "cushion"
+
+    /** Ранг семьи и срок «подумать» (этап 15б) — одной записью. */
+    const val PATH = "path"
 }
 
 /**
@@ -67,12 +71,14 @@ fun Change.records(before: Budget): Map<String, Boolean> {
     put(earners, RecordKey::earner)
     put(calendar, RecordKey::calendar)
     put(debts, RecordKey::debt)
+    put(cushionMoves, RecordKey::cushionMove)
     val removedRules = rules.filterValues { it == null }.keys
     if (removedRules.isNotEmpty()) {
         (before.edits.map { it.key } + edits.keys).filter { it.ruleId in removedRules }.forEach { out[RecordKey.edit(it)] = true }
     }
     account?.let { if (it != before.account) out[RecordKey.ACCOUNT] = false }
     cushion?.let { if (it != before.cushion) out[RecordKey.CUSHION] = false }
+    path?.let { if (it != before.path) out[RecordKey.PATH] = false }
     settings?.let { s ->
         val old = before.settings
         if (s.horizonMonths != old.horizonMonths) out[RecordKey.HORIZON] = false
@@ -102,6 +108,8 @@ fun Change.only(keys: Set<String>): Change {
         calendar = calendar.filterKeys { RecordKey.calendar(it) in keys },
         debts = debts.filterKeys { RecordKey.debt(it) in keys },
         cushion = cushion.takeIf { RecordKey.CUSHION in keys },
+        cushionMoves = cushionMoves.filterKeys { RecordKey.cushionMove(it) in keys },
+        path = path.takeIf { RecordKey.PATH in keys },
     )
 }
 

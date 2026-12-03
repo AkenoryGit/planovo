@@ -1,0 +1,207 @@
+package com.akenory.planovo.core.calc
+
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.CushionReason
+import com.akenory.planovo.core.model.DebtKind
+import com.akenory.planovo.core.plusDays
+import com.akenory.planovo.core.text.Words
+import kotlinx.datetime.LocalDate
+
+// «Путь» (этап 15б, доски «Путь v2 — маленькие шаги», «Ранги», «Главная с рангом», «Подушка»): ранги 0–10 по лестнице
+// «Целей», шаги до следующего ранга (кубики по 1–2 месяца), победы и «старые задачи». Ранг хранится
+// ([com.akenory.planovo.core.model.PathState]): взятая подушка его не снимает — появляется задача «вернуть подушку»,
+// и пока она не закрыта, рост на паузе.
+
+/** Ранги (набор названий «Люди», выбран 03.12): номер — индекс. */
+object Ranks {
+    const val MAX = 10
+
+    val NAMES = listOf(
+        "Новичок", "Хозяин бюджета", "Без долгов", "Под защитой", "Уверенный", "Обеспеченный",
+        "Состоятельный", "Хозяин дома", "Работа для души", "Независимый", "Свободный",
+    )
+
+    /** Условие ранга — коротко, для списка рангов. */
+    val CONDITIONS = listOf(
+        "ведём бюджет",
+        "подушка 100 тыс., без новых долгов",
+        "закрыты потребкредиты и кредитки",
+        "подушка на 3–6 месяцев",
+        "копилки на отдых, 10 % — в накопления",
+        "+100 тыс. в месяц на вещи",
+        "+100 тыс. в месяц на машину",
+        "ипотеки закрыты",
+        "накопления дают половину расходов",
+        "накопления покрывают все расходы",
+        "накопления дают ~440 тыс. в месяц",
+    )
+
+    fun name(rank: Int): String = NAMES[rank.coerceIn(0, MAX)]
+
+    /** Подушка, которую ранг держит: от 1-го — 100 тыс., от 3-го — 1,1 млн. Меньше — задача «вернуть подушку». */
+    fun cushionNorm(rank: Int): Money = when {
+        rank >= 3 -> Goals.LEVEL_THREE_CUSHION
+        rank >= 1 -> Goals.LEVEL_ONE_CUSHION
+        else -> Money.ZERO
+    }
+}
+
+/** На чём сейчас фокус: подушка, долги, подушка на 3–6 месяцев, дальше — накопления (их отмечают сами). */
+enum class PathFocus { CUSHION, DEBTS, BIG_CUSHION, SAVINGS }
+
+/** «Старая задача»: ранг остаётся, но пока её не закрыть, следующий не откроется. */
+sealed interface PathTask {
+    /** Подушка меньше нормы ранга: вернуть [need]. */
+    data class ReturnCushion(val need: Money) : PathTask
+
+    /** После «Без долгов» снова есть кредит: закрыть [names]. */
+    data class CloseDebts(val names: List<String>, val left: Money) : PathTask
+}
+
+/** Победа: закрыт кредит, подушка сработала. [date] — когда (null — не знаем). */
+data class Victory(val title: String, val date: LocalDate?)
+
+/**
+ * Шаги до следующего ранга: [done] из [total] кубиков по [size]; [left] — сколько осталось деньгами;
+ * [nextWin] — ближайшая победа на этом отрезке («через 2 платежа: кредит на ремонт»).
+ */
+data class PathSteps(val done: Int, val total: Int, val size: Money, val left: Money, val nextWin: String? = null) {
+    val fraction: Float get() = if (total == 0) 1f else done.toFloat() / total
+}
+
+/**
+ * Путь семьи на сегодня. [rank] — достигнутый (хранится); [reached] — что дают условия сейчас (1–3 считаются сами);
+ * [levelUp] — новый ранг, который пора отпраздновать (условия выполнены, а ранг ещё не записан, и пауз нет).
+ * [cushion] — в подушке сейчас (последняя сверка ± движения после неё), [norm] — сколько держит ранг.
+ */
+data class PathView(
+    val today: LocalDate,
+    val rank: Int,
+    val rankDate: LocalDate?,
+    val reached: Int,
+    val focus: PathFocus,
+    val steps: PathSteps?,
+    val tasks: List<PathTask>,
+    val victories: List<Victory>,
+    val cushion: Money,
+    val norm: Money,
+    val levelUp: Int?,
+) {
+    val name: String get() = Ranks.name(rank)
+    val next: Int? get() = (rank + 1).takeIf { it <= Ranks.MAX }
+
+    /** Рост на паузе: есть «старые задачи». */
+    val paused: Boolean get() = tasks.isNotEmpty()
+
+    /** «Ранг 1 из 10 · Хозяин бюджета». */
+    val title: String get() = "Ранг $rank из ${Ranks.MAX} · $name"
+
+    /** «до «Без долгов» — шаг 4 из 17» или пауза. */
+    val stepLine: String?
+        get() {
+            val n = next ?: return null
+            if (paused) return "Рост на паузе: сначала — " + when (val t = tasks.first()) {
+                is PathTask.ReturnCushion -> "вернуть подушку"
+                is PathTask.CloseDebts -> "закрыть новый кредит"
+            }
+            val s = steps ?: return "до «${Ranks.name(n)}»: ${Ranks.CONDITIONS[n]}"
+            return "до «${Ranks.name(n)}» — шаг ${minOf(s.done + 1, s.total)} из ${s.total}"
+        }
+}
+
+/** Сколько в подушке на конец дня [day]: последняя сверка и движения после неё (не раньше сверки). */
+fun Budget.cushionOn(day: LocalDate): Money {
+    val anchor = cushion.date
+    val moved = cushionMoves.filter { (anchor == null || it.date > anchor) && it.date <= day }.sumOf { it.amount.kopecks }
+    return maxOf(Money.ZERO, cushion.amount - Money(moved))
+}
+
+/** Путь на [today]. [goals] — уже посчитанные «Цели» (их долги и подушка). */
+fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
+    val cushionNow = cushionOn(today)
+    val loans = goals.debts.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
+    val openLoans = loans.filter { !it.closed }
+    val noLoans = openLoans.isEmpty() && goals.suggestions.none { it.kind == DebtKind.LOAN }
+    val one = cushionNow >= Goals.LEVEL_ONE_CUSHION
+    val three = cushionNow >= Goals.LEVEL_THREE_CUSHION
+    val reached = when {
+        one && noLoans && three -> 3
+        one && noLoans -> 2
+        one -> 1
+        else -> 0
+    }
+    val rank = path.rank
+    val norm = Ranks.cushionNorm(rank)
+    val tasks = buildList {
+        if (cushionNow < norm) add(PathTask.ReturnCushion(norm - cushionNow))
+        if (rank >= 2 && openLoans.isNotEmpty()) add(PathTask.CloseDebts(openLoans.map { it.name }, Money(openLoans.sumOf { it.now.kopecks })))
+    }
+    val levelUp = if (tasks.isEmpty() && reached > rank) rank + 1 else null
+
+    val target = maxOf(rank, if (levelUp != null) levelUp else rank) + 1
+    val focus = when {
+        target <= 1 -> PathFocus.CUSHION
+        target == 2 -> PathFocus.DEBTS
+        target == 3 -> PathFocus.BIG_CUSHION
+        else -> PathFocus.SAVINGS
+    }
+    val steps = when (focus) {
+        PathFocus.CUSHION -> cushionSteps(cushionNow, Money.ZERO, Goals.LEVEL_ONE_CUSHION, cushionPace(today))
+        PathFocus.BIG_CUSHION -> cushionSteps(cushionNow, Goals.LEVEL_ONE_CUSHION, Goals.LEVEL_THREE_CUSHION, cushionPace(today))
+        PathFocus.DEBTS -> debtSteps(loans, today)
+        PathFocus.SAVINGS -> null
+    }
+
+    val victories = buildList {
+        goals.debts.filter { it.closed }.forEach { add(Victory("Закрыт «${it.name}»", it.payoff ?: it.lastPayment)) }
+        cushionMoves.filter { it.taken && it.reason != null && it.reason != CushionReason.WANT && it.date <= today }
+            .forEach { add(Victory("Подушка сработала: обошлись без кредита", it.date)) }
+        if (rank > 0) add(Victory("Ранг «${Ranks.name(rank)}»", path.rankDate))
+    }.sortedByDescending { it.date }
+
+    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp)
+}
+
+/** Сколько в месяц уходит в подушку по плану (возврат или пополнение за ближайшие 90 дней). */
+private fun Budget.cushionPace(today: LocalDate): Money {
+    val until = today.plusDays(90)
+    val put = -cushionMoves.filter { !it.taken && it.date > today && it.date <= until }.sumOf { it.amount.kopecks }
+    return Money(put / 3)
+}
+
+/** Размер кубика: темп в месяц, округлённый до 10, 50 или 100 тыс.; без темпа — [fallback]. */
+internal fun stepSize(pace: Money, fallback: Money): Money {
+    val p = pace.kopecks
+    if (p <= 0) return fallback
+    val sizes = listOf(10_000L, 50_000L, 100_000L).map { it * 100 }
+    return Money(sizes.firstOrNull { it >= p } ?: sizes.last())
+}
+
+private fun cushionSteps(now: Money, from: Money, to: Money, pace: Money): PathSteps {
+    val span = (to - from).kopecks
+    var size = stepSize(pace, Money.rub(50_000)).kopecks
+    if (span < size * 2) size = Money.rub(10_000).kopecks
+    val total = ((span + size - 1) / size).toInt().coerceAtLeast(1)
+    val done = ((now - from).kopecks.coerceIn(0, span) / size).toInt()
+    return PathSteps(done, total, Money(size), maxOf(Money.ZERO, to - now))
+}
+
+private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
+    if (loans.isEmpty()) return null
+    val start = loans.sumOf { maxOf(it.debt.startBalance, it.now).kopecks }
+    val left = loans.sumOf { it.now.kopecks }
+    // Темп — сколько тела уходит в месяц: платежи ближайших 30 дней по открытым кредитам.
+    val month = today.plusDays(30)
+    val pace = loans.filter { !it.closed }.sumOf { p -> p.points.filter { it.date > today && it.date <= month }.size * (p.next?.amount?.kopecks ?: 0L) }
+    var size = stepSize(Money(pace), Money.rub(100_000)).kopecks
+    if (start < size * 2) size = Money.rub(10_000).kopecks
+    val total = ((start + size - 1) / size).toInt().coerceAtLeast(1)
+    val done = ((start - left) / size).toInt().coerceIn(0, total)
+    val soonest = loans.filter { !it.closed && it.payoff != null }.minByOrNull { it.payoff!! }
+    val win = soonest?.let { p ->
+        val n = p.points.count { it.date > today && it.date <= p.payoff!! }
+        if (n <= 0) null else "через ${Words.payments(n)}: ${p.name}"
+    }
+    return PathSteps(done, total, Money(size), Money(left), win)
+}

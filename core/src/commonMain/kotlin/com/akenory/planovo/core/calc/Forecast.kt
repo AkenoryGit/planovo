@@ -11,7 +11,8 @@ import com.akenory.planovo.core.schedule.occurrences
 import com.akenory.planovo.core.yearMonth
 import kotlinx.datetime.LocalDate
 
-enum class OperationSource { RULE, ONE_OFF, ADJUSTMENT }
+/** Откуда операция; [CUSHION] — движение подушки (этап 15б): на остаток влияет, в доходы и расходы не входит. */
+enum class OperationSource { RULE, ONE_OFF, ADJUSTMENT, CUSHION }
 
 /** Одна операция в ленте — из правила, разовая или корректировка счёта. */
 data class Operation(
@@ -68,6 +69,7 @@ class Forecast(
     private val income = LongArray(dayCount)
     private val expense = LongArray(dayCount)
     private val adjust = LongArray(dayCount)
+    private val moves = LongArray(dayCount)
     private val balance = LongArray(dayCount)
 
     init {
@@ -76,6 +78,10 @@ class Forecast(
             val i = op.date.epochDay - firstDay
             if (i < 0 || i >= dayCount || op.status == OpStatus.SKIPPED) continue
             if (op.kind == SectionKind.INCOME) income[i] += op.amount.kopecks else expense[i] += op.amount.kopecks
+        }
+        for (m in budget.cushionMoves) {
+            val i = m.date.epochDay - firstDay
+            if (i in 1 until dayCount) moves[i] += m.amount.kopecks
         }
         // Корректировка (ТЗ 4.6) — якорь: на конец своего дня остаток равен сумме из банка, что бы ни
         // поменяли в днях до неё. Её операция — разница с расчётом без неё. Одна на день: берём последнюю.
@@ -89,13 +95,13 @@ class Forecast(
         if (dayCount > 0) {
             // Остаток дня старта — введённая сумма: его операции уже в ней учтены.
             for (i in 0 until dayCount) {
-                val raw = if (i == 0) budget.account.startBalance.kopecks else balance[i - 1] + income[i] - expense[i]
+                val raw = if (i == 0) budget.account.startBalance.kopecks else balance[i - 1] + income[i] - expense[i] + moves[i]
                 val anchor = anchors[i]
                 balance[i] = anchor?.actual?.kopecks ?: raw
                 adjust[i] = balance[i] - raw
             }
         }
-        operations = (planned + adjustmentOperations(anchors))
+        operations = (planned + adjustmentOperations(anchors) + cushionOperations())
             .sortedWith(compareBy({ it.date }, { it.source }, { it.sourceId }))
     }
 
@@ -202,6 +208,24 @@ class Forecast(
                 sourceId = adj.id,
                 title = "Сверка с банком",
                 note = adj.note,
+            )
+        }
+
+    /** Движения подушки — операциями без статьи: «Из подушки» (+) и «В подушку» (−); позже сегодня — план. */
+    private fun cushionOperations(): List<Operation> =
+        budget.cushionMoves.filter { it.date <= horizonEnd }.map { m ->
+            val counted = m.date.epochDay - firstDay in 1 until dayCount
+            Operation(
+                date = m.date,
+                amount = m.amount.abs(),
+                effect = if (counted) m.amount else Money.ZERO,
+                categoryId = null,
+                kind = null,
+                status = if (m.date > today) OpStatus.PLAN else OpStatus.FACT,
+                source = OperationSource.CUSHION,
+                sourceId = m.id,
+                title = if (m.taken) "Из подушки" else "В подушку",
+                note = m.note,
             )
         }
 

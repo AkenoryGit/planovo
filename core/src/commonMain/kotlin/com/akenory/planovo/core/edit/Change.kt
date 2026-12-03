@@ -5,6 +5,8 @@ import com.akenory.planovo.core.model.Adjustment
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.CalendarDay
 import com.akenory.planovo.core.model.Cushion
+import com.akenory.planovo.core.model.CushionMove
+import com.akenory.planovo.core.model.PathState
 import com.akenory.planovo.core.model.Debt
 import com.akenory.planovo.core.model.Earner
 import com.akenory.planovo.core.model.Ids
@@ -48,12 +50,16 @@ data class Change(
     val debts: Map<Long, Debt?> = emptyMap(),
     /** Новая подушка; null — не меняется. */
     val cushion: Cushion? = null,
+    /** Движения подушки (этап 15б). */
+    val cushionMoves: Map<Long, CushionMove?> = emptyMap(),
+    /** Новый ранг и срок «подумать»; null — не меняются. */
+    val path: PathState? = null,
 ) {
     val isEmpty: Boolean
         get() = rules.isEmpty() && edits.isEmpty() && oneOffs.isEmpty() &&
             sections.isEmpty() && categories.isEmpty() && purchases.isEmpty() && adjustments.isEmpty() &&
             account == null && settings == null && earners.isEmpty() && calendar.isEmpty() &&
-            debts.isEmpty() && cushion == null
+            debts.isEmpty() && cushion == null && cushionMoves.isEmpty() && path == null
 
     /** Сначала эта правка, потом [other]; по одному ключу побеждает более поздняя. */
     operator fun plus(other: Change): Change = Change(
@@ -70,6 +76,8 @@ data class Change(
         calendar + other.calendar,
         debts + other.debts,
         other.cushion ?: cushion,
+        cushionMoves + other.cushionMoves,
+        other.path ?: path,
     )
 }
 
@@ -92,6 +100,8 @@ fun Budget.apply(change: Change): Budget {
         calendar = merge(calendar, change.calendar) { it.date }.sortedBy { it.date },
         debts = merge(debts, change.debts) { it.id },
         cushion = change.cushion ?: cushion,
+        cushionMoves = merge(cushionMoves, change.cushionMoves) { it.id },
+        path = change.path ?: path,
     )
 }
 
@@ -137,6 +147,8 @@ fun Budget.inverse(change: Change): Change {
         calendar = change.calendar.keys.associateWith { date -> calendar.firstOrNull { it.date == date } },
         debts = change.debts.keys.associateWith { id -> debts.firstOrNull { it.id == id } },
         cushion = cushion.takeIf { change.cushion != null },
+        cushionMoves = change.cushionMoves.keys.associateWith { id -> cushionMoves.firstOrNull { it.id == id } },
+        path = path.takeIf { change.path != null },
     )
 }
 
@@ -166,3 +178,4 @@ fun Budget.changeOf(original: Rule, result: RuleChange): Change {
 @Suppress("UnusedReceiverParameter") internal fun Budget.nextAdjustmentId(): Long = Ids.next()
 @Suppress("UnusedReceiverParameter") internal fun Budget.nextEarnerId(): Long = Ids.next()
 @Suppress("UnusedReceiverParameter") internal fun Budget.nextDebtId(): Long = Ids.next()
+@Suppress("UnusedReceiverParameter") internal fun Budget.nextMoveId(): Long = Ids.next()
