@@ -137,7 +137,8 @@ jobs:
             exit $tests
           fi
           ls app/build/screens | wc -l
-          if [ "${{ github.event_name }}" = "push" ]; then
+          # По кнопке (Run workflow) — тоже: иначе снимки проверочной сборки этапа не посмотреть.
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             (
               set -e
               WT="$RUNNER_TEMP/ci-screens"
