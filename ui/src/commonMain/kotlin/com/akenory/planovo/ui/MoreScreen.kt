@@ -101,11 +101,10 @@ fun MoreScreen(
         SectionTitle("Данные")
         DataLine("На старте, ${Fmt.date(s.startDate)}", s.startBalance.format(), money = true)
         DataLine("Лимиты кредиток", budget.account.creditLimit.format(), money = true)
-        DataLine("Регулярных", "${s.rules}")
-        DataLine("Изменённых вхождений", "${s.edits}")
-        DataLine("Разовых операций", "${s.operations}")
+        // Этап 15а: без служебных счётчиков (изменённые вхождения и т. п.) — только то, что понятно без пояснений.
+        DataLine("Регулярных · разовых", "${s.rules} · ${s.operations}")
         DataLine("Разделов · статей", "${s.sections} · ${s.categories}")
-        DataLine("Корректировок счёта", "${s.adjustments}" + (s.lastAdjustment?.let { " · последняя ${Fmt.date(it)}" } ?: ""))
+        DataLine("Последняя сверка с банком", s.lastAdjustment?.let { Fmt.date(it) } ?: "не было")
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

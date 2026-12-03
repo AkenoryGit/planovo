@@ -43,12 +43,10 @@ fun LoadSummary(p: PendingLoad, modifier: Modifier = Modifier) {
         if (made.isNotEmpty()) Text("Сделан: $made", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         Text("Что в файле", style = MaterialTheme.typography.labelLarge, color = n.pencil, modifier = Modifier.padding(top = 10.dp))
         DataLine("На старте, ${Fmt.date(s.startDate)}", s.startBalance.format(), money = true)
-        DataLine("Регулярных", "${s.rules}")
-        DataLine("Изменённых вхождений", "${s.edits}")
-        DataLine("Разовых операций", "${s.operations}")
+        DataLine("Регулярных · разовых", "${s.rules} · ${s.operations}")
         DataLine("Разделов · статей", "${s.sections} · ${s.categories}")
         DataLine("Покупок", "${s.purchases}")
-        DataLine("Корректировок счёта", "${s.adjustments}" + (s.lastAdjustment?.let { " · последняя ${Fmt.date(it)}" } ?: ""))
+        DataLine("Сверок с банком", "${s.adjustments}" + (s.lastAdjustment?.let { " · последняя ${Fmt.date(it)}" } ?: ""))
         if (s.calendarDays == 0) {
             Text(
                 "Праздников в файле нет — возьму встроенный производственный календарь РФ 2026–2028.",

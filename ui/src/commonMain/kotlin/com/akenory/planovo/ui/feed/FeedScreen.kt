@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -134,6 +135,8 @@ fun FeedScreen(
     val today = state.today
     var picking by rememberSaveable { mutableStateOf(false) }
     var movingSelection by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching) { searching = false }
 
     val actions = remember(editor, nav) {
         OpActions(
@@ -165,6 +168,10 @@ fun FeedScreen(
     // Лента или сетка месяца со своей шапкой; на развёрнутом Fold справа — карточка дня (разворот тетради).
     val list: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize().paper(rememberStillPaper())) {
+            if (searching) {
+                FeedSearch(forecast, onOpen = actions.open, onClose = { searching = false })
+                return@Column
+            }
             if (nav.selection.isNotEmpty()) {
                 SelectionBar(
                     count = nav.selection.size,
@@ -180,7 +187,7 @@ fun FeedScreen(
                     },
                 )
             } else {
-                FeedHeader(monthView, onMonthView, onPickDate = { picking = true })
+                FeedHeader(monthView, onMonthView, onPickDate = { picking = true }, onSearch = { searching = true })
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             if (monthView) MonthView(feed, budget, today, nav, showDetails = !wide, actions = actions)
@@ -273,16 +280,17 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onMove: () -> Unit, on
 
 /**
  * Шапка ленты по макету C: «Лента / Месяц» — крупные слова Caveat, выбранное чернилами с красной волной,
- * справа — переход к дате в рамке.
+ * справа — поиск (этап 15а) и переход к дате в рамке.
  */
 @Composable
-private fun FeedHeader(monthView: Boolean, onMonthView: (Boolean) -> Unit, onPickDate: () -> Unit) {
+private fun FeedHeader(monthView: Boolean, onMonthView: (Boolean) -> Unit, onPickDate: () -> Unit, onSearch: () -> Unit) {
     MarginRow(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 HeaderWord("Лента", !monthView) { onMonthView(false) }
                 HeaderWord("Месяц", monthView) { onMonthView(true) }
             }
+            InkIconButton(Icons.Filled.Search, contentDescription = "Поиск по ленте", onClick = onSearch)
             InkIconButton(Icons.Filled.DateRange, contentDescription = "Перейти к дате", onClick = onPickDate)
         }
     }

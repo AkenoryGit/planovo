@@ -249,11 +249,11 @@ class EditsTest {
         assertEquals(d("2026-10-31"), c.date)
         assertEquals(rub(-5_000), c.after!! - c.before!!)
         assertTrue(c.balanceChanged)
-        assertTrue(c.text().startsWith("Остаток 31.10: "), c.text())
-        assertTrue(c.short()!!.startsWith("дно ") || c.short()!!.startsWith("остаток 31.10: "), c.short())
+        assertTrue(c.text().startsWith("К концу октября — на 5") && "меньше" in c.text(), c.text())
+        assertTrue(c.short()!!.startsWith("самый низкий остаток — на ") || c.short()!!.startsWith("к концу октября — на "), c.short())
         val none = f.consequence(Change(), loan.date)
         assertNull(none.short())
-        assertEquals("Остаток 31.10 без изменений · дно без изменений", none.text())
+        assertEquals("Прогноз не изменится.", none.text())
     }
 
     @Test

@@ -99,6 +99,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.akenory.planovo.core.model.stats
+import com.akenory.planovo.core.calc.monthResults
+import com.akenory.planovo.ui.feed.FeedSearch
+import com.akenory.planovo.ui.home.MonthResultsContent
+import com.akenory.planovo.ui.home.WeekContent
+import com.akenory.planovo.ui.components.paper
+import com.akenory.planovo.ui.components.rememberStillPaper
 import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.ui.components.NotebookTabRail
@@ -1256,6 +1262,90 @@ class ScreensTest {
                     result = com.akenory.planovo.core.io.UpdateCheck.Available(newRelease),
                 ),
             )
+        }
+    }
+
+    // ——— Этап 15а: новая главная, подробный вид, неделя, итоги месяца, поиск ———
+
+    @Test
+    fun homeDetailed() = shot("110-home-detailed") {
+        HomeScreen(
+            budget = budget, home = state.home, wide = false, hideAmounts = false, onToggleHide = {},
+            onOpenDate = {}, onAdjust = {}, forecast = forecast, chartRange = ChartRange.M6, detailed = true,
+        )
+    }
+
+    /** 14 ноября: сумма на день (с зарплаты 10.11 до аванса 25.11). */
+    private val november = Forecast(budget, today = LocalDate(2026, 11, 14))
+
+    @Test
+    fun homeDaily() = shot("111-home-daily") {
+        HomeScreen(
+            budget = budget, home = november.home(goals = budget.goals(november.today)), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = november, greetingName = "Паша",
+        )
+    }
+
+    @Test
+    fun homeDailyDark() = shot("111b-dark-home-daily", dark = true) {
+        HomeScreen(
+            budget = budget, home = november.home(), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = november,
+        )
+    }
+
+    @Test
+    fun homeDailyFont200() = shot("111c-font200-home-daily", fontScale = 2f) {
+        HomeScreen(
+            budget = budget, home = november.home(), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = november,
+        )
+    }
+
+    /** 2 ноября: карточка «Октябрь позади» на главной и экран итогов. */
+    private val resultsDay = Forecast(budget, today = LocalDate(2026, 11, 2))
+
+    @Test
+    fun homeResults() = shot("112-home-results") {
+        HomeScreen(
+            budget = budget, home = resultsDay.home(goals = budget.goals(resultsDay.today)), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = resultsDay,
+        )
+    }
+
+    @Composable
+    private fun Results() = MonthResultsContent(
+        budget,
+        resultsDay.monthResults(YearMonth(2026, 10), budget.goals(resultsDay.today)),
+        onDone = {},
+        onOpenReport = {},
+    )
+
+    @Test
+    fun monthResults() = shot("113-month-results") { Page { Results() } }
+
+    @Test
+    fun monthResultsDark() = shot("113b-dark-month-results", dark = true) { Page { Results() } }
+
+    @Test
+    fun monthResultsFont200() = shot("113c-font200-month-results", fontScale = 2f) { Page { Results() } }
+
+    @Composable
+    private fun Week() = WeekContent(Forecast(budget, today = LocalDate(2026, 10, 15)), onMark = {}, onOpen = {}, onAllAsPlanned = {}, onAdjust = {})
+
+    @Test
+    fun week() = shot("114-week") { WidePage { Week() } }
+
+    @Test
+    fun weekDark() = shot("114b-dark-week", dark = true) { WidePage { Week() } }
+
+    @Test
+    fun weekFont200() = shot("114c-font200-week", fontScale = 2f) { WidePage { Week() } }
+
+    @Test
+    fun feedSearch() = shot("115-feed-search") {
+        Column(Modifier.fillMaxSize().paper(rememberStillPaper())) {
+            FeedSearch(forecast, onOpen = {}, onClose = {}, initial = "кредит")
         }
     }
 

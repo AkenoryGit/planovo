@@ -37,6 +37,9 @@ object Words {
         "июле", "августе", "сентябре", "октябре", "ноябре", "декабре",
     )
 
+    /** «ноября» — месяц [month] (1–12) в родительном падеже: «к концу ноября». */
+    fun monthGenitive(month: Int): String = MONTHS_GENITIVE[month - 1]
+
     /** «ноябрь» — название месяца [month] (1–12) строчными, без года. */
     fun monthName(month: Int): String = MONTHS[month - 1]
 

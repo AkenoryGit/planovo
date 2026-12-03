@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import com.akenory.planovo.core.calc.notable
+import com.akenory.planovo.ui.components.MoreLink
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -367,9 +369,17 @@ private fun SectionTable(budget: Budget, report: MonthReport, s: SectionPlanFact
         SectionTitle(s.section.name) {
             DifferenceText(report, s.isIncome, s.planToDate, s.difference, MoneyText.caption.copy(fontWeight = FontWeight.Medium))
         }
-        s.lines.forEach { line ->
+        // Этап 15а: без шума — только заметные отклонения (от 500 ₽ и 5 %), остальное — «ещё N статей как в плане»
+        // по касанию. Будущий месяц — только план: показываем всё.
+        var all by rememberSaveable(s.section.id) { mutableStateOf(false) }
+        val future = report.state == MonthState.FUTURE
+        val (shown, calm) = s.lines.partition { line -> future || all || line.notable || line.subs.any { it.notable } }
+        shown.forEach { line ->
             LineRow(budget, report, s.isIncome, line, sub = false) { onOpen(line.categoryId) }
             line.subs.forEach { sub -> LineRow(budget, report, s.isIncome, sub, sub = true) { onOpen(sub.categoryId) } }
+        }
+        if (calm.isNotEmpty()) {
+            MoreLink("ещё ${calm.size} ${Words.plural(calm.size, "статья", "статьи", "статей")} как в плане", onClick = { all = true })
         }
     }
 }
