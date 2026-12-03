@@ -41,7 +41,7 @@ object CsvExport {
             rows += listOf(
                 Words.date(op.date),
                 text(categoryId?.let { budget.sectionOf(it).name } ?: ""),
-                text(root?.name ?: (if (op.source == OperationSource.ADJUSTMENT) "Корректировка счёта" else "")),
+                text(root?.name ?: (if (op.source == OperationSource.ADJUSTMENT) "Сверка с банком" else "")),
                 text(category?.takeIf { it.parentId != null }?.name ?: ""),
                 text(op.title),
                 number(amount),

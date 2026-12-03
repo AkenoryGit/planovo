@@ -1,0 +1,135 @@
+package com.akenory.planovo.core.calc
+
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.OpStatus
+import com.akenory.planovo.core.model.Rule
+import com.akenory.planovo.core.model.Schedule
+import com.akenory.planovo.core.model.SectionKind
+import com.akenory.planovo.core.plusDays
+import com.akenory.planovo.core.yearMonth
+import kotlinx.datetime.LocalDate
+
+// Сумма на день (этап 15а, решение 03.12): сколько из плана повседневных трат осталось до следующего дохода,
+// делённое на дни. Повседневное — статьи раздела «Повседневные» (еда, транспорт и т. п.): без разовых покупок и
+// обязательных платежей, а внутри раздела — без ежегодных событий (день рождения) и запланированных разовых.
+
+/** Раздел повседневных трат узнаём по названию: «Повседневные» — в таблице «Финансы по дням» и в новом бюджете. */
+fun Budget.everydayCategoryIds(): Set<Long> {
+    val sectionIds = sections
+        .filter { it.kind == SectionKind.EXPENSE && it.name.contains("повседнев", ignoreCase = true) }
+        .mapTo(HashSet()) { it.id }
+    if (sectionIds.isEmpty()) return emptySet()
+    return categories.filter { it.sectionId in sectionIds }.mapTo(HashSet()) { it.id }
+}
+
+/**
+ * Что из повседневного входит в сумму на день. Регулярные — конверт плана (кроме ежегодных: это события);
+ * отмеченная «прошло» регулярная или трата без плана — потрачено. Запланированная разовая и покупка — не входят.
+ */
+internal class EverydayFilter(private val forecast: Forecast) {
+    private val budget = forecast.budget
+    val ids: Set<Long> = budget.everydayCategoryIds()
+    private val rules: Map<Long, Rule> = budget.rules.associateBy { it.id }
+
+    val isEmpty: Boolean get() = ids.isEmpty()
+
+    /** Регулярная повседневная — «конверт»: её план — бюджет на трату, сама она не отмечается (решение 03.12). */
+    fun isEnvelope(op: Operation): Boolean =
+        op.categoryId in ids && op.source == OperationSource.RULE && rules[op.sourceId]?.schedule !is Schedule.Yearly
+
+    /** Входит в план суммы на день: конверт, кроме пропущенного. Сумма — как планировали. */
+    fun planOf(op: Operation): Money? =
+        if (isEnvelope(op) && op.status != OpStatus.SKIPPED) op.plannedAmount ?: op.amount else null
+
+    /** Потрачено: отмеченный конверт или повседневная трата без плана. */
+    fun spentOf(op: Operation): Money? {
+        if (op.status != OpStatus.FACT || op.categoryId !in ids) return null
+        return when {
+            isEnvelope(op) -> op.amount
+            op.source == OperationSource.ONE_OFF && op.plannedAmount == null && op.purchaseId == null -> op.amount
+            else -> null
+        }
+    }
+}
+
+/** Доход, от которого считается «до зарплаты»: не меньше порога крупной операции и не пропущен. */
+internal fun Forecast.isPayday(op: Operation): Boolean =
+    op.kind == SectionKind.INCOME && op.categoryId != null && op.status != OpStatus.SKIPPED &&
+        op.amount >= budget.settings.largeOperation
+
+/**
+ * Сумма на день. Период — от прошлого дохода ([from]) до дня перед следующим ([until]); следующего дохода
+ * в ближайшие два месяца нет ([nextIncome] == null) — до конца месяца. [plan] — повседневное по плану на период,
+ * [spentBefore] — потрачено в периоде до сегодня, [spentToday] — сегодня. [perDay] — на сегодня: остаток плана на
+ * начало дня, делённый на оставшиеся дни ([daysLeft], сегодня тоже), вниз до 10 ₽; не меньше нуля.
+ */
+data class DailyAllowance(
+    val today: LocalDate,
+    val from: LocalDate,
+    val until: LocalDate,
+    val nextIncome: LocalDate?,
+    val daysLeft: Int,
+    val plan: Money,
+    val spentBefore: Money,
+    val spentToday: Money,
+    val perDay: Money,
+) {
+    /** Осталось на повседневное до конца периода с учётом сегодняшних трат (минус — потрачено больше плана). */
+    val left: Money get() = plan - spentBefore - spentToday
+
+    /** Сегодня ещё можно; минус — сегодня уже больше на столько. */
+    val todayLeft: Money get() = perDay - spentToday
+
+    /** Сегодня потрачено больше суммы на день. */
+    val overToday: Boolean get() = spentToday > perDay
+
+    /** Ещё до сегодняшнего дня потрачено больше всего плана на период. */
+    val overPlan: Boolean get() = plan - spentBefore < Money.ZERO
+
+    /** На завтра и дальше, если сегодня больше не тратить; null — сегодня последний день периода. */
+    val tomorrow: Money?
+        get() = if (daysLeft <= 1) null else floorTen(maxOf(Money.ZERO, left).dividedBy(daysLeft - 1))
+
+    /** Дней до дохода (с сегодня); null — дохода в ближайшие два месяца нет. */
+    val daysToIncome: Int? get() = nextIncome?.let { today.daysUntil(it) }
+}
+
+/** Вниз до 10 ₽: сумма на день без лишних цифр. */
+internal fun floorTen(m: Money): Money = Money(m.kopecks - m.kopecks.mod(1_000L))
+
+/** Сколько дней искать прошлый и следующий доход. */
+private const val PAYDAY_WINDOW = 62
+
+/** Сумма на день на сегодня; null — нет раздела повседневных трат или расчёта на сегодня. */
+fun Forecast.dailyAllowance(): DailyAllowance? {
+    val filter = EverydayFilter(this)
+    if (filter.isEmpty || today !in this) return null
+    val windowStart = today.plusDays(-PAYDAY_WINDOW)
+    val windowEnd = today.plusDays(PAYDAY_WINDOW)
+    var lastIncome: LocalDate? = null
+    var nextIncome: LocalDate? = null
+    for (op in operations) {
+        if (op.date < windowStart) continue
+        if (op.date > windowEnd) break
+        if (!isPayday(op)) continue
+        if (op.date <= today) lastIncome = op.date
+        else if (nextIncome == null) nextIncome = op.date
+    }
+    val from = lastIncome ?: today.yearMonth.firstDay
+    val until = nextIncome?.plusDays(-1) ?: today.yearMonth.lastDay
+    var plan = 0L
+    var before = 0L
+    var todaySpent = 0L
+    for (op in operations) {
+        if (op.date < from) continue
+        if (op.date > until) break
+        filter.planOf(op)?.let { plan += it.kopecks }
+        if (op.date <= today) {
+            filter.spentOf(op)?.let { if (op.date == today) todaySpent += it.kopecks else before += it.kopecks }
+        }
+    }
+    val daysLeft = today.daysUntil(until) + 1
+    val perDay = floorTen(maxOf(Money.ZERO, Money(plan - before).dividedBy(daysLeft)))
+    return DailyAllowance(today, from, until, nextIncome, daysLeft, Money(plan), Money(before), Money(todaySpent), perDay)
+}

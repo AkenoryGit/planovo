@@ -37,6 +37,9 @@ object Words {
         "июле", "августе", "сентябре", "октябре", "ноябре", "декабре",
     )
 
+    /** «ноябрь» — название месяца [month] (1–12) строчными, без года. */
+    fun monthName(month: Int): String = MONTHS[month - 1]
+
     /** «в декабре 2027». */
     fun inMonth(m: YearMonth): String = "в ${MONTHS_PREPOSITIONAL[m.month - 1]} ${m.year}"
 

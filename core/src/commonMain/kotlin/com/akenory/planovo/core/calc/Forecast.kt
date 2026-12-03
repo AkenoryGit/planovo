@@ -200,7 +200,7 @@ class Forecast(
                 status = if (anchored) OpStatus.FACT else OpStatus.SKIPPED,
                 source = OperationSource.ADJUSTMENT,
                 sourceId = adj.id,
-                title = "Корректировка счёта",
+                title = "Сверка с банком",
                 note = adj.note,
             )
         }

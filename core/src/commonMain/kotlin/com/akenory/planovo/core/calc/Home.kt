@@ -127,12 +127,19 @@ data class Home(
     val upcoming: List<UpcomingLine>,
     /** Заработано сегодня; null — заработок не ведётся. */
     val earnings: DayEarnings?,
+    /** Сумма на день (этап 15а); null — нет раздела повседневных трат. */
+    val daily: DailyAllowance? = null,
+    /** Лучше или хуже, чем месяц назад (этап 15а); null — месяц назад расчёта не было. */
+    val change: MonthChange? = null,
+    /** Трудный день впереди (вместо «дна», этап 15а); null — остаток нигде не ниже минимума. */
+    val hardDay: HardDay? = null,
+    /** Итоги прошлого месяца — карточка 1–3 числа (этап 15а). */
+    val results: MonthResults? = null,
 )
 
-fun Forecast.home(upcomingDays: Int = 7): Home {
-    val adjustment = budget.adjustments.filter { it.date <= today }.maxByOrNull { it.date }
-    val checkDate = adjustment?.date ?: startDate
-    val lastCheck = LastCheck(checkDate, adjustment != null, checkDate.daysUntil(today))
+/** Главная на сегодня; [goals] — «Цели» на сегодня: с ними «лучше, чем месяц назад» и итоги месяца видят долги. */
+fun Forecast.home(upcomingDays: Int = 7, goals: Goals? = null): Home {
+    val lastCheck = lastCheck()
     val bottom = bottom()?.let { p ->
         val limit = -budget.account.creditLimit
         BottomInfo(p, today.daysUntil(p.date), if (p.balance < limit) limit - p.balance else null)
@@ -147,5 +154,9 @@ fun Forecast.home(upcomingDays: Int = 7): Home {
         unchecked = unchecked(),
         upcoming = upcoming(upcomingDays),
         earnings = if (budget.earners.isEmpty()) null else earningsOn(today),
+        daily = dailyAllowance(),
+        change = monthChange(goals),
+        hardDay = hardDay(),
+        results = monthResultsCard(goals),
     )
 }

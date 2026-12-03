@@ -2,6 +2,7 @@ package com.akenory.planovo.core
 
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Zone
+import com.akenory.planovo.core.calc.goals
 import com.akenory.planovo.core.calc.home
 import com.akenory.planovo.core.calc.zoneOf
 import com.akenory.planovo.core.io.PlanovoFile
@@ -48,6 +49,34 @@ class HomeGoldenTest {
         assertEquals(2, first.operations.size)
         assertTrue(home.upcoming.all { it.date > d("2026-10-08") && it.date <= d("2026-10-15") })
         assertTrue(home.upcoming.flatMap { it.operations }.all { it.amount >= Money.rub(5_000) })
+    }
+
+    @Test
+    fun hardDayInsteadOfBottom() {
+        // Этап 15а: вместо «дна» — трудный день 9 декабря: не хватит даже кредиток на 33 783 ₽; до него
+        // 9 поступлений — откладывать с каждого по 3 800 ₽ (33 783 / 9, вверх до 100 ₽).
+        val h = home.hardDay!!
+        assertEquals(d("2026-12-09"), h.date)
+        assertTrue(h.critical)
+        assertEquals(Money(3_378_316), h.belowLimitBy)
+        assertEquals(9, h.incomes)
+        assertEquals(Money.rub(3_800), h.setAside)
+    }
+
+    @Test
+    fun dailyAllowanceInNovember() {
+        // 14.11: с зарплаты 10.11 до аванса 25.11 — 11 дней; повседневное по плану (еда, топливо, автобус,
+        // «Непредвиденное») — 23 732 ₽ → 2 150 ₽ в день (вниз до 10 ₽).
+        val today = d("2026-11-14")
+        val h = Forecast(budget, today).home(goals = budget.goals(today))
+        val a = h.daily!!
+        assertEquals(d("2026-11-10"), a.from)
+        assertEquals(d("2026-11-25"), a.nextIncome)
+        assertEquals(11, a.daysLeft)
+        assertEquals(Money.rub(23_732), a.plan)
+        assertEquals(Money.rub(2_150), a.perDay)
+        // Месяц назад (14.10) на картах было больше: без отметок фактов разница — по плану.
+        assertEquals(d("2026-10-14"), h.change!!.since)
     }
 
     @Test
