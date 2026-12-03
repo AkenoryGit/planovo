@@ -1,0 +1,241 @@
+package com.akenory.planovo.core.calc
+
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.YearMonth
+import com.akenory.planovo.core.edit.Change
+import com.akenory.planovo.core.edit.ReturnPace
+import com.akenory.planovo.core.edit.addRule
+import com.akenory.planovo.core.edit.returnPlan
+import com.akenory.planovo.core.edit.suggestReturn
+import com.akenory.planovo.core.edit.updateRule
+import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.DebtKind
+import com.akenory.planovo.core.model.Rule
+import com.akenory.planovo.core.model.RuleEnd
+import com.akenory.planovo.core.model.Schedule
+import com.akenory.planovo.core.model.SectionKind
+import com.akenory.planovo.core.plusDays
+import com.akenory.planovo.core.yearMonth
+import kotlinx.datetime.LocalDate
+
+// Советы (этап 18, доска «Советы»): не больше двух, только по данным и с цифрой, у каждого — действие одним
+// касанием и «не актуально». Только про бюджет и долги: вклады, акции и банки не советуем.
+
+/** Совет. [id] — чтобы помнить «не актуально» и «позже»; в нём месяц, если совет про месяц, — новый месяц спросит снова. */
+sealed interface Advice {
+    val id: String
+
+    /**
+     * Освободятся деньги: «[from]» закрывается [freeFrom], его платёж [freed] — на «[to]» (самый дорогой из оставшихся):
+     * закроется на [monthsEarlier] мес. раньше, переплата меньше на [saved]. [change] — регулярная в статье [to].
+     */
+    data class Freed(
+        override val id: String,
+        val from: DebtPlan,
+        val to: DebtPlan,
+        val freed: Money,
+        val freeFrom: LocalDate,
+        val monthsEarlier: Int,
+        val saved: Money,
+        val change: Change,
+    ) : Advice
+
+    /** Подушки пока нет (или меньше первой нормы): откладывать по [pace] — [need] к [ReturnPace.until]. */
+    data class Cushion(override val id: String, val have: Money, val need: Money, val pace: ReturnPace, val change: Change) : Advice
+
+    /**
+     * Статья три месяца подряд больше плана: [months] — факт по месяцам, [plan] — план в месяц.
+     * Варианты: «держать» [keep] (середина) или «план» [realistic] (как в последний месяц). [rule] — регулярная,
+     * которую можно поправить одним касанием (одна ежемесячная в статье); null — только «не актуально».
+     */
+    data class Overspend(
+        override val id: String,
+        val categoryId: Long,
+        val name: String,
+        val months: List<Pair<YearMonth, Money>>,
+        val plan: Money,
+        val keep: Money,
+        val realistic: Money,
+        val rule: Rule?,
+    ) : Advice {
+        /** Поставить план [amount] в месяц с [from]. */
+        fun change(budget: Budget, amount: Money, from: LocalDate): Change? =
+            rule?.let { budget.updateRule(it, it.copy(amount = amount), from) }
+    }
+}
+
+/** «Почему сейчас главное — долги»: платежи по кредитам [payments] из дохода [income] за 30 дней, [percent] %. */
+data class DebtShare(val payments: Money, val income: Money, val percent: Int) {
+    /** Комфортно — до 30 %. */
+    val comfortable: Boolean get() = percent <= COMFORT
+
+    companion object {
+        const val COMFORT = 30
+    }
+}
+
+/** Советы на сегодня: [items] — не больше двух, [focus] — на чём фокус лестницы, [debtShare] — доля платежей. */
+data class Advices(val items: List<Advice>, val focus: PathFocus, val debtShare: DebtShare?) {
+    companion object {
+        const val MAX = 2
+        const val FREED_AHEAD_MONTHS = 3
+        const val OVERSPEND_MONTHS = 3
+        val OVERSPEND_MIN = Money.rub(1_000)
+        const val FREED_TITLE = "Освободившийся платёж"
+    }
+}
+
+/**
+ * Советы на сегодня по [path] и [goals]. [hidden] — id, которые сейчас не показывать («не актуально», «позже»).
+ * Порядок: освободятся деньги → подушка (если фокус на ней) → перерасход статьи.
+ */
+fun Forecast.advices(goals: Goals, path: PathView, hidden: Set<String> = emptySet()): Advices {
+    val all = buildList {
+        freedAdvice(goals)?.let { add(it) }
+        if (path.focus == PathFocus.CUSHION) cushionAdvice(path)?.let { add(it) }
+        addAll(overspendAdvices(goals))
+    }
+    val share = debtShare(goals)
+    return Advices(all.filter { it.id !in hidden }.take(Advices.MAX), path.focus, share)
+}
+
+/** Номер месяца для сравнения. */
+private val YearMonth.index: Int get() = year * 12 + month
+
+private fun monthsBetween(a: LocalDate, b: LocalDate): Int = b.yearMonth.index - a.yearMonth.index
+
+/** Платёж кредита в месяц: из договора или ближайший в плане. */
+private fun DebtPlan.monthly(): Money? = debt.payment ?: next?.amount
+
+private fun Forecast.freedAdvice(goals: Goals): Advice.Freed? {
+    val horizon = today.yearMonth.plusMonths(Advices.FREED_AHEAD_MONTHS).lastDay
+    val open = goals.debts.filter { !it.closed && it.debt.kind != DebtKind.FAMILY }
+    val closing = open
+        .filter { it.debt.kind == DebtKind.LOAN && it.payoff != null && it.payoff!! > today && it.payoff!! <= horizon }
+        .minByOrNull { it.payoff!! } ?: return null
+    val freed = closing.monthly()?.takeIf { it > Money.ZERO } ?: return null
+    val target = open.filter { it !== closing && it.debt.kind != DebtKind.MORTGAGE && (it.debt.rate ?: 0) > 0 && it.monthly() != null }
+        .maxByOrNull { it.debt.rate!! } ?: return null
+    // Уже направили: в статье цели есть «Освободившийся платёж» после закрытия.
+    if (budget.rules.any { it.categoryId == target.debt.categoryId && it.title == Advices.FREED_TITLE && it.start > closing.payoff!! }) return null
+
+    val rate = target.debt.rate!!
+    val pay = target.monthly()!!.kopecks
+    val (months, interest) = simulate(target.now.kopecks, pay, rate)
+    val firstFree = closing.payoff!!.yearMonth.plusMonths(1)
+    val lead = maxOf(0, monthsBetween(today, firstFree.firstDay) - 1)
+    // До освобождения платим как раньше, потом — вместе с освободившимся.
+    var balance = target.now.kopecks.toDouble()
+    val r = rate / 10_000.0 / 12
+    var paidInterest = 0.0
+    repeat(minOf(lead, months)) {
+        val i = balance * r
+        paidInterest += i
+        balance = balance + i - pay
+    }
+    val (rest, restInterest) = simulate(maxOf(0L, balance.toLong()), pay + freed.kopecks, rate)
+    val withFreed = minOf(lead, months) + rest
+    val earlier = maxOf(0, months - withFreed)
+    if (earlier <= 0) return null
+    val saved = Money(maxOf(0L, interest - (paidInterest.toLong() + restInterest)))
+
+    val day = target.next?.date?.dayOfMonth ?: closing.payoff!!.dayOfMonth
+    val start = firstFree.dayClamped(day)
+    val rule = Rule(
+        id = 0,
+        categoryId = target.debt.categoryId,
+        amount = freed,
+        schedule = Schedule.MonthlyOnDay(day),
+        start = start,
+        end = RuleEnd.AfterCount(maxOf(1, rest)),
+        title = Advices.FREED_TITLE,
+    )
+    return Advice.Freed(
+        id = "freed:${closing.debt.id}",
+        from = closing,
+        to = target,
+        freed = freed,
+        freeFrom = start,
+        monthsEarlier = earlier,
+        saved = saved,
+        change = budget.addRule(rule),
+    )
+}
+
+private fun Forecast.cushionAdvice(path: PathView): Advice.Cushion? {
+    // Уже откладываете по плану — советовать нечего.
+    if (budget.cushionMoves.any { it.date > today && it.amount < Money.ZERO }) return null
+    val need = Goals.LEVEL_ONE_CUSHION - path.cushion
+    if (need <= Money.ZERO) return null
+    val pace = suggestReturn(need) ?: return null
+    return Advice.Cushion("cushion:${today.yearMonth.year}-${today.yearMonth.month}", path.cushion, need, pace, budget.returnPlan(need, pace))
+}
+
+/** Статьи кредитов и их подстатьи — их перерасход не совет, а платёж. */
+private fun Budget.debtCategories(): Set<Long> {
+    val roots = debts.mapTo(HashSet()) { it.categoryId }
+    return roots + categories.filter { it.parentId in roots }.map { it.id }
+}
+
+/** Сумма [m] кратно 500 ₽ вверх. */
+private fun roundUp500(m: Money): Money = Money((m.kopecks + 49_999) / 50_000 * 50_000)
+
+private fun Forecast.overspendAdvices(goals: Goals): List<Advice.Overspend> {
+    val last = today.yearMonth.plusMonths(-1)
+    val months = (Advices.OVERSPEND_MONTHS - 1 downTo 0).map { last.plusMonths(-it) }
+    // Месяцы должны быть после старта: до него факт — это план из таблицы.
+    if (months.first().firstDay <= startDate) return emptyList()
+    val skip = budget.debtCategories()
+    val reports = months.map { monthReport(it) }
+    val lines = HashMap<Long, MutableList<PlanFactLine>>()
+    for (r in reports) for (s in r.sections) {
+        if (s.section.kind != SectionKind.EXPENSE) continue
+        for (l in s.lines) if (l.categoryId !in skip) lines.getOrPut(l.categoryId) { ArrayList() } += l
+    }
+    val out = ArrayList<Pair<Money, Advice.Overspend>>()
+    for ((id, ls) in lines) {
+        if (ls.size != months.size) continue
+        if (ls.any { it.plan <= Money.ZERO || it.fact <= it.plan }) continue
+        val over = Money(ls.sumOf { (it.fact - it.plan).kopecks })
+        if (over < Advices.OVERSPEND_MIN) continue
+        val plan = ls.last().plan
+        val fact = ls.last().fact
+        val realistic = roundUp500(fact)
+        val keep = roundUp500(Money((plan.kopecks + fact.kopecks) / 2)).let { if (it >= realistic) plan else it }
+        val name = budget.categories.firstOrNull { it.id == id }?.name ?: continue
+        val ids = setOf(id) + budget.categories.filter { it.parentId == id }.map { it.id }
+        val active = budget.rules.filter { it.categoryId in ids && it.end.let { e -> e !is RuleEnd.OnDate || e.date >= today } && it.end !is RuleEnd.AfterCount }
+        val rule = active.singleOrNull()?.takeIf { it.schedule is Schedule.MonthlyOnDay && it.amount == plan }
+        out += over to Advice.Overspend(
+            id = "over:$id:${last.year}-${last.month}",
+            categoryId = id,
+            name = name,
+            months = months.zip(ls.map { it.fact }),
+            plan = plan,
+            keep = keep,
+            realistic = realistic,
+            rule = rule,
+        )
+    }
+    return out.sortedByDescending { it.first }.map { it.second }
+}
+
+/** Доля платежей по кредитам в доходе за 30 дней вперёд; null — кредитов или дохода нет. */
+fun Forecast.debtShare(goals: Goals): DebtShare? {
+    val loans = goals.debts.filter { !it.closed && it.debt.kind != DebtKind.FAMILY }
+    if (loans.isEmpty()) return null
+    val roots = loans.mapTo(HashSet()) { it.debt.categoryId }
+    val ids = roots + budget.categories.filter { it.parentId in roots }.map { it.id }
+    val until = today.plusDays(30)
+    var pay = 0L
+    var income = 0L
+    for (op in operations) {
+        if (op.date <= today || op.date > until || op.effect == Money.ZERO) continue
+        when {
+            op.kind == SectionKind.INCOME -> income += op.amount.kopecks
+            op.kind == SectionKind.EXPENSE && op.categoryId in ids -> pay += op.amount.kopecks
+        }
+    }
+    if (income <= 0 || pay <= 0) return null
+    return DebtShare(Money(pay), Money(income), ((pay * 100 + income / 2) / income).toInt())
+}

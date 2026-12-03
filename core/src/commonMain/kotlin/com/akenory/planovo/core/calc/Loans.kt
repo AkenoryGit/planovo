@@ -71,7 +71,7 @@ enum class EarlyMode { TERM, PAYMENT }
 data class EarlyEffect(val saved: Money, val monthsEarlier: Int, val newPayment: Money?)
 
 /** Остаток [balance], платёж [payment] в месяц, ставка [rate]: сколько месяцев и процентов до закрытия. */
-private fun simulate(balance: Long, payment: Long, rate: Int): Pair<Int, Long> {
+internal fun simulate(balance: Long, payment: Long, rate: Int): Pair<Int, Long> {
     if (balance <= 0) return 0 to 0L
     val r = rate / 10_000.0 / 12
     var b = balance.toDouble()
