@@ -1515,6 +1515,29 @@ class ScreensTest {
         }
     }
 
+    /** Траты из уведомлений банков (этап 19): выдуманные приложения — одно банк, одно «это банк?». */
+    @Test
+    @Config(qualifiers = "w400dp-h1200dp-xxhdpi")
+    fun bankNotices() = shot("139-bank-notices") {
+        ScrollPage(wide = false, title = "Настройки", onBack = {}) {
+            com.akenory.planovo.ui.statement.BankNoticesSettings(
+                com.akenory.planovo.ui.statement.BankNoticesUi(
+                    state = kotlinx.coroutines.flow.MutableStateFlow(
+                        com.akenory.planovo.ui.statement.BankNoticesState(
+                            access = true,
+                            apps = listOf(
+                                com.akenory.planovo.ui.statement.BankApp("demo.bank", "Банк Паши", true),
+                                com.akenory.planovo.ui.statement.BankApp("demo.wallet", "Кошелёк Ани", null),
+                            ),
+                        ),
+                    ),
+                    openAccess = {},
+                    setBank = { _, _ -> },
+                ),
+            )
+        }
+    }
+
     /** Советы (этап 18) на демо-бюджете «Пути»: освободившийся платёж, перерасход, доля платежей. */
     private val pathAdvices by lazy { pathForecast.advices(pathGoals, pathView) }
 

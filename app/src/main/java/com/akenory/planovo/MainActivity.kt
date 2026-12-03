@@ -79,6 +79,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.model.familyVisible(true)
+        // Траты из уведомлений банков (этап 19) — в разбор, на главной «ждут вас»; доступ мог поменяться в системе.
+        val notices = com.akenory.planovo.notify.BankNoticeStore.get(this)
+        notices.refresh()
+        vm.model.statements?.addNotices(notices.take())
     }
 
     override fun onStop() {

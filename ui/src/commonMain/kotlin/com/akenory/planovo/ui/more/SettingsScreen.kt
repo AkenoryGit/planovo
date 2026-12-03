@@ -127,6 +127,8 @@ class SettingsActions(
     val setDetailedHome: (Boolean) -> Unit = {},
     /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
     val setWeekDay: (Int) -> Unit = {},
+    /** Траты из уведомлений банков (этап 19) — только Android; null — раздела нет. */
+    val bankNotices: com.akenory.planovo.ui.statement.BankNoticesUi? = null,
 )
 
 /** Заголовок и описание уведомления в настройках (ТЗ 8). */
@@ -216,6 +218,11 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
             style = MaterialTheme.typography.bodySmall,
             color = n.pencil,
         )
+    }
+
+    // ——— Траты из уведомлений банков (этап 19, Android) ———
+    actions.bankNotices?.let { ui ->
+        Section("Траты из уведомлений банков") { com.akenory.planovo.ui.statement.BankNoticesSettings(ui) }
     }
 
     // ——— Вид ———

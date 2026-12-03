@@ -60,6 +60,17 @@
 
         <!-- Тихие пуши от сервера семьи (шаг 11.2): только данные «есть новое», без сумм. Firebase запускаем сами
              и только у вошедшего в семью — автозапуск и автотокен выключены. -->
+        <!-- Траты из уведомлений банков (этап 19): включается человеком в «Доступ к уведомлениям». -->
+        <service
+            android:name=".notify.BankListener"
+            android:exported="true"
+            android:label="Planovo: траты из уведомлений банков"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".sync.PushService"
             android:exported="false">

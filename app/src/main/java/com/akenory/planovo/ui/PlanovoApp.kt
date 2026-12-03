@@ -141,6 +141,14 @@ fun PlanovoApp(vm: MainViewModel) {
             shareInvite = { shareInvite(context, it) },
             shareReport = { shareReport(context, it) },
             sharePicture = { picture, text -> sharePicture(context, picture, text) },
+            bankNotices = remember(context) {
+                val store = com.akenory.planovo.notify.BankNoticeStore.get(context)
+                com.akenory.planovo.ui.statement.BankNoticesUi(
+                    state = store.states,
+                    openAccess = { com.akenory.planovo.notify.BankNoticeStore.openAccess(context) },
+                    setBank = { pkg, bank -> store.setBank(pkg, bank) },
+                )
+            },
         ),
     )
 }

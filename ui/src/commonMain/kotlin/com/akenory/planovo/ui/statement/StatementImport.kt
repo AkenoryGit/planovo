@@ -1,10 +1,12 @@
 package com.akenory.planovo.ui.statement
 
 import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.statement.BankNotice
 import com.akenory.planovo.core.statement.ImportAnswer
 import com.akenory.planovo.core.statement.ImportReview
 import com.akenory.planovo.core.statement.Reconcile
 import com.akenory.planovo.core.statement.Statement
+import com.akenory.planovo.core.statement.StatementLine
 import com.akenory.planovo.core.statement.StatementNotUnderstood
 import com.akenory.planovo.core.statement.StatementParser
 import com.akenory.planovo.ui.edit.Editor
@@ -84,6 +86,23 @@ class StatementImport(
                     "«$name»: не удалось прочитать файл"
                 }
                 recount(error)
+            }
+        }
+    }
+
+    /**
+     * Траты из уведомлений банков (этап 19): добавляются к «выписке» «Уведомления банков» в разборе, без экрана —
+     * на главной «ждут вас». Дубли — по отпечатку; выписка потом их только подтвердит.
+     */
+    fun addNotices(lines: List<StatementLine>) {
+        if (lines.isEmpty()) return
+        scope.launch {
+            mutex.withLock {
+                val old = statements.firstOrNull { it.name == BankNotice.NAME }
+                if (old != null) statements.remove(old)
+                statements += BankNotice.statement(old?.lines.orEmpty() + lines)
+                if (_state.value == null) _state.value = ImportUi()
+                recount(_state.value?.error)
             }
         }
     }

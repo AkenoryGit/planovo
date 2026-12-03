@@ -585,6 +585,7 @@ private fun MainScaffold(
                                             iPhone = files.iPhone,
                                             setDetailedHome = model::setDetailedHome,
                                             setWeekDay = model::setWeekDay,
+                                            bankNotices = platform.bankNotices,
                                         ),
                                     )
                                 }
