@@ -1,0 +1,34 @@
+#!/bin/bash
+# Откат сервера на предыдущую выложенную версию (одной командой: planovo-rollback, или кнопкой
+# «Откат сервера» в GitHub Actions). Схема базы назад не откатывается: новые версии только добавляют
+# таблицы и столбцы, прежний код с ними работает.
+set -euo pipefail
+ROOT=/opt/planovo
+CURRENT=$(readlink -f "$ROOT/current")
+PREV=""
+# Версии от новых к старым; нужна та, что сразу старше текущей.
+found=0
+while read -r dir; do
+  dir=${dir%/}
+  if [ "$found" = 1 ]; then PREV=$dir; break; fi
+  [ "$(readlink -f "$dir")" = "$CURRENT" ] && found=1
+done < <(ls -1dt "$ROOT"/releases/*/)
+if [ -z "$PREV" ]; then
+  echo "Нет более старой версии для отката" >&2
+  exit 1
+fi
+echo "Откат: $(basename "$CURRENT") → $(basename "$PREV")"
+ln -sfn "$PREV" "$ROOT/current.new"
+mv -Tf "$ROOT/current.new" "$ROOT/current"
+systemctl reset-failed planovo 2>/dev/null || true
+systemctl restart planovo
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 3 http://127.0.0.1:8080/health 2>/dev/null | grep -q '"status":"ok"'; then
+    echo "Версия $(basename "$PREV") работает"
+    exit 0
+  fi
+  sleep 1
+done
+echo "После отката сервер не отвечает" >&2
+journalctl -u planovo -n 40 --no-pager >&2 || true
+exit 1

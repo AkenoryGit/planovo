@@ -1,0 +1,248 @@
+package com.akenory.planovo
+
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.home
+import com.akenory.planovo.core.calc.monthSummary
+import com.akenory.planovo.core.calc.months
+import com.akenory.planovo.core.edit.Change
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.goals
+import com.akenory.planovo.core.edit.apply
+import com.akenory.planovo.core.edit.saveDebt
+import com.akenory.planovo.core.edit.setCushion
+import com.akenory.planovo.core.model.DebtKind
+import com.akenory.planovo.ui.ScrollPage
+import com.akenory.planovo.ui.more.GoalsContent
+import com.akenory.planovo.core.io.PlanovoFile
+import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.withBuiltInCalendar
+import com.akenory.planovo.ui.AppState
+import com.akenory.planovo.ui.edit.EditStore
+import com.akenory.planovo.ui.edit.Editor
+import com.akenory.planovo.ui.edit.QuickAddContent
+import com.akenory.planovo.ui.edit.QuickAddDraft
+import com.akenory.planovo.ui.feed.FeedScreen
+import com.akenory.planovo.ui.feed.buildFeed
+import com.akenory.planovo.ui.feed.rememberFeedNav
+import com.akenory.planovo.ui.home.ChartRange
+import com.akenory.planovo.ui.home.HomeScreen
+import com.akenory.planovo.ui.more.CategoriesContent
+import com.akenory.planovo.ui.more.ReportsContent
+import com.akenory.planovo.ui.plan.PlanScreen
+import com.akenory.planovo.ui.theme.PlanovoTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * TalkBack после редизайна (ТЗ дизайна 9, шаг 11): украшения тетради не озвучиваются, суммы читаются словами,
+ * отметки и выбор — с ролью и состоянием, заголовки — заголовками. Проверка — по дереву доступности Compose.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w400dp-h2000dp-xxhdpi")
+class AccessibilityTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val budget = PlanovoFile.decode(
+        requireNotNull(javaClass.getResource("/golden/demo.planovo.json")) { "нет эталонного файла" }.readText(),
+    ).withBuiltInCalendar()
+    private val forecast = Forecast(budget, today = LocalDate(2026, 10, 8))
+    private val months = forecast.months().map { forecast.monthSummary(it) }
+    private val state = AppState.Ready(forecast, forecast.home(), months, buildFeed(forecast, months))
+    private val editor = Editor(
+        scope = CoroutineScope(Dispatchers.Unconfined),
+        repository = object : EditStore {
+            override suspend fun load(): Budget = budget
+            override suspend fun apply(change: Change): Change = change
+        },
+        today = { forecast.today },
+        onError = {},
+    )
+
+    private fun show(content: @Composable () -> Unit) {
+        compose.setContent {
+            PlanovoTheme(dark = false, grid = true) {
+                Surface(color = MaterialTheme.colorScheme.background) { content() }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun roleIs(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+    private fun actionsOf(node: SemanticsNode) = node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+
+    private fun hasCustomAction(label: String) = SemanticsMatcher("действие «$label»") { label in actionsOf(it) }
+
+    @Test
+    fun homeReadsMoneyInWordsAndHasHeading() {
+        show {
+            HomeScreen(
+                budget = budget, home = state.home, wide = false, hideAmounts = false, onToggleHide = {},
+                onOpenDate = {}, onAdjust = {}, forecast = forecast, chartRange = ChartRange.M6,
+            )
+        }
+        // Свободные деньги −171 593 ₽ — словами, а не цифрами.
+        assertTrue(
+            compose.onAllNodes(hasContentDescription("минус сто семьдесят одна тысяча пятьсот девяносто три", substring = true))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().isNotEmpty())
+        // «Сегодня по плану»: квадратик — флажок с понятным действием.
+        val marks = compose.onAllNodes(roleIs(Role.Checkbox), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("квадратиков нет", marks.isNotEmpty())
+        assertTrue(marks.any { it.config.getOrNull(SemanticsActions.OnClick)?.label in setOf("отметить: прошло", "вернуть в план") })
+    }
+
+    @Test
+    fun feedDayNumberIsDecorationAndDayIsSpokenInFull() {
+        show {
+            val nav = rememberFeedNav(state.feed, state.today)
+            FeedScreen(state = state, nav = nav, wide = false, monthView = false, onMonthView = {}, editor = editor)
+        }
+        // Число дня на полях — украшение: само по себе не читается…
+        assertEquals(0, compose.onAllNodes(hasText("8"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // …зато день читается полностью.
+        assertTrue(
+            compose.onAllNodes(hasContentDescription("четверг, 8 октября 2026, сегодня", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        // Свайпы — те же действия в меню TalkBack.
+        val rows = compose.onAllNodes(hasCustomAction("Перенести")).fetchSemanticsNodes()
+        assertTrue("строк с действиями нет", rows.isNotEmpty())
+        assertTrue(rows.all { actionsOf(it).any { a -> a == "Прошло" || a == "Вернуть в план" } })
+        // «Лента / Месяц» — выбор словами с состоянием.
+        compose.onNodeWithText("Лента").assertIsSelected()
+        compose.onNodeWithText("Месяц").assertIsNotSelected()
+    }
+
+    @Test
+    fun quickAddChoiceIsSelectedByWord() {
+        show {
+            val food = budget.categories.single { it.name == "Еда домой" }.id
+            QuickAddContent(QuickAddDraft(amount = "350", categoryId = food), forecast, onChange = {}, onSave = {})
+        }
+        compose.onNodeWithText("Расход").assertIsSelected()
+        compose.onNodeWithText("Доход").assertIsNotSelected()
+        assertTrue(compose.onAllNodes(roleIs(Role.RadioButton)).fetchSemanticsNodes().size >= 2)
+    }
+
+    @Test
+    fun categoryDragHandleHasUpAndDownActions() {
+        show { CategoriesContent(budget, editor) }
+        // Первая статья раздела — только «Ниже», в середине — оба действия.
+        val handles = compose.onAllNodes(hasContentDescription("Переместить «", substring = true)).fetchSemanticsNodes()
+        assertTrue("ручек нет", handles.size > 2)
+        assertEquals(listOf("Ниже"), actionsOf(handles.first()))
+        assertTrue("действия ручек: ${handles.map(::actionsOf)}", handles.any { actionsOf(it).containsAll(listOf("Выше", "Ниже")) })
+    }
+
+    @Test
+    fun reportLedgerSpeaksColumnNames() {
+        show { ReportsContent(budget, months, wide = false) }
+        assertTrue(compose.onAllNodes(hasContentDescription("пришло плюс", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasContentDescription("на конец минус", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun planSectionsAreHeadings() {
+        show { PlanScreen(forecast, wide = false, draft = null, editor = editor) }
+        assertTrue(compose.onAllNodes(hasText("Доходы") and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Регулярные") and roleIs(Role.RadioButton)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun familyInviteCodeIsReadDigitByDigitAndSectionsAreHeadings() {
+        show {
+            com.akenory.planovo.ui.more.FamilyContent(
+                com.akenory.planovo.ui.more.FamilyUi(
+                    account = com.akenory.planovo.core.wire.AccountInfo(1, "d@e.ru", "Дима", apple = false, family = 7),
+                    link = com.akenory.planovo.core.sync.FamilyLink(7, 1),
+                    family = com.akenory.planovo.core.wire.FamilyInfo(7, 3, listOf(com.akenory.planovo.core.wire.Member(1, "Дима", owner = true))),
+                    invite = com.akenory.planovo.core.wire.InviteInfo("482193", "https://planovo-app.ru/join/482193", "2026-10-13T12:42:00Z"),
+                ),
+                com.akenory.planovo.ui.more.FamilyActions(),
+            )
+        }
+        // Код «482 193» TalkBack читает по цифре, а не «четыреста восемьдесят две тысячи».
+        assertTrue(
+            compose.onAllNodes(hasContentDescription("Код приглашения: 4 8 2 1 9 3"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue("«Участники» и «Пригласить» — заголовки", compose.onAllNodes(isHeading()).fetchSemanticsNodes().size >= 2)
+        compose.onNodeWithText("Обменяться сейчас").assertExists()
+    }
+
+    @Test
+    fun goalsLadderAndProgressAreSpoken() {
+        val day = LocalDate(2026, 10, 8)
+        var b = budget
+        val cash = b.categories.single { it.name == "Кредит наличными 27,9% (Паша)" }.id
+        b = b.apply(b.saveDebt(cash, Money.rub(252_000), day, 2790, DebtKind.LOAN))
+        b = b.apply(b.setCushion(Money.rub(100_000), day))
+        val f = Forecast(b, today = day)
+        val goals = b.goals(day)
+        show {
+            ScrollPage(wide = false, title = "Цели", onBack = {}, fullWidth = true) {
+                GoalsContent(f, goals, cushionDraft = null, editor = editor)
+            }
+        }
+        // Ступень лестницы — одной фразой: номер, название, что нужно и где мы.
+        assertTrue(
+            compose.onAllNodes(hasContentDescription("Уровень 1. Без минуса", substring = true)).fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()?.contains("взят") == true },
+        )
+        assertTrue(compose.onAllNodes(hasContentDescription("Уровень 2. Без дорогих долгов", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        // Полоса «погашено» — с долей, а не немая картинка.
+        val bars = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes()
+        assertTrue("полос нет", bars.isNotEmpty())
+        assertTrue(bars.all { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.isNotBlank() == true })
+        // Заголовки разделов и кредит, у которого остаток не вписан, — кнопка «вписать остаток».
+        assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().size >= 4)
+        assertTrue(compose.onAllNodes(SemanticsMatcher("вписать остаток") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "вписать остаток" }).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun homeGoalLineIsOneButtonWithMoneyInWords() {
+        val day = LocalDate(2026, 10, 8)
+        var b = budget
+        val cash = b.categories.single { it.name == "Кредит наличными 27,9% (Паша)" }.id
+        b = b.apply(b.saveDebt(cash, Money.rub(252_000), day, 2790, DebtKind.LOAN))
+        val f = Forecast(b, today = day)
+        show {
+            HomeScreen(
+                budget = b, home = f.home(), wide = false, hideAmounts = false, onToggleHide = {},
+                onOpenDate = {}, onAdjust = {}, forecast = f, chartRange = ChartRange.M6, goals = b.goals(day),
+            )
+        }
+        val line = compose.onAllNodes(hasContentDescription("Цели. Уровень", substring = true)).fetchSemanticsNodes()
+        assertEquals(1, line.size)
+        val text = line.single().config.getOrNull(SemanticsProperties.ContentDescription)!!.joinToString()
+        assertTrue(text, text.contains("тысяч"))
+        assertEquals(Role.Button, line.single().config.getOrNull(SemanticsProperties.Role))
+    }
+}

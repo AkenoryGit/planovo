@@ -1,0 +1,6 @@
+[Unit]
+Description=Planovo: письмо о сбое %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/planovo-alert "Planovo: сбой — %i" "На сервере не сработало: %i. Журнал: journalctl -u %i -n 100"

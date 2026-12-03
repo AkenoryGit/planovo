@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Фон виджетов: бумага в клетку 16 dp (ТЗ дизайна 10); ночью — тёмная бумага (drawable-night-xxhdpi). -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/widget_paper_cell"
+    android:tileMode="repeat" />

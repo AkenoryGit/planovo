@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Тёмная тема: тёмно-синяя бумага (ТЗ дизайна 3). Значок не меняется. -->
+    <color name="planovo_background">#FF13161D</color>
+    <!-- Виджеты ночью: «тетрадь ночью». -->
+    <color name="widget_ink">#FF8FB0FF</color>
+    <color name="widget_sheet">#FF1B2029</color>
+    <color name="widget_margin">#FF5A2E33</color>
+</resources>

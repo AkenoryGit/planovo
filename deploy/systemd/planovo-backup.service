@@ -1,0 +1,8 @@
+[Unit]
+Description=Planovo: ночная копия базы
+After=postgresql.service
+OnFailure=planovo-alert@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/planovo-backup

@@ -1,0 +1,530 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AD95948D5057E996CA1D5014 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCBAB1E86C5C54CCFCBC0BDC /* iOSApp.swift */; };
+		07EAA8A200493AAE6285943B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B089C4233E515114F0255110 /* ContentView.swift */; };
+		67093F53D40E8788E39CE85E /* font in Resources */ = {isa = PBXBuildFile; fileRef = BC1A4D89695F077F503CB2DF /* font */; };
+		94E020BC518BDBCF221DB526 /* licenses in Resources */ = {isa = PBXBuildFile; fileRef = D304379ED5C5110F75F1230D /* licenses */; };
+		07256FA42321FC0E2CB1A3C1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04A44FE0E734863025DB73D8 /* Assets.xcassets */; };
+		B63B841819A036B59D669A8C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F60EFAC69C38F5F522AF31B4 /* PrivacyInfo.xcprivacy */; };
+		4359F52D769A4BD20E1D0533 /* PlanovoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2A3D801C375805EAAB768BC /* PlanovoWidget.swift */; };
+		7D20C425DB0477CBD7903337 /* PlanovoWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 902D157B739EB42C09659555 /* PlanovoWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BC524F1A7B655D152F170DDB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 17F7E9179598790ED63016B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B56341DCAA5677F46EB3E6C4;
+			remoteInfo = PlanovoWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		361CBE305CA27DD6D9F24D82 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7D20C425DB0477CBD7903337 /* PlanovoWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		85585F67299A926CB1112BD5 /* Planovo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Planovo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CCBAB1E86C5C54CCFCBC0BDC /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
+		B089C4233E515114F0255110 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		70FA2D30DE0BB89F654E1EF1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A0128FF227EB58C1805C3AB2 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		BC1A4D89695F077F503CB2DF /* font */ = {isa = PBXFileReference; lastKnownFileType = folder; name = font; path = ../ui/src/androidMain/res/font; sourceTree = SOURCE_ROOT; };
+		D304379ED5C5110F75F1230D /* licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; name = licenses; path = ../app/src/main/assets/licenses; sourceTree = SOURCE_ROOT; };
+		04A44FE0E734863025DB73D8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FCEC0B9BA9467E195476753F /* iosApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
+		F60EFAC69C38F5F522AF31B4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A2A3D801C375805EAAB768BC /* PlanovoWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanovoWidget.swift; sourceTree = "<group>"; };
+		2347CB762BE89E4DA867A49B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		922CBF5850B485D38939D45F /* PlanovoWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PlanovoWidget.entitlements; sourceTree = "<group>"; };
+		902D157B739EB42C09659555 /* PlanovoWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlanovoWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		108252989CA9BCC340388534 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C4ECD89ABD5C578FCAEE1F11 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2B28E30A1EB2988F2B9C1CF2 = {
+			isa = PBXGroup;
+			children = (
+				0475476F732E8CDECC334544 /* Configuration */,
+				57AE03474E26375205B8D7AF /* iosApp */,
+				6893EC4C6E8E1D5AF99BB4FD /* PlanovoWidget */,
+				23CE8529E40694F263F2B2B9 /* Shared resources */,
+				38BD0268ED668D3362982920 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0475476F732E8CDECC334544 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A0128FF227EB58C1805C3AB2 /* Config.xcconfig */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		57AE03474E26375205B8D7AF /* iosApp */ = {
+			isa = PBXGroup;
+			children = (
+				CCBAB1E86C5C54CCFCBC0BDC /* iOSApp.swift */,
+				B089C4233E515114F0255110 /* ContentView.swift */,
+				70FA2D30DE0BB89F654E1EF1 /* Info.plist */,
+				F60EFAC69C38F5F522AF31B4 /* PrivacyInfo.xcprivacy */,
+				FCEC0B9BA9467E195476753F /* iosApp.entitlements */,
+				04A44FE0E734863025DB73D8 /* Assets.xcassets */,
+			);
+			path = iosApp;
+			sourceTree = "<group>";
+		};
+		23CE8529E40694F263F2B2B9 /* Shared resources */ = {
+			isa = PBXGroup;
+			children = (
+				BC1A4D89695F077F503CB2DF /* font */,
+				D304379ED5C5110F75F1230D /* licenses */,
+			);
+			name = "Shared resources";
+			sourceTree = "<group>";
+		};
+		38BD0268ED668D3362982920 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				85585F67299A926CB1112BD5 /* Planovo.app */,
+				902D157B739EB42C09659555 /* PlanovoWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6893EC4C6E8E1D5AF99BB4FD /* PlanovoWidget */ = {
+			isa = PBXGroup;
+			children = (
+				A2A3D801C375805EAAB768BC /* PlanovoWidget.swift */,
+				2347CB762BE89E4DA867A49B /* Info.plist */,
+				922CBF5850B485D38939D45F /* PlanovoWidget.entitlements */,
+			);
+			path = PlanovoWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D9CF749045CFAA15D503A288 /* iosApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 783653215C9BAF2DF67CB3C8 /* Build configuration list for PBXNativeTarget "iosApp" */;
+			buildPhases = (
+				B4E45C06F3C609E89A87BBBC /* Compile Kotlin Framework */,
+				C0DE907C72169B89844EDA8B /* Sources */,
+				108252989CA9BCC340388534 /* Frameworks */,
+				A4514A9EFC609B200D025A1B /* Resources */,
+				361CBE305CA27DD6D9F24D82 /* Embed Foundation Extensions */,
+				E6BBEDEDD14B4B09F1FA1E7E /* Build Number */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6A034D06F1DB6A2DCE08229F /* PBXTargetDependency */,
+			);
+			name = iosApp;
+			productName = iosApp;
+			productReference = 85585F67299A926CB1112BD5 /* Planovo.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B56341DCAA5677F46EB3E6C4 /* PlanovoWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0142FF2F70F34D8D4BEA98DA /* Build configuration list for PBXNativeTarget "PlanovoWidget" */;
+			buildPhases = (
+				8C73825B3BF4BB11498C754E /* Sources */,
+				C4ECD89ABD5C578FCAEE1F11 /* Frameworks */,
+				EA24DF15FF0165017608E10B /* Resources */,
+				CDE9126567E78AFF83BDECF7 /* Build Number */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PlanovoWidget;
+			productName = PlanovoWidget;
+			productReference = 902D157B739EB42C09659555 /* PlanovoWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		17F7E9179598790ED63016B8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					D9CF749045CFAA15D503A288 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					B56341DCAA5677F46EB3E6C4 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 289181B4091902A448133F1C /* Build configuration list for PBXProject "iosApp" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ru,
+				Base,
+			);
+			mainGroup = 2B28E30A1EB2988F2B9C1CF2;
+			productRefGroup = 38BD0268ED668D3362982920 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D9CF749045CFAA15D503A288 /* iosApp */,
+				B56341DCAA5677F46EB3E6C4 /* PlanovoWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A4514A9EFC609B200D025A1B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				07256FA42321FC0E2CB1A3C1 /* Assets.xcassets in Resources */,
+				B63B841819A036B59D669A8C /* PrivacyInfo.xcprivacy in Resources */,
+				67093F53D40E8788E39CE85E /* font in Resources */,
+				94E020BC518BDBCF221DB526 /* licenses in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA24DF15FF0165017608E10B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B4E45C06F3C609E89A87BBBC /* Compile Kotlin Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Kotlin Framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew -Pplanovo.iosOnly=true :ui:embedAndSignAppleFrameworkForXcode\n";
+		};
+		E6BBEDEDD14B4B09F1FA1E7E /* Build Number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\"\nBUILD=${PLANOVO_BUILD_NUMBER:-$((1000 + $(git rev-list --count HEAD 2>/dev/null || echo 1)))}\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\necho \"Build number: $BUILD\"\n";
+		};
+		CDE9126567E78AFF83BDECF7 /* Build Number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\"\nBUILD=${PLANOVO_BUILD_NUMBER:-$((1000 + $(git rev-list --count HEAD 2>/dev/null || echo 1)))}\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\necho \"Build number: $BUILD\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C0DE907C72169B89844EDA8B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD95948D5057E996CA1D5014 /* iOSApp.swift in Sources */,
+				07EAA8A200493AAE6285943B /* ContentView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8C73825B3BF4BB11498C754E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4359F52D769A4BD20E1D0533 /* PlanovoWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6A034D06F1DB6A2DCE08229F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B56341DCAA5677F46EB3E6C4 /* PlanovoWidget */;
+			targetProxy = BC524F1A7B655D152F170DDB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		32657B22A7DE7AE4F16FDA23 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0128FF227EB58C1805C3AB2 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		3E8942B13216BF7579A7D3E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0128FF227EB58C1805C3AB2 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E025629E4D8719499C86040B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_PROJECT_VERSION)";
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				ENABLE_PREVIEWS = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../ui/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
+				INFOPLIST_FILE = iosApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(MARKETING_VERSION)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PlanovoUI,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID)";
+				PRODUCT_NAME = "$(APP_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		57611FF8D66A9D4F1B8C312E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_PROJECT_VERSION)";
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				ENABLE_PREVIEWS = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../ui/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
+				INFOPLIST_FILE = iosApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(MARKETING_VERSION)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PlanovoUI,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID)";
+				PRODUCT_NAME = "$(APP_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		9F05CB11D11FADBB89DAA605 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = PlanovoWidget/PlanovoWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_PROJECT_VERSION)";
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				INFOPLIST_FILE = PlanovoWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(MARKETING_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		8CD1D9775DD57B664362F994 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = PlanovoWidget/PlanovoWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_PROJECT_VERSION)";
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				INFOPLIST_FILE = PlanovoWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(MARKETING_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		289181B4091902A448133F1C /* Build configuration list for PBXProject "iosApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32657B22A7DE7AE4F16FDA23 /* Debug */,
+				3E8942B13216BF7579A7D3E2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		783653215C9BAF2DF67CB3C8 /* Build configuration list for PBXNativeTarget "iosApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E025629E4D8719499C86040B /* Debug */,
+				57611FF8D66A9D4F1B8C312E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0142FF2F70F34D8D4BEA98DA /* Build configuration list for PBXNativeTarget "PlanovoWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9F05CB11D11FADBB89DAA605 /* Debug */,
+				8CD1D9775DD57B664362F994 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 17F7E9179598790ED63016B8 /* Project object */;
+}

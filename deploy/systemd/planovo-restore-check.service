@@ -1,0 +1,8 @@
+[Unit]
+Description=Planovo: пробное восстановление из копии
+After=postgresql.service
+OnFailure=planovo-alert@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/planovo-restore-check

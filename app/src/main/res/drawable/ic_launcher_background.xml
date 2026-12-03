@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Значок «Тетрадь», фон: бумага в клетку (клетка 9 из 108 — в маске видно 8 клеток) и красные поля слева.
+  Клетка и поля чуть темнее, чем в приложении: на маленьком значке иначе не видно. Собран tools/icon/launcher.py.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFCFCFA"
+        android:pathData="M0,0 H108 V108 H0 Z" />
+    <path
+        android:strokeColor="#FFC9D7EE"
+        android:strokeWidth="0.7"
+        android:pathData="M9,0 V108 M0,9 H108 M18,0 V108 M0,18 H108 M27,0 V108 M0,27 H108 M36,0 V108 M0,36 H108 M45,0 V108 M0,45 H108 M54,0 V108 M0,54 H108 M63,0 V108 M0,63 H108 M72,0 V108 M0,72 H108 M81,0 V108 M0,81 H108 M90,0 V108 M0,90 H108 M99,0 V108 M0,99 H108" />
+    <path
+        android:strokeColor="#FFE58F8F"
+        android:strokeWidth="1.6"
+        android:pathData="M31.5,0 V108" />
+</vector>

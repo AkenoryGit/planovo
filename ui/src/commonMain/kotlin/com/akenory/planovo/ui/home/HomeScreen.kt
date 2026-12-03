@@ -1,0 +1,381 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.akenory.planovo.ui.home
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.akenory.planovo.core.calc.BottomInfo
+import com.akenory.planovo.core.calc.ExtraSpending
+import com.akenory.planovo.core.calc.Goals
+import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.Home
+import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.UpcomingLine
+import com.akenory.planovo.core.calc.Zone
+import com.akenory.planovo.core.calc.zoneOf
+import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.SectionKind
+import com.akenory.planovo.core.text.Words
+import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.components.Amount
+import com.akenory.planovo.ui.components.largeFont
+import com.akenory.planovo.ui.components.CategoryBadge
+import com.akenory.planovo.ui.components.LetterBadge
+import com.akenory.planovo.ui.components.categoryColor
+import com.akenory.planovo.ui.components.initialOf
+import com.akenory.planovo.ui.components.OperationRow
+import com.akenory.planovo.ui.components.PlanovoIcons
+import com.akenory.planovo.ui.components.balanceColor
+import com.akenory.planovo.ui.components.labelOf
+import com.akenory.planovo.ui.components.moneyText
+import com.akenory.planovo.ui.components.zoneColor
+import com.akenory.planovo.ui.theme.LocalSemanticColors
+import com.akenory.planovo.ui.theme.MoneyText
+import kotlinx.datetime.LocalDate
+import com.akenory.planovo.ui.components.PaperColumn
+import com.akenory.planovo.ui.components.ScreenTitle
+import com.akenory.planovo.ui.components.sheetText
+import com.akenory.planovo.ui.components.InkIconButton
+import com.akenory.planovo.ui.components.marginDate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
+import com.akenory.planovo.ui.components.Spread
+import com.akenory.planovo.ui.components.Sticky
+import com.akenory.planovo.ui.components.SectionTitle
+import com.akenory.planovo.ui.components.MarginRow
+import com.akenory.planovo.ui.components.TotalRow
+import com.akenory.planovo.ui.components.handUnderline
+import com.akenory.planovo.ui.components.hand
+import com.akenory.planovo.ui.theme.HandText
+import com.akenory.planovo.ui.theme.LocalNotebook
+import kotlinx.datetime.daysUntil
+import com.akenory.planovo.ui.components.dayTitle
+import com.akenory.planovo.ui.components.LocalHideAmounts
+import com.akenory.planovo.ui.components.MarkerProgress
+import com.akenory.planovo.ui.more.goalLine
+import com.akenory.planovo.ui.more.goalLineSpoken
+import com.akenory.planovo.ui.more.goalProgress
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+
+/**
+ * Главная (ТЗ 5.1): свободные деньги, дно, «можно сверх плана», график остатка, сегодня по плану,
+ * ближайшие 7 дней, заработано. На развёрнутом Fold — карточки в две колонки, график справа шире.
+ */
+@Composable
+fun HomeScreen(
+    budget: Budget,
+    home: Home,
+    wide: Boolean,
+    hideAmounts: Boolean,
+    onToggleHide: () -> Unit,
+    onOpenDate: (LocalDate) -> Unit,
+    onAdjust: () -> Unit,
+    onOpenOp: (Operation) -> Unit = {},
+    onMarkOp: (Operation) -> Unit = {},
+    onOpenUnchecked: () -> Unit = {},
+    forecast: Forecast? = null,
+    chartRange: ChartRange = ChartRange.M6,
+    onChartRange: (ChartRange) -> Unit = {},
+    /** «Цели» (0.12): строка под листочками; null или ничего не вписано — строки нет. */
+    goals: Goals? = null,
+    onOpenGoals: () -> Unit = {},
+) {
+    // Левая страница (или верх листа): деньги, листочки, «не отмечено», график.
+    val main: @Composable () -> Unit = {
+        Header(home.today, hideAmounts, onToggleHide)
+        Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            FreeMoney(budget, home, onAdjust)
+            Stickies(budget, home, onOpenDate)
+            goals?.let { GoalNote(it, onOpenGoals) }
+            if (home.unchecked.isNotEmpty()) UncheckedNote(home.unchecked.size, onOpenUnchecked)
+            forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
+        }
+    }
+    // Правая страница (или низ листа): сегодня по плану, ближайшие 7 дней.
+    val days: @Composable () -> Unit = {
+        Column(Modifier.sheetText().padding(top = if (wide) 16.dp else 8.dp)) { TodayBlock(budget, home, onOpenOp, onMarkOp) }
+        UpcomingBlock(budget, home, onOpenDate)
+        Spacer(Modifier.height(96.dp)) // под кнопкой «+»
+    }
+    if (wide) {
+        // Развёрнутый Fold — разворот тетради (ТЗ дизайна 8).
+        Spread(
+            left = { PaperColumn { main(); Spacer(Modifier.height(24.dp)) } },
+            right = { PaperColumn { days() } },
+        )
+    } else {
+        PaperColumn {
+            main()
+            days()
+        }
+    }
+}
+
+@Composable
+private fun Header(today: LocalDate, hideAmounts: Boolean, onToggleHide: () -> Unit) {
+    ScreenTitle(
+        "Сегодня",
+        subtitle = "${Words.weekday(today.dayOfWeek)}, ${Words.dayMonth(today)}",
+        note = marginDate(today),
+    ) {
+        InkIconButton(
+            if (hideAmounts) PlanovoIcons.VisibilityOff else PlanovoIcons.Visibility,
+            contentDescription = if (hideAmounts) "Показать суммы" else "Скрыть суммы",
+            onClick = onToggleHide,
+        )
+    }
+}
+
+@Composable
+private fun Caption(text: String, color: Color = LocalNotebook.current.pencil) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+}
+
+/** Свободные деньги: сумма 38 sp в цвете зоны с волной под ней (макет C); касание — корректировка счёта. */
+@Composable
+private fun FreeMoney(budget: Budget, home: Home, onAdjust: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
+        Text("Свободные деньги", style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
+        val balance = home.balance
+        if (balance != null) {
+            val zone = budget.zoneOf(balance)
+            val color = zoneColor(zone)
+            Amount(
+                balance,
+                MoneyText.hero,
+                Modifier.handUnderline(color, seed = 7, fraction = 0.94f).padding(bottom = 8.dp),
+                color = color,
+                animate = true,
+            )
+            zoneHint(zone)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = color) }
+        } else {
+            Text("Расчёт начнётся с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
+        }
+        val check = home.lastCheck
+        Caption(
+            (if (check.isAdjustment) "корректировка " else "сумма на старте ") +
+                "${Words.short(check.date)} · ${Words.daysAgo(check.daysAgo)}",
+        )
+    }
+}
+
+private fun zoneHint(zone: Zone): String? = when (zone) {
+    Zone.OK -> null
+    Zone.BELOW_MINIMUM -> "в долг по кредиткам"
+    Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
+}
+
+/** «Дно» и «Можно сверх плана» — два листочка с наклоном; при крупном шрифте — друг под другом и ровно. */
+@Composable
+private fun Stickies(budget: Budget, home: Home, onOpenDate: (LocalDate) -> Unit) {
+    val bottom = home.bottom
+    val extra = home.extra
+    if (bottom == null && extra == null) return
+    if (largeFont()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            bottom?.let { BottomSticky(budget, it, home.today, Modifier.fillMaxWidth(), onOpenDate) }
+            extra?.let { ExtraSticky(it, Modifier.fillMaxWidth()) }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            bottom?.let { BottomSticky(budget, it, home.today, Modifier.weight(1f).fillMaxHeight(), onOpenDate) }
+            extra?.let { ExtraSticky(it, Modifier.weight(1f).fillMaxHeight()) }
+        }
+    }
+}
+
+/** Листочек «Дно»: рамка по смыслу — красная ниже лимитов, оранжевая ниже минимума; касание — день в ленте. */
+@Composable
+private fun BottomSticky(budget: Budget, bottom: BottomInfo, today: LocalDate, modifier: Modifier, onOpenDate: (LocalDate) -> Unit) {
+    val zone = budget.zoneOf(bottom.point.balance)
+    val pen = if (zone == Zone.OK) LocalNotebook.current.ink else zoneColor(zone)
+    Sticky(modifier.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(bottom.point.date) }, tilt = -1f, border = pen) {
+        Text("Дно", style = HandText.note.hand(), color = pen)
+        Amount(bottom.point.balance, MoneyText.big, color = balanceColor(budget, bottom.point.balance), animate = true)
+        Caption("${Words.dayMonth(bottom.point.date, withYear = bottom.point.date.year != today.year)} · ${Words.inDays(bottom.daysUntil)}")
+        bottom.belowLimitBy?.let { Caption("ниже лимитов на ${moneyText(it)}", LocalSemanticColors.current.critical) }
+    }
+}
+
+/** Листочек «Можно сверх плана». */
+@Composable
+private fun ExtraSticky(extra: ExtraSpending, modifier: Modifier) {
+    val ink = LocalNotebook.current.ink
+    Sticky(modifier, tilt = 1f, border = ink) {
+        Text("Можно сверх плана", style = HandText.note.hand(), color = ink)
+        if (extra.allowed) {
+            Amount(extra.amount, MoneyText.big, color = LocalSemanticColors.current.good, animate = true)
+            Caption("и остаток нигде не опустится ниже минимума")
+        } else {
+            Text("Сверх плана тратить нельзя", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Caption("дно ниже минимума")
+        }
+    }
+}
+
+/**
+ * Строка цели (0.12): «Уровень 2 — апрель 2028 · осталось 1,43 млн» и полоса пройденного; касание — «Цели».
+ * Суммы коротко; при «глазе» — точки. TalkBack читает строку целиком, суммы словами.
+ */
+@Composable
+private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
+    val hide = LocalHideAmounts.current
+    val line = goalLine(goals) { if (hide) "•••" else it.formatBrief() } ?: return
+    val spoken = if (hide) goalLine(goals) { "сумма скрыта" } else goalLineSpoken(goals)
+    val n = LocalNotebook.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = "открыть цели", onClick = onOpen)
+            .clearAndSetSemantics {
+                contentDescription = "Цели. $spoken"
+                role = Role.Button
+            }
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Цель", style = HandText.note.hand(), color = n.ink, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = n.ink, modifier = Modifier.size(20.dp))
+        }
+        Text(line, style = MaterialTheme.typography.bodyLarge)
+        goalProgress(goals)?.let { MarkerProgress(it, LocalSemanticColors.current.good, "") }
+    }
+}
+
+/** Плашка «Не отмечено за прошлые дни» — листочек с оранжевой рамкой и светлой заливкой. */
+@Composable
+private fun UncheckedNote(count: Int, onOpen: () -> Unit) {
+    val semantic = LocalSemanticColors.current
+    Sticky(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "отметить", onClick = onOpen),
+        border = semantic.warning,
+        fill = semantic.warningContainer,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Не отмечено за прошлые дни: $count", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                "Отметить",
+                style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
+                color = LocalNotebook.current.ink,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit, onMarkOp: (Operation) -> Unit) {
+    SectionTitle("Сегодня по плану")
+    if (home.todayOperations.isEmpty()) {
+        Text("На сегодня операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
+    } else {
+        home.todayOperations.forEach { op -> OperationRow(op, budget, onClick = { onOpenOp(op) }, onMark = { onMarkOp(op) }) }
+    }
+}
+
+/** «Ближайшие 7 дней»: дата на полях красной ручкой, день чернилами, крупные операции строками. */
+@Composable
+private fun UpcomingBlock(budget: Budget, home: Home, onOpenDate: (LocalDate) -> Unit) {
+    Column(Modifier.sheetText().padding(top = 8.dp)) {
+        SectionTitle("Ближайшие 7 дней")
+        Caption("крупные операции, от ${budget.settings.largeOperation.format()}")
+        if (home.upcoming.isEmpty()) {
+            Text("Крупных операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
+        }
+    }
+    home.upcoming.groupBy { it.date }.forEach { (date, lines) ->
+        MarginRow(note = marginDate(date), spoken = Words.dayMonth(date), modifier = Modifier.padding(top = 4.dp)) {
+            Column {
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(dayTitle(date, home.today), style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.ink)
+                }
+                lines.forEach { UpcomingRow(budget, it, onClick = { onOpenDate(date) }) }
+            }
+        }
+    }
+}
+
+/** Строка ближайших: название и подпись карандашом в одну строку (при крупном шрифте — в две), сумма справа. */
+@Composable
+private fun UpcomingRow(budget: Budget, line: UpcomingLine, onClick: () -> Unit) {
+    val section = budget.section(line.sectionId)
+    val single = line.single
+    val title: String
+    val subtitle: String?
+    if (single != null) {
+        val label = budget.labelOf(single)
+        title = label.title
+        subtitle = label.subtitle
+    } else {
+        title = section.name
+        subtitle = if (section.kind == SectionKind.INCOME) Words.incomes(line.operations.size) else Words.payments(line.operations.size)
+    }
+    val pencil = LocalNotebook.current.pencil
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            buildAnnotatedString {
+                append(title)
+                subtitle?.let { withStyle(SpanStyle(color = pencil, fontSize = 13.sp)) { append(" · $it") } }
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = titleLines(),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        val income = section.kind == SectionKind.INCOME
+        Amount(
+            line.effect,
+            MoneyText.list,
+            color = if (income) LocalSemanticColors.current.good else LocalNotebook.current.text,
+            showPlus = income,
+        )
+    }
+}
+

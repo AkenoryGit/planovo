@@ -1,0 +1,220 @@
+# Planovo для iPhone в TestFlight без Mac Дмитрия (этап 14, docs/plan.md). Образец — workflow «iPhone» «Персоналки».
+# Машина Mac GitHub собирает архив, подписывает автоматически по ключу App Store Connect API (секреты ASC_KEY_ID,
+# ASC_ISSUER_ID, ASC_KEY_P8 — их задаёт Дмитрий; без них сборка пропускается), выгружает в TestFlight, а потом
+# обычная машина ждёт обработки Apple и добавляет сборку во внутреннюю группу «Семья» (переменная TESTFLIGHT_GROUP).
+#
+# Когда: при выпуске версии (в main поменялся version.properties и есть release-notes/vX.Y.Z.md — как релиз Android),
+# по кнопке (Actions → «iPhone» → Run workflow) и по расписанию — если сборке в TestFlight осталось меньше 30 дней
+# (она живёт 90). Репозиторий закрытый, минуты Mac идут ×10 — поэтому не на каждый push, а решение «собирать ли»
+# принимает дешёвая машина Linux.
+# Версия — versionName из version.properties (одна на Android и iPhone), номер сборки — число коммитов + номер запуска.
+# Итоги — отметками «iPhone: TestFlight» или «iPhone: ошибка» с последними строками ошибок.
+name: iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['version.properties']
+  schedule:
+    - cron: '23 4 * * 1'
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Нужна ли сборка
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+      version: ${{ steps.c.outputs.version }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: c
+        name: Решение
+        shell: bash
+        run: |
+          V=$(grep '^versionName=' version.properties | cut -d= -f2)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          go=true
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::notice title=iPhone::Нет секретов ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 — сборка для TestFlight пропущена"
+            go=false
+          elif [ "${{ github.event_name }}" = "push" ] && [ ! -f "release-notes/v$V.md" ]; then
+            echo "::notice title=iPhone::Нет release-notes/v$V.md — версия не выпускается, сборку не делаю"
+            go=false
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
+              || python3 -m pip install --quiet --user pyjwt cryptography
+            DAYS=$(python3 .github/scripts/testflight.py expiry)
+            if [ "$DAYS" -ge 30 ]; then
+              echo "Сборке в TestFlight осталось $DAYS дн. — пересборка не нужна"
+              go=false
+            else
+              echo "::notice title=iPhone::Сборке в TestFlight осталось $DAYS дн. — пересобираю $V"
+            fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+  testflight:
+    name: Сборка iPhone и TestFlight
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    outputs:
+      build: ${{ steps.number.outputs.build }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Код
+        uses: actions/checkout@v4
+        with:
+          # Номер сборки — от числа коммитов: нужна вся история.
+          fetch-depth: 0
+
+      - name: Ключ App Store Connect
+        id: key
+        shell: bash
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          echo "path=$KEY" >> "$GITHUB_OUTPUT"
+
+      - name: Номер сборки
+        id: number
+        shell: bash
+        run: |
+          # 1000 + число коммитов + номер запуска: всегда больше прежних и не повторяется при пересборке той же версии.
+          # 1000 — потому что 03.12.2026 история началась заново (старая — в planovo-archive, там сборки были до ~215).
+          B=$(( 1000 + $(git rev-list --count HEAD) + ${{ github.run_number }} ))
+          echo "build=$B" >> "$GITHUB_OUTPUT"
+          echo "Planovo $VERSION ($B)"
+
+      - name: Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      # Java 17, как в «Сборке», — с самой машины (быстрее и без скачивания); нет её — скачиваем.
+      - name: Java 17 с машины
+        id: java
+        shell: bash
+        run: |
+          JH="${JAVA_HOME_17_arm64:-${JAVA_HOME_17_X64:-}}"
+          if [ -n "$JH" ]; then
+            echo "JAVA_HOME=$JH" >> "$GITHUB_ENV"
+            echo "$JH/bin" >> "$GITHUB_PATH"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Java 17
+        if: steps.java.outputs.found != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Kotlin/Native (компилятор и библиотеки Apple, ~1 ГБ) — из кэша: иначе каждая сборка качает его заново за минуты Mac.
+      - name: Kotlin/Native
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      # Release-сборке Kotlin/Native мало 4 ГБ из gradle.properties; у машины GitHub — 7 ГБ.
+      - name: Память Gradle
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
+
+      - name: Архив
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Planovo.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.key.outputs.path }}" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            MARKETING_VERSION="$VERSION" PLANOVO_BUILD_NUMBER="${{ steps.number.outputs.build }}" \
+            archive 2>&1 | tee ios-log.txt | grep -E "error:|warning: .*(sign|profile)|Build number:|\*\* ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" ios-log.txt
+
+      - name: Выгрузка в TestFlight
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Planovo.xcarchive" \
+            -exportOptionsPlist iosApp/Configuration/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.key.outputs.path }}" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee -a ios-log.txt | grep -E "error|Upload succeeded|EXPORT" || true
+          grep -q "Upload succeeded" ios-log.txt
+
+      # Xcode на чистой машине создаёт по ключу новый сертификат «Apple Development»; у Apple их число ограничено —
+      # временный отзывается в конце, даже если сборка упала.
+      - name: Отзыв временного сертификата
+        if: always()
+        shell: bash
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
+            || python3 -m pip install --quiet --user pyjwt cryptography
+          python3 .github/scripts/revoke_runner_cert.py "${{ steps.key.outputs.path }}"
+
+      - name: Итоги в отметки
+        if: always()
+        shell: bash
+        run: |
+          if grep -q "Upload succeeded" ios-log.txt 2>/dev/null; then
+            echo "::notice title=iPhone: TestFlight::Planovo $VERSION (${{ steps.number.outputs.build }}) выгружена; Apple обрабатывает 10–30 минут, потом — в группу «${{ vars.TESTFLIGHT_GROUP || 'Семья' }}»"
+          else
+            ERRORS=$(grep -E "error:|error " ios-log.txt 2>/dev/null | grep -v "^\s*$" | sort -u | tail -15)
+            if grep -q "maximum number of certificates" ios-log.txt 2>/dev/null; then
+              ERRORS="Лимит сертификатов разработчика: отзовите старые «Apple Development» на developer.apple.com → Certificates и перезапустите сборку."$'\n'"$ERRORS"
+            fi
+            ERRORS="${ERRORS//'%'/'%25'}"
+            ERRORS="${ERRORS//$'\n'/'%0A'}"
+            echo "::error title=iPhone: ошибка::${ERRORS:-нет журнала сборки}"
+          fi
+          rm -f "${{ steps.key.outputs.path }}"
+
+  # Ждать обработки Apple на Mac дорого (×10) — ждёт обычная машина.
+  group:
+    name: Сборка — в группу TestFlight
+    needs: [check, testflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: В группу
+        shell: bash
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
+            || python3 -m pip install --quiet --user pyjwt cryptography
+          python3 .github/scripts/testflight.py distribute "${{ needs.check.outputs.version }}" "${{ needs.testflight.outputs.build }}" \
+            || { echo "::error title=iPhone: группа::Сборка выгружена, но в группу не добавлена — App Store Connect → Planovo → TestFlight → сборка → «+» у групп"; exit 1; }

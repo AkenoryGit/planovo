@@ -1,0 +1,1668 @@
+{
+ "format": "planovo",
+ "version": 1,
+ "createdAt": "2026-10-08T17:24:15",
+ "source": "Демо-семья (выдуманные данные)",
+ "account": {
+  "startDate": "2026-10-05",
+  "startBalance": -16898958,
+  "creditLimit": 18000000
+ },
+ "settings": {
+  "horizonMonths": 24
+ },
+ "sections": [
+  {
+   "id": 1,
+   "name": "Доходы",
+   "kind": "income",
+   "order": 0
+  },
+  {
+   "id": 2,
+   "name": "Кредиты и ипотеки",
+   "kind": "expense",
+   "order": 1
+  },
+  {
+   "id": 3,
+   "name": "Обязательные",
+   "kind": "expense",
+   "order": 2
+  },
+  {
+   "id": 4,
+   "name": "Повседневные",
+   "kind": "expense",
+   "order": 3
+  },
+  {
+   "id": 5,
+   "name": "Разовые покупки",
+   "kind": "expense",
+   "order": 4
+  }
+ ],
+ "categories": [
+  {
+   "id": 101,
+   "section": 1,
+   "name": "Зарплата Паша",
+   "order": 0
+  },
+  {
+   "id": 102,
+   "section": 1,
+   "name": "Зарплата Аня",
+   "order": 1
+  },
+  {
+   "id": 103,
+   "section": 1,
+   "name": "Подработка и прочее",
+   "order": 2
+  },
+  {
+   "id": 104,
+   "section": 2,
+   "name": "Кредит наличными 27,9% (Паша)",
+   "order": 0
+  },
+  {
+   "id": 105,
+   "section": 2,
+   "name": "Кредит Ани 24,5%",
+   "order": 1
+  },
+  {
+   "id": 106,
+   "section": 2,
+   "name": "Кредитная карта (Паша)",
+   "order": 2
+  },
+  {
+   "id": 107,
+   "section": 2,
+   "name": "Кредит на ремонт (Паша)",
+   "order": 3
+  },
+  {
+   "id": 108,
+   "section": 2,
+   "name": "Кредит на мебель (Паша)",
+   "order": 4
+  },
+  {
+   "id": 109,
+   "section": 2,
+   "name": "Кредит на отпуск (Паша)",
+   "order": 5
+  },
+  {
+   "id": 110,
+   "section": 2,
+   "name": "Рефинанс Ани",
+   "order": 6
+  },
+  {
+   "id": 111,
+   "section": 2,
+   "name": "Потребкредит (Паша)",
+   "order": 7
+  },
+  {
+   "id": 112,
+   "section": 2,
+   "name": "Автокредит (Аня)",
+   "order": 8
+  },
+  {
+   "id": 113,
+   "section": 2,
+   "name": "Рассрочка на технику",
+   "order": 9
+  },
+  {
+   "id": 114,
+   "section": 2,
+   "name": "Ипотека квартиры",
+   "order": 10
+  },
+  {
+   "id": 115,
+   "section": 2,
+   "name": "Ипотека новостройки",
+   "order": 11
+  },
+  {
+   "id": 116,
+   "section": 3,
+   "name": "Квартплата",
+   "order": 0
+  },
+  {
+   "id": 117,
+   "section": 3,
+   "name": "Интернет",
+   "order": 1
+  },
+  {
+   "id": 118,
+   "section": 3,
+   "name": "Паркинг",
+   "order": 2
+  },
+  {
+   "id": 119,
+   "section": 3,
+   "name": "Садик / школа",
+   "order": 3
+  },
+  {
+   "id": 120,
+   "section": 3,
+   "name": "Карманные сыну",
+   "order": 4
+  },
+  {
+   "id": 121,
+   "section": 3,
+   "name": "Сотовая связь",
+   "order": 5
+  },
+  {
+   "id": 122,
+   "section": 3,
+   "name": "Подписки и сервисы",
+   "order": 6
+  },
+  {
+   "id": 123,
+   "section": 3,
+   "name": "Подготовка к школе",
+   "order": 7
+  },
+  {
+   "id": 124,
+   "section": 3,
+   "name": "Тренировки сына",
+   "order": 8
+  },
+  {
+   "id": 125,
+   "section": 3,
+   "name": "Тренировки Паши",
+   "order": 9
+  },
+  {
+   "id": 126,
+   "section": 3,
+   "name": "Английский",
+   "order": 10
+  },
+  {
+   "id": 127,
+   "section": 3,
+   "name": "Собака (корм, прививки, всё для неё)",
+   "order": 11
+  },
+  {
+   "id": 128,
+   "section": 3,
+   "name": "Налоги и страховки",
+   "order": 12
+  },
+  {
+   "id": 129,
+   "section": 3,
+   "name": "Авто: ТО и страховка",
+   "order": 13
+  },
+  {
+   "id": 130,
+   "section": 3,
+   "name": "Фильтры для воды",
+   "order": 14
+  },
+  {
+   "id": 131,
+   "section": 4,
+   "name": "Еда домой",
+   "order": 0
+  },
+  {
+   "id": 132,
+   "section": 4,
+   "name": "Обеды и перекусы",
+   "order": 1
+  },
+  {
+   "id": 133,
+   "section": 4,
+   "name": "Алкоголь и сигареты",
+   "order": 2
+  },
+  {
+   "id": 134,
+   "section": 4,
+   "name": "Топливо",
+   "order": 3
+  },
+  {
+   "id": 135,
+   "section": 4,
+   "name": "Автобус",
+   "order": 4
+  },
+  {
+   "id": 136,
+   "section": 4,
+   "name": "Развлечения",
+   "order": 5
+  },
+  {
+   "id": 137,
+   "section": 4,
+   "name": "Для дома",
+   "order": 6
+  },
+  {
+   "id": 138,
+   "section": 4,
+   "name": "Одежда",
+   "order": 7
+  },
+  {
+   "id": 139,
+   "section": 4,
+   "name": "Стрижки и уход",
+   "order": 8
+  },
+  {
+   "id": 140,
+   "section": 4,
+   "name": "Лекарства",
+   "order": 9
+  },
+  {
+   "id": 141,
+   "section": 4,
+   "name": "Подарки",
+   "order": 10
+  },
+  {
+   "id": 142,
+   "section": 4,
+   "name": "Непредвиденное",
+   "order": 11
+  },
+  {
+   "id": 143,
+   "section": 5,
+   "name": "Авто: ремонт и покупки",
+   "order": 0
+  },
+  {
+   "id": 144,
+   "section": 5,
+   "name": "Вещи (крупное)",
+   "order": 1
+  },
+  {
+   "id": 145,
+   "section": 5,
+   "name": "Квартиры",
+   "order": 2
+  },
+  {
+   "id": 146,
+   "section": 5,
+   "name": "Отпуск и поездки",
+   "order": 3
+  },
+  {
+   "id": 147,
+   "section": 5,
+   "name": "Школа",
+   "order": 4
+  },
+  {
+   "id": 148,
+   "section": 5,
+   "name": "Другое разовое",
+   "order": 5
+  }
+ ],
+ "rules": [
+  {
+   "id": 1,
+   "category": 101,
+   "amount": 1040000,
+   "schedule": {
+    "type": "monthly",
+    "day": 25
+   },
+   "start": "2026-10-25",
+   "note": "аванс"
+  },
+  {
+   "id": 2,
+   "category": 101,
+   "amount": 10960000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 3,
+   "category": 102,
+   "amount": 1890000,
+   "schedule": {
+    "type": "monthly",
+    "day": 25
+   },
+   "start": "2026-10-25",
+   "note": "аванс"
+  },
+  {
+   "id": 4,
+   "category": 102,
+   "amount": 11610000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 5,
+   "category": 104,
+   "amount": 976600,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "count": 42
+  },
+  {
+   "id": 6,
+   "category": 105,
+   "amount": 1059793,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2031-08-10"
+  },
+  {
+   "id": 7,
+   "category": 107,
+   "amount": 727352,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2027-01-10",
+   "lastAmount": 665886
+  },
+  {
+   "id": 8,
+   "category": 108,
+   "amount": 1724700,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2027-01-10",
+   "lastAmount": 1171844
+  },
+  {
+   "id": 9,
+   "category": 109,
+   "amount": 615240,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2027-06-10"
+  },
+  {
+   "id": 10,
+   "category": 110,
+   "amount": 760570,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2029-06-10"
+  },
+  {
+   "id": 11,
+   "category": 111,
+   "amount": 645000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-11-10",
+   "endDate": "2028-08-10"
+  },
+  {
+   "id": 12,
+   "category": 112,
+   "amount": 999300,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2028-02-10"
+  },
+  {
+   "id": 13,
+   "category": 113,
+   "amount": 584800,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2027-06-10"
+  },
+  {
+   "id": 14,
+   "category": 114,
+   "amount": 1652499,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2052-12-10"
+  },
+  {
+   "id": 15,
+   "category": 115,
+   "amount": 2407188,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10",
+   "endDate": "2055-12-10"
+  },
+  {
+   "id": 16,
+   "category": 116,
+   "amount": 770000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 17,
+   "category": 117,
+   "amount": 70000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 18,
+   "category": 118,
+   "amount": 260000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 19,
+   "category": 119,
+   "amount": 470000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 20,
+   "category": 120,
+   "amount": 150000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули карманные: остаток вышел в плюс"
+  },
+  {
+   "id": 21,
+   "category": 121,
+   "amount": 80400,
+   "schedule": {
+    "type": "monthly",
+    "day": 5
+   },
+   "start": "2026-10-05",
+   "note": "связь Паши"
+  },
+  {
+   "id": 22,
+   "category": 121,
+   "amount": 89900,
+   "schedule": {
+    "type": "monthly",
+    "day": 25
+   },
+   "start": "2026-10-25",
+   "note": "связь Ани"
+  },
+  {
+   "id": 23,
+   "category": 122,
+   "amount": 260000,
+   "schedule": {
+    "type": "monthly",
+    "day": 25
+   },
+   "start": "2026-10-25"
+  },
+  {
+   "id": 24,
+   "category": 123,
+   "amount": 770000,
+   "schedule": {
+    "type": "monthly",
+    "day": 1
+   },
+   "start": "2026-12-01",
+   "endDate": "2027-03-01"
+  },
+  {
+   "id": 25,
+   "category": 124,
+   "amount": 100000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     6
+    ]
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 26,
+   "category": 125,
+   "amount": 50000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     5
+    ]
+   },
+   "start": "2026-10-02"
+  },
+  {
+   "id": 27,
+   "category": 126,
+   "amount": 210000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     2
+    ]
+   },
+   "start": "2026-10-06"
+  },
+  {
+   "id": 28,
+   "category": 127,
+   "amount": 1010000,
+   "schedule": {
+    "type": "everyNDays",
+    "n": 45
+   },
+   "start": "2026-11-24",
+   "note": "корм (раз в 45 дней)"
+  },
+  {
+   "id": 29,
+   "category": 127,
+   "amount": 130000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули «всё для собаки»: остаток вышел в плюс"
+  },
+  {
+   "id": 30,
+   "category": 128,
+   "amount": 1470000,
+   "schedule": {
+    "type": "yearly",
+    "month": 10,
+    "day": 9
+   },
+   "start": "2026-10-09",
+   "note": "Страховка Квартиры"
+  },
+  {
+   "id": 31,
+   "category": 128,
+   "amount": 1420000,
+   "schedule": {
+    "type": "yearly",
+    "month": 11,
+    "day": 10
+   },
+   "start": "2026-11-10",
+   "note": "страховка ипотеки"
+  },
+  {
+   "id": 32,
+   "category": 128,
+   "amount": 1510000,
+   "schedule": {
+    "type": "yearly",
+    "month": 11,
+    "day": 25
+   },
+   "start": "2026-11-25",
+   "note": "налог на имущество (срок до 1 декабря)"
+  },
+  {
+   "id": 33,
+   "category": 131,
+   "amount": 470000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     6
+    ]
+   },
+   "start": "2026-10-10",
+   "endDate": "2027-09-25",
+   "note": "закупка на неделю"
+  },
+  {
+   "id": 34,
+   "category": 131,
+   "amount": 570000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     6
+    ]
+   },
+   "start": "2027-10-02",
+   "note": "закупка на неделю: финансы стали лучше — чуть больше"
+  },
+  {
+   "id": 35,
+   "category": 134,
+   "amount": 300000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     6
+    ]
+   },
+   "start": "2026-10-10"
+  },
+  {
+   "id": 36,
+   "category": 135,
+   "amount": 6400,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "start": "2026-10-06",
+   "note": "2 поездки"
+  },
+  {
+   "id": 37,
+   "category": 136,
+   "amount": 150000,
+   "schedule": {
+    "type": "weekly",
+    "days": [
+     7
+    ]
+   },
+   "start": "2027-10-03",
+   "note": "немного развлечений — финансы стали лучше"
+  },
+  {
+   "id": 38,
+   "category": 136,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 11,
+    "day": 21
+   },
+   "start": "2026-11-21",
+   "note": "ДР друга"
+  },
+  {
+   "id": 39,
+   "category": 136,
+   "amount": 1160000,
+   "schedule": {
+    "type": "yearly",
+    "month": 12,
+    "day": 31
+   },
+   "start": "2026-12-31",
+   "note": "Новый год — празднование"
+  },
+  {
+   "id": 40,
+   "category": 137,
+   "amount": 280000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули для дома: остаток вышел в плюс"
+  },
+  {
+   "id": 41,
+   "category": 138,
+   "amount": 390000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули одежда: остаток вышел в плюс"
+  },
+  {
+   "id": 42,
+   "category": 139,
+   "amount": 310000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули стрижки и уход: остаток вышел в плюс"
+  },
+  {
+   "id": 43,
+   "category": 140,
+   "amount": 140000,
+   "schedule": {
+    "type": "monthly",
+    "day": 10
+   },
+   "start": "2027-09-10",
+   "note": "Вернули лекарства: остаток вышел в плюс"
+  },
+  {
+   "id": 44,
+   "category": 141,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 11,
+    "day": 3
+   },
+   "start": "2026-11-03",
+   "note": "ДР бабушки"
+  },
+  {
+   "id": 45,
+   "category": 141,
+   "amount": 1160000,
+   "schedule": {
+    "type": "yearly",
+    "month": 12,
+    "day": 16
+   },
+   "start": "2026-12-16",
+   "note": "ДР дедушки — подарок"
+  },
+  {
+   "id": 46,
+   "category": 141,
+   "amount": 1160000,
+   "schedule": {
+    "type": "yearly",
+    "month": 12,
+    "day": 30
+   },
+   "start": "2026-12-30",
+   "note": "Новый год — подарки"
+  },
+  {
+   "id": 47,
+   "category": 142,
+   "amount": 50000,
+   "schedule": {
+    "type": "daily"
+   },
+   "start": "2026-10-09"
+  },
+  {
+   "id": 48,
+   "category": 136,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 2,
+    "day": 8
+   },
+   "start": "2027-02-08",
+   "note": "Годовщина свадьбы — празднование"
+  },
+  {
+   "id": 49,
+   "category": 136,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 2,
+    "day": 24
+   },
+   "start": "2027-02-24",
+   "note": "ДР Ани — празднование"
+  },
+  {
+   "id": 50,
+   "category": 136,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 4,
+    "day": 3
+   },
+   "start": "2027-04-03",
+   "note": "ДР сына — празднование"
+  },
+  {
+   "id": 51,
+   "category": 136,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 5,
+    "day": 19
+   },
+   "start": "2027-05-19",
+   "note": "ДР Паши — празднование"
+  },
+  {
+   "id": 52,
+   "category": 141,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 2,
+    "day": 23
+   },
+   "start": "2027-02-23",
+   "note": "ДР Ани — подарок"
+  },
+  {
+   "id": 53,
+   "category": 141,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 4,
+    "day": 2
+   },
+   "start": "2027-04-02",
+   "note": "ДР сына — подарок"
+  },
+  {
+   "id": 54,
+   "category": 141,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 5,
+    "day": 18
+   },
+   "start": "2027-05-18",
+   "note": "ДР Паши — подарок"
+  },
+  {
+   "id": 55,
+   "category": 141,
+   "amount": 770000,
+   "schedule": {
+    "type": "yearly",
+    "month": 6,
+    "day": 9
+   },
+   "start": "2027-06-09",
+   "note": "ДР бабушки — подарок"
+  },
+  {
+   "id": 56,
+   "category": 129,
+   "amount": 620000,
+   "schedule": {
+    "type": "yearly",
+    "month": 2,
+    "day": 15
+   },
+   "start": "2027-02-15",
+   "note": "страховка машины"
+  },
+  {
+   "id": 57,
+   "category": 129,
+   "amount": 1940000,
+   "schedule": {
+    "type": "yearly",
+    "month": 4,
+    "day": 20
+   },
+   "start": "2027-04-20",
+   "note": "ТО машины"
+  },
+  {
+   "id": 58,
+   "category": 127,
+   "amount": 460000,
+   "schedule": {
+    "type": "yearly",
+    "month": 4,
+    "day": 15
+   },
+   "start": "2027-04-15",
+   "note": "прививки"
+  },
+  {
+   "id": 59,
+   "category": 130,
+   "amount": 580000,
+   "schedule": {
+    "type": "yearly",
+    "month": 10,
+    "day": 15
+   },
+   "start": "2027-10-15"
+  }
+ ],
+ "edits": [
+  {
+   "rule": 2,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09",
+   "newAmount": 12560000
+  },
+  {
+   "rule": 2,
+   "date": "2026-11-10",
+   "status": "plan",
+   "note": "остаток за октябрь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2026-12-10",
+   "status": "plan",
+   "note": "остаток за ноябрь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-01-10",
+   "status": "plan",
+   "note": "остаток за декабрь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-02-10",
+   "status": "plan",
+   "newAmount": 8560000,
+   "note": "остаток за январь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-03-10",
+   "status": "plan",
+   "newAmount": 11760000,
+   "note": "остаток за февраль (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-04-10",
+   "status": "plan",
+   "newAmount": 11760000,
+   "note": "остаток за март (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-05-10",
+   "status": "plan",
+   "newAmount": 11760000,
+   "note": "остаток за апрель (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-06-10",
+   "status": "plan",
+   "newAmount": 8320000,
+   "note": "остаток за май (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-07-10",
+   "status": "plan",
+   "newAmount": 6160000,
+   "note": "остаток за июнь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-08-10",
+   "status": "plan",
+   "newAmount": 12560000,
+   "note": "остаток за июль (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-09-10",
+   "status": "plan",
+   "note": "остаток за август (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-10-10",
+   "status": "plan",
+   "newAmount": 11760000,
+   "note": "остаток за сентябрь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-11-10",
+   "status": "plan",
+   "note": "остаток за октябрь (минус аванс)"
+  },
+  {
+   "rule": 2,
+   "date": "2027-12-10",
+   "status": "plan",
+   "note": "остаток за ноябрь (минус аванс)"
+  },
+  {
+   "rule": 4,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09",
+   "newAmount": 1350000
+  },
+  {
+   "rule": 4,
+   "date": "2026-11-10",
+   "status": "plan",
+   "note": "зарплата за октябрь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2026-12-10",
+   "status": "plan",
+   "note": "зарплата за ноябрь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-01-10",
+   "status": "plan",
+   "note": "зарплата за декабрь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-02-10",
+   "status": "plan",
+   "note": "зарплата за январь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-03-10",
+   "status": "plan",
+   "note": "зарплата за февраль минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-04-10",
+   "status": "plan",
+   "note": "зарплата за март минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-05-10",
+   "status": "plan",
+   "note": "зарплата за апрель минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-06-10",
+   "status": "plan",
+   "note": "зарплата за май минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-07-10",
+   "status": "plan",
+   "note": "зарплата за июнь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-08-10",
+   "status": "plan",
+   "note": "зарплата за июль минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-09-10",
+   "status": "plan",
+   "note": "зарплата за август минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-10-10",
+   "status": "plan",
+   "note": "зарплата за сентябрь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-11-10",
+   "status": "plan",
+   "note": "зарплата за октябрь минус аванс"
+  },
+  {
+   "rule": 4,
+   "date": "2027-12-10",
+   "status": "plan",
+   "note": "зарплата за ноябрь минус аванс"
+  },
+  {
+   "rule": 5,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-14"
+  },
+  {
+   "rule": 6,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09",
+   "newAmount": 665800
+  },
+  {
+   "rule": 7,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 7,
+   "date": "2027-01-10",
+   "status": "plan",
+   "note": "последний платёж"
+  },
+  {
+   "rule": 8,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 8,
+   "date": "2027-01-10",
+   "status": "plan",
+   "note": "последний платёж"
+  },
+  {
+   "rule": 9,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 9,
+   "date": "2027-06-10",
+   "status": "plan",
+   "note": "последний платёж"
+  },
+  {
+   "rule": 10,
+   "date": "2026-10-10",
+   "status": "fact",
+   "newDate": "2026-10-05"
+  },
+  {
+   "rule": 12,
+   "date": "2026-10-10",
+   "status": "fact",
+   "newDate": "2026-10-05"
+  },
+  {
+   "rule": 13,
+   "date": "2026-10-10",
+   "status": "fact",
+   "newDate": "2026-10-05"
+  },
+  {
+   "rule": 13,
+   "date": "2027-06-10",
+   "status": "plan",
+   "note": "последний платёж"
+  },
+  {
+   "rule": 14,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 15,
+   "date": "2026-10-10",
+   "status": "fact",
+   "newDate": "2026-10-05"
+  },
+  {
+   "rule": 16,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 17,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 18,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09"
+  },
+  {
+   "rule": 19,
+   "date": "2026-10-10",
+   "status": "plan",
+   "newDate": "2026-10-09",
+   "newAmount": 219681
+  },
+  {
+   "rule": 19,
+   "date": "2027-09-10",
+   "status": "plan",
+   "note": "школа"
+  },
+  {
+   "rule": 19,
+   "date": "2027-10-10",
+   "status": "plan",
+   "note": "школа"
+  },
+  {
+   "rule": 19,
+   "date": "2027-11-10",
+   "status": "plan",
+   "note": "школа"
+  },
+  {
+   "rule": 19,
+   "date": "2027-12-10",
+   "status": "plan",
+   "note": "школа"
+  },
+  {
+   "rule": 21,
+   "date": "2026-10-05",
+   "status": "fact",
+   "note": "связь Паши"
+  },
+  {
+   "rule": 24,
+   "date": "2026-12-01",
+   "status": "plan",
+   "newAmount": 2320000
+  },
+  {
+   "rule": 26,
+   "date": "2026-10-02",
+   "status": "fact",
+   "note": "факт"
+  },
+  {
+   "rule": 27,
+   "date": "2026-10-06",
+   "status": "fact"
+  },
+  {
+   "rule": 30,
+   "date": "2027-10-09",
+   "status": "plan",
+   "note": "страховка квартиры — в 2026 оплачена 09.10"
+  },
+  {
+   "rule": 31,
+   "date": "2027-11-10",
+   "status": "plan",
+   "note": "страховка ипотеки — 10-го, как в 2026"
+  },
+  {
+   "rule": 36,
+   "date": "2026-10-06",
+   "status": "fact",
+   "newAmount": 3200
+  },
+  {
+   "rule": 36,
+   "date": "2026-10-07",
+   "status": "fact",
+   "newAmount": 3200
+  },
+  {
+   "rule": 36,
+   "date": "2026-10-08",
+   "status": "plan",
+   "newAmount": 3200
+  },
+  {
+   "rule": 36,
+   "date": "2026-10-09",
+   "status": "plan",
+   "newAmount": 3200
+  },
+  {
+   "rule": 38,
+   "date": "2027-11-21",
+   "status": "plan",
+   "note": "ДР друга — празднование (как в 2026)"
+  },
+  {
+   "rule": 39,
+   "date": "2026-12-31",
+   "status": "plan",
+   "newAmount": 770000
+  },
+  {
+   "rule": 39,
+   "date": "2027-12-31",
+   "status": "plan",
+   "note": "Новый год — празднование побольше: финансы стали лучше"
+  },
+  {
+   "rule": 44,
+   "date": "2027-11-03",
+   "status": "plan",
+   "note": "ДР бабушки — подарок"
+  },
+  {
+   "rule": 45,
+   "date": "2026-12-16",
+   "status": "plan",
+   "newAmount": 770000
+  },
+  {
+   "rule": 45,
+   "date": "2027-12-16",
+   "status": "plan",
+   "note": "ДР дедушки — подарок побольше: финансы стали лучше"
+  },
+  {
+   "rule": 46,
+   "date": "2026-12-30",
+   "status": "plan",
+   "newAmount": 770000
+  },
+  {
+   "rule": 46,
+   "date": "2027-12-30",
+   "status": "plan",
+   "note": "Новый год — подарки побольше: финансы стали лучше"
+  }
+ ],
+ "operations": [
+  {
+   "id": 1,
+   "date": "2026-10-05",
+   "amount": 6704300,
+   "category": 102,
+   "status": "fact"
+  },
+  {
+   "id": 2,
+   "date": "2026-10-05",
+   "amount": 100000,
+   "category": 103,
+   "status": "fact",
+   "note": "подработка, факт"
+  },
+  {
+   "id": 3,
+   "date": "2026-10-07",
+   "amount": 551,
+   "category": 103,
+   "status": "fact",
+   "note": "Процент на остаток"
+  },
+  {
+   "id": 4,
+   "date": "2026-10-14",
+   "amount": 1750000,
+   "category": 103,
+   "status": "plan",
+   "plannedAmount": 1750000,
+   "note": "Вернули долг"
+  },
+  {
+   "id": 5,
+   "date": "2026-10-05",
+   "amount": 374400,
+   "category": 105,
+   "status": "fact"
+  },
+  {
+   "id": 6,
+   "date": "2026-10-09",
+   "amount": 325900,
+   "category": 106,
+   "status": "plan",
+   "plannedAmount": 325900
+  },
+  {
+   "id": 7,
+   "date": "2026-11-10",
+   "amount": 271587,
+   "category": 106,
+   "status": "plan",
+   "plannedAmount": 271587,
+   "note": "последний платёж"
+  },
+  {
+   "id": 8,
+   "date": "2026-10-06",
+   "amount": 5908,
+   "category": 122,
+   "status": "fact",
+   "note": "Облачное хранилище"
+  },
+  {
+   "id": 9,
+   "date": "2026-10-07",
+   "amount": 30000,
+   "category": 122,
+   "status": "fact",
+   "note": "Хостинг"
+  },
+  {
+   "id": 10,
+   "date": "2026-10-10",
+   "amount": 230000,
+   "category": 127,
+   "status": "plan",
+   "plannedAmount": 230000,
+   "note": "прививка"
+  },
+  {
+   "id": 15,
+   "date": "2026-10-06",
+   "amount": 5400,
+   "category": 132,
+   "status": "fact",
+   "note": "Перекус"
+  },
+  {
+   "id": 16,
+   "date": "2026-10-02",
+   "amount": 3200,
+   "category": 135,
+   "status": "fact",
+   "note": "факт, с кредитки"
+  },
+  {
+   "id": 21,
+   "date": "2026-10-05",
+   "amount": 13200,
+   "category": 140,
+   "status": "fact",
+   "note": "Аптека"
+  },
+  {
+   "id": 22,
+   "date": "2026-11-07",
+   "amount": 2340000,
+   "category": 140,
+   "status": "plan",
+   "plannedAmount": 2340000,
+   "note": "Лекарства по рецепту"
+  },
+  {
+   "id": 23,
+   "date": "2026-10-05",
+   "amount": 70000,
+   "category": 141,
+   "status": "fact",
+   "note": "Подарки коллегам"
+  },
+  {
+   "id": 28,
+   "date": "2027-03-01",
+   "amount": 690000,
+   "category": 145,
+   "status": "plan",
+   "plannedAmount": 690000,
+   "note": "приёмка квартиры"
+  },
+  {
+   "id": 29,
+   "date": "2027-11-15",
+   "amount": 6880000,
+   "category": 145,
+   "status": "plan",
+   "plannedAmount": 6880000,
+   "note": "Обстановка квартиры: первая часть (самое нужное)"
+  },
+  {
+   "id": 30,
+   "date": "2027-08-15",
+   "amount": 2320000,
+   "category": 147,
+   "status": "plan",
+   "plannedAmount": 2320000,
+   "note": "сборы в первый класс"
+  }
+ ],
+ "earners": [
+  {
+   "id": 1,
+   "name": "Паша",
+   "workdays": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "monthly": {
+    "2026-10": 12000000,
+    "2026-11": 12000000,
+    "2026-12": 12000000,
+    "2027-01": 9600000,
+    "2027-02": 12800000,
+    "2027-03": 12800000,
+    "2027-04": 12800000,
+    "2027-05": 9360000,
+    "2027-06": 7200000,
+    "2027-07": 13600000,
+    "2027-08": 12000000,
+    "2027-09": 12800000,
+    "2027-10": 12000000,
+    "2027-11": 12000000,
+    "2027-12": 12000000
+   },
+   "daily": {
+    "2026-10-01": 276800,
+    "2026-10-02": 506400,
+    "2026-10-03": 815200,
+    "2026-10-04": 997600,
+    "2026-10-05": 120000
+   }
+  },
+  {
+   "id": 2,
+   "name": "Аня",
+   "workdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "monthly": {
+    "2026-10": 13500000,
+    "2026-11": 13500000,
+    "2026-12": 13500000,
+    "2027-01": 13500000,
+    "2027-02": 13500000,
+    "2027-03": 13500000,
+    "2027-04": 13500000,
+    "2027-05": 13500000,
+    "2027-06": 13500000,
+    "2027-07": 13500000,
+    "2027-08": 13500000,
+    "2027-09": 13500000,
+    "2027-10": 13500000,
+    "2027-11": 13500000,
+    "2027-12": 13500000
+   },
+   "productionCalendar": true
+  }
+ ]
+}

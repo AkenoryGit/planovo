@@ -1,0 +1,31 @@
+[Unit]
+Description=Сервер Planovo
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+OnFailure=planovo-alert@%n.service
+# Перезапуски после падения не считаются сбоем, пока их меньше 5 за 10 минут; потом — письмо.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=planovo
+Group=planovo
+EnvironmentFile=/etc/planovo/env
+Environment="JAVA_OPTS=-Xms64m -Xmx384m -XX:+UseSerialGC"
+ExecStart=/opt/planovo/current/bin/planovo-server
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Письмо с сервера через ящик Planovo (SMTP): planovo-mail <кому> <тема> <текст> [файл-вложение].
+
+Настройки — из окружения (вызывающий скрипт читает /etc/planovo/ops.env): SMTP_HOST, SMTP_PORT (465),
+SMTP_TLS (ssl | starttls | none; по умолчанию — по порту), MAIL_USER, MAIL_PASSWORD, MAIL_FROM.
+TLS — с проверкой сертификата и имени сервера. Код выхода: 0 — ушло, 1 — не ушло, 2 — почта не настроена.
+"""
+import email.policy
+import os
+import socket
+import smtplib
+import ssl
+import sys
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
+
+
+def main():
+    if len(sys.argv) not in (4, 5):
+        print("planovo-mail <кому> <тема> <текст> [файл]", file=sys.stderr)
+        return 1
+    to, subject, text = sys.argv[1:4]
+    attach = sys.argv[4] if len(sys.argv) == 5 else None
+    user = os.environ.get("MAIL_USER", "")
+    password = os.environ.get("MAIL_PASSWORD", "")
+    host = os.environ.get("SMTP_HOST", "") or ("smtp.mail.ru" if user else "")
+    if not host or not to:
+        print("planovo-mail: почта не настроена (нет MAIL_USER или адреса)", file=sys.stderr)
+        return 2
+    port = int(os.environ.get("SMTP_PORT", "") or 465)
+    mode = (os.environ.get("SMTP_TLS", "") or ("ssl" if port == 465 else "starttls")).lower()
+    sender = os.environ.get("MAIL_FROM", "") or f"Planovo <{user}>"
+
+    msg = EmailMessage(policy=email.policy.SMTP)
+    msg["From"] = sender
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].partition("@")[2] or "planovo-app.ru")
+    msg.set_content(text + "\n\nСервер: " + socket.gethostname() + "\n")
+    if attach:
+        with open(attach, "rb") as f:
+            msg.add_attachment(f.read(), maintype="application", subtype="octet-stream",
+                               filename=os.environ.get("ATTACH_NAME") or os.path.basename(attach))
+
+    if mode not in ("ssl", "starttls", "none"):
+        print(f"planovo-mail: SMTP_TLS — ssl, starttls или none, а не «{mode}»", file=sys.stderr)
+        return 1
+    if mode == "none" and host not in ("127.0.0.1", "localhost"):
+        print("planovo-mail: без шифрования — только на localhost", file=sys.stderr)
+        return 1
+
+    context = ssl.create_default_context()
+    try:
+        if mode == "ssl":
+            smtp = smtplib.SMTP_SSL(host, port, timeout=60, context=context)
+        else:
+            smtp = smtplib.SMTP(host, port, timeout=60)
+        with smtp:
+            smtp.ehlo()
+            if mode == "starttls":
+                smtp.starttls(context=context)  # нет STARTTLS — ошибка: без шифрования не шлём
+                smtp.ehlo()
+            if user:
+                smtp.login(user, password)
+            smtp.send_message(msg, from_addr=parseaddr(sender)[1], to_addrs=[to])
+    except UnicodeError:
+        print("planovo-mail: в логине или пароле ящика не латиница — нужен пароль для внешнего приложения", file=sys.stderr)
+        return 1
+    except (OSError, smtplib.SMTPException) as e:
+        # Пароля в тексте ошибки нет: smtplib его не печатает.
+        print(f"planovo-mail: письмо не ушло ({host}:{port}): {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

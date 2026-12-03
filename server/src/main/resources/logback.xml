@@ -1,0 +1,14 @@
+<configuration>
+    <!-- Журнал сервера — в стандартный вывод (на сервере его собирает journald). Суммы и токены сюда не попадают:
+         сервер содержимое изменений не разбирает, а токены не пишет. -->
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{20} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    <logger name="io.netty" level="WARN"/>
+</configuration>

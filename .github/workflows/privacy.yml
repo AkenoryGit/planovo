@@ -1,0 +1,42 @@
+# Личное — не в открытый репозиторий (этап 14, docs/plan.md, шаг 14.0г).
+# Репозиторий открытый: настоящих сумм, банков, кредитов, имён родных, заметок о здоровье здесь быть не должно —
+# тесты и снимки — на выдуманной демо-семье (core/src/jvmTest/resources/golden/demo.*).
+# Список слов, которых не должно быть, — секрет PRIVATE_WORDS (по слову или фразе на строку; задаёт Дмитрий).
+# Сам список в журнал не попадает: нашлось — пишем только файл и строку. Нет секрета — проверка пропускается.
+name: Личное
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Нет ли личного
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: |
+          if [ -z "$PRIVATE_WORDS" ]; then
+            echo "::notice title=Личное::Секрет PRIVATE_WORDS не задан — проверка пропущена"
+            exit 0
+          fi
+          WORDS="$RUNNER_TEMP/words.txt"
+          printf '%s\n' "$PRIVATE_WORDS" | sed 's/\r$//; /^[[:space:]]*$/d' > "$WORDS"
+          if [ ! -s "$WORDS" ]; then echo "::notice title=Личное::Список PRIVATE_WORDS пуст — проверка пропущена"; exit 0; fi
+          # -i — без учёта регистра; -F — слова как есть, не шаблоны; -I — без двоичных файлов; в журнал — только файл:строка.
+          FOUND=$(git grep -niIF -f "$WORDS" -- . | cut -d: -f1,2 | sort -u || true)
+          rm -f "$WORDS"
+          if [ -n "$FOUND" ]; then
+            COUNT=$(printf '%s\n' "$FOUND" | wc -l)
+            echo "::error title=Личное::В репозитории — слова из личного списка ($COUNT мест): $(printf '%s' "$FOUND" | head -20 | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "Личного не нашлось"

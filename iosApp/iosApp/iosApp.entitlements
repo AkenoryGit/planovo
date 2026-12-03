@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Тихие пуши семьи (шаг 12.4). При выкладке в TestFlight Xcode сам ставит production. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- «Вход с Apple» (шаг 12.4): у Марины вход без писем с кодом. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+	<!-- Общая папка с виджетом: снимок для виджета и отметки «прошло» (шаг 12.6). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.akenory.planovo</string>
+	</array>
+</dict>
+</plist>

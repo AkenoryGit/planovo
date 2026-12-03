@@ -1,0 +1,7 @@
+// Planovo для iPhone (этап 12). TEAM_ID — команда Apple Developer (Membership → Team ID; не секрет — есть в подписи
+// любого приложения): с ней подписываются симулятор («Вход с Apple»), свой iPhone и TestFlight.
+APP_NAME = Planovo
+BUNDLE_ID = com.akenory.planovo
+TEAM_ID = N32V26YV5Y
+MARKETING_VERSION = 0.2.1
+CURRENT_PROJECT_VERSION = 1

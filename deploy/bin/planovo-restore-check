@@ -1,0 +1,22 @@
+#!/bin/bash
+# Пробное восстановление (раз в месяц, таймер planovo-restore-check.timer, и после каждой выкладки в CI):
+# последняя копия расшифровывается паролем копий и разворачивается во временную базу; все таблицы на месте
+# и читаются — значит, из копии можно восстановиться. Не вышло — письмо (OnFailure).
+set -euo pipefail
+# shellcheck disable=SC1091
+set -a; . /etc/planovo/ops.env; set +a
+FILE=$(ls -1t /var/backups/planovo/planovo-*.dump.gpg 2>/dev/null | head -1 || true)
+if [ -z "$FILE" ]; then
+  echo "Нет копии для проверки" >&2
+  exit 1
+fi
+CHECK=planovo_restore_check
+cleanup() { runuser -u postgres -- dropdb --if-exists "$CHECK" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+cleanup
+runuser -u postgres -- createdb "$CHECK"
+gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-fd 3 "$FILE" 3<<<"$BACKUP_PASSPHRASE" \
+  | runuser -u postgres -- pg_restore --no-owner --dbname="$CHECK"
+count() { runuser -u postgres -- psql -qtA -d "$CHECK" -c "SELECT count(*) FROM $1"; }
+for table in schema_version users families members devices changes; do count "$table" >/dev/null; done
+echo "Восстановлено из $(basename "$FILE"): схема $(runuser -u postgres -- psql -qtA -d "$CHECK" -c 'SELECT max(version) FROM schema_version'), людей $(count users), семей $(count families), изменений $(count changes)"

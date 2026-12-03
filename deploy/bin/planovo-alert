@@ -1,0 +1,14 @@
+#!/bin/bash
+# Письмо Диме о сбое на сервере: planovo-alert "тема" "текст". Через ящик Planovo (planovo-mail, тот же ящик,
+# что и для кодов входа); адрес — ALERT_EMAIL из секретов. Нет ящика или адреса — только запись в журнал.
+set -uo pipefail
+SUBJECT=${1:-"Planovo: сбой на сервере"}
+TEXT=${2:-"Подробности: journalctl на сервере."}
+# shellcheck disable=SC1091
+set -a; . /etc/planovo/ops.env; set +a
+echo "planovo-alert: $SUBJECT"
+if [ -z "${ALERT_EMAIL:-}" ] || [ -z "${MAIL_USER:-}" ]; then
+  echo "planovo-alert: письмо не отправлено — нет ALERT_EMAIL или ящика (MAIL_USER)" >&2
+  exit 0
+fi
+/usr/local/bin/planovo-mail "$ALERT_EMAIL" "$SUBJECT" "$TEXT" || { echo "planovo-alert: письмо не ушло" >&2; exit 1; }

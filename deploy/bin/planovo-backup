@@ -1,0 +1,71 @@
+#!/bin/bash
+# Ночная копия базы (таймер planovo-backup.timer): pg_dump → шифрование паролем копий (AES-256, gpg) → письмом
+# в ящик Planovo (BACKUP_EMAIL, по умолчанию сам ящик MAIL_USER) и, если настроено, в хранилище S3 (BACKUP_URL —
+# адрес бакета, BACKUP_REGION, ключ BACKUP_KEY_ID/BACKUP_SECRET) файлом planovo-ДД.dump.gpg по числу месяца.
+# Три последние копии остаются и на сервере (/var/backups/planovo) — для пробного восстановления.
+# Заодно проверка места на диске: занято больше 80 % — письмо.
+set -euo pipefail
+umask 077
+# shellcheck disable=SC1091
+set -a; . /etc/planovo/ops.env; set +a
+DIR=/var/backups/planovo
+DAY=$(date -u +%d)
+NAME=planovo-$DAY.dump.gpg
+FILE=$DIR/$NAME
+install -d -m 700 "$DIR"
+
+if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+  echo "Нет пароля копий (BACKUP_PASSPHRASE) — копия не сделана" >&2
+  exit 1
+fi
+
+runuser -u postgres -- pg_dump --format=custom --dbname=planovo \
+  | gpg --batch --yes --quiet --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+      --passphrase-fd 3 --output "$FILE.tmp" 3<<<"$BACKUP_PASSPHRASE"
+mv -f "$FILE.tmp" "$FILE"
+SIZE=$(stat -c %s "$FILE")
+echo "Копия: $FILE ($(du -h "$FILE" | cut -f1))"
+SENT=0
+
+if [ -n "${BACKUP_URL:-}" ] && [ -n "${BACKUP_KEY_ID:-}" ]; then
+  # Ключ — через файл настроек curl, а не в командной строке (её видно в списке процессов).
+  printf 'user = "%s:%s"\n' "$BACKUP_KEY_ID" "$BACKUP_SECRET" \
+    | curl -fsS --max-time 300 --config - --aws-sigv4 "aws:amz:${BACKUP_REGION:-ru-1}:s3" \
+        -T "$FILE" "${BACKUP_URL%/}/$NAME" >/dev/null
+  echo "Отправлена в хранилище: ${BACKUP_URL%/}/$NAME"
+  SENT=1
+fi
+
+TO=${BACKUP_EMAIL:-${MAIL_USER:-}}
+if [ -n "$TO" ] && [ -n "${MAIL_USER:-}" ]; then
+  # Почта берёт письма до 25 МБ; копия семьи — сотни килобайт. Выросла — пишем Диме (нужно хранилище S3).
+  if [ "$SIZE" -gt $((20 * 1024 * 1024)) ]; then
+    /usr/local/bin/planovo-alert "Planovo: копия базы не помещается в письмо" \
+      "Копия весит $(du -h "$FILE" | cut -f1) — больше 20 МБ, почтой её не отправить. Нужно хранилище S3 (BACKUP_URL)."
+    [ "$SENT" = 1 ] || exit 1
+  else
+    DATE=$(date -u +%d.%m.%Y)
+    ATTACH_NAME="planovo-$(date -u +%Y-%m-%d).dump.gpg" /usr/local/bin/planovo-mail "$TO" "Planovo: копия базы $DATE" \
+      "Ночная копия базы Planovo за $DATE, зашифрована паролем копий (BACKUP_PASSPHRASE).
+
+Восстановление (на сервере, от root):
+gpg --decrypt planovo-ГГГГ-ММ-ДД.dump.gpg | runuser -u postgres -- pg_restore --clean --if-exists -d planovo
+systemctl restart planovo
+
+Старые письма с копиями можно удалять: хватает последних 30." "$FILE"
+    echo "Отправлена письмом: $TO"
+    SENT=1
+  fi
+fi
+
+if [ "$SENT" = 0 ]; then
+  echo "Ни ящик, ни хранилище не настроены — копия только на сервере" >&2
+fi
+
+# На сервере — три последние.
+ls -1t "$DIR"/planovo-*.dump.gpg 2>/dev/null | tail -n +4 | xargs -r rm -f
+
+USED=$(df --output=pcent / | tail -1 | tr -dc '0-9')
+if [ "${USED:-0}" -ge 80 ]; then
+  /usr/local/bin/planovo-alert "Planovo: диск сервера занят на $USED %" "Место на диске заканчивается: занято $USED %. Посмотрите, что выросло (журналы, копии), или увеличьте диск."
+fi

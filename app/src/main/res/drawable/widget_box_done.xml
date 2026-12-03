@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Квадратик «прошло»: галочка от руки, хвост выходит за квадрат. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
+    <path android:pathData="M5,3.5h12a1.5,1.5 0,0 1,1.5,1.5v12a1.5,1.5 0,0 1,-1.5,1.5h-12a1.5,1.5 0,0 1,-1.5,-1.5v-12a1.5,1.5 0,0 1,1.5,-1.5z"
+        android:fillColor="@color/widget_sheet" android:strokeColor="@color/widget_ink" android:strokeWidth="1.6" />
+    <path android:pathData="M6.5,11.2 Q8,13 9.6,15.6 Q13,8.5 20.5,2.2"
+        android:strokeColor="@color/widget_ink" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

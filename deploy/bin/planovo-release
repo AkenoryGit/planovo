@@ -1,0 +1,56 @@
+#!/bin/bash
+# Выложить версию сервера: planovo-release <архив .tar.gz с папкой planovo-server> <имя версии>.
+# Версия распаковывается рядом с прежними, служба перезапускается на ней; не поднялась за минуту —
+# возвращается прежняя. Хранятся 5 последних версий (для отката — planovo-rollback).
+set -euo pipefail
+ARCHIVE=${1:?архив}
+NAME=${2:?имя версии}
+ROOT=/opt/planovo
+DIR=$ROOT/releases/$NAME
+
+healthy() {
+  for _ in $(seq 1 60); do
+    if curl -fsS --max-time 3 http://127.0.0.1:8080/health 2>/dev/null | grep -q '"status":"ok"'; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+switch_to() {
+  ln -sfn "$1" "$ROOT/current.new"
+  mv -Tf "$ROOT/current.new" "$ROOT/current"
+  # Ручной перезапуск — не «падения подряд»: сбросить счётчик, иначе после сломанной версии systemd
+  # откажется запускать даже прежнюю («Start request repeated too quickly»).
+  systemctl reset-failed planovo 2>/dev/null || true
+  systemctl restart planovo
+}
+
+PREV=$(readlink -f "$ROOT/current" 2>/dev/null || true)
+rm -rf "$DIR.tmp"
+mkdir -p "$DIR.tmp"
+tar -xzf "$ARCHIVE" -C "$DIR.tmp" --strip-components=1
+# Архив из GitHub теряет права на запуск.
+chmod 755 "$DIR.tmp/bin/"*
+rm -rf "$DIR"
+mv "$DIR.tmp" "$DIR"
+touch "$DIR"
+
+echo "Запускаю версию $NAME"
+switch_to "$DIR"
+if healthy; then
+  echo "Версия $NAME работает"
+  # Хранить 5 последних версий (и ту, что сейчас).
+  ls -1dt "$ROOT"/releases/*/ | tail -n +6 | while read -r old; do
+    [ "$(readlink -f "$old")" = "$(readlink -f "$ROOT/current")" ] || rm -rf "$old"
+  done
+  exit 0
+fi
+
+echo "Версия $NAME не поднялась — журнал службы:" >&2
+journalctl -u planovo -n 40 --no-pager >&2 || true
+if [ -n "$PREV" ] && [ -d "$PREV" ] && [ "$PREV" != "$(readlink -f "$DIR")" ]; then
+  echo "Возвращаю прежнюю версию $(basename "$PREV")" >&2
+  switch_to "$PREV"
+  healthy && echo "Прежняя версия работает" >&2
+fi
+exit 1

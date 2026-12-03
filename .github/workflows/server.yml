@@ -1,0 +1,370 @@
+name: Сервер
+
+# Сервер Planovo (модуль server, этап 10): тесты с настоящим PostgreSQL, сборка дистрибутива, проверка
+# установки на чистой Ubuntu 24.04 и выкладка на сервер (из main, когда заданы секреты сервера — шаг 10.3).
+# Отдельно от сборки приложения: правки сервера не задерживают APK, а правки экранов — сервер.
+on:
+  push:
+    # server, sync — ветки этапов 10 и 11, пока они не готовы (как notebook для «Тетради»).
+    branches: [main, server, sync, ios]
+    paths:
+      - 'server/**'
+      - 'core/**'
+      - 'client/**'
+      - 'gradle/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'deploy/**'
+      - '.github/workflows/server.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'core/**'
+      - 'client/**'
+      - 'gradle/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'deploy/**'
+      - '.github/workflows/server.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Та же версия, что будет на сервере (Ubuntu 24.04 — PostgreSQL 16).
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: planovo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PLANOVO_TEST_DB_URL: jdbc:postgresql://localhost:5432/planovo_test
+      PLANOVO_TEST_DB_USER: postgres
+      PLANOVO_TEST_DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Тесты сервера
+        run: |
+          set -o pipefail
+          ./gradlew :server:test :server:installDist --stacktrace 2>&1 | tee gradle-output.log
+
+      - name: Итог тестов
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          import xml.etree.ElementTree as ET
+          total = bad = skipped = 0
+          times = []
+          paths = []
+          for path in glob.glob("server/build/test-results/test/*.xml"):
+              text = open(path, encoding="utf-8").read()
+              m = re.search(r'tests="(\d+)" skipped="(\d+)" failures="(\d+)" errors="(\d+)"', text)
+              if m:
+                  t, s, f, e = map(int, m.groups())
+                  total += t; skipped += s; bad += f + e
+              m = re.search(r'<testsuite name="[^"]*\.(\w+)"[^>]*time="([\d.]+)"', text)
+              if m:
+                  times.append(f"{m.group(1)} {float(m.group(2)):.1f} с")
+              paths += re.findall(r"Сквозной путь[^\n<]*", text)
+          print(f"::notice title=Тесты сервера::пройдено {total - bad - skipped} из {total}, упало {bad}. " + ", ".join(sorted(times)))
+          import os
+          if os.path.exists("server/build/sync-report.txt"):
+              for line in open("server/build/sync-report.txt", encoding="utf-8").read().splitlines():
+                  print(f"::notice title=Сквозной путь::{line}")
+          elif paths:
+              for line in paths:
+                  print(f"::notice title=Сквозной путь::{line}")
+          # Тексты упавших — в аннотации: логи из облачной среды Claude не скачать, аннотации — можно.
+          shown = 0
+          for path in sorted(glob.glob("server/build/test-results/test/*.xml")):
+              for tc in ET.parse(path).iter("testcase"):
+                  for f in tc.findall("failure") + tc.findall("error"):
+                      if shown >= 10:
+                          continue
+                      shown += 1
+                      lines = ((f.get("message") or "") + "\n" + (f.text or "")).strip().splitlines()
+                      body = "%0A".join(l.strip() for l in lines[:14])[:1800]
+                      name = tc.get("classname", "").split(".")[-1] + "." + tc.get("name", "")
+                      print(f"::error title=Упал тест {name}::{body}")
+          PY
+
+      - name: Ошибки компиляции
+        if: always()
+        run: |
+          if [ -f gradle-output.log ]; then
+            grep -E "^e: " gradle-output.log | sort -u | head -25 | while IFS= read -r line; do
+              echo "::error title=Компиляция::${line#e: file://$GITHUB_WORKSPACE/}"
+            done
+            grep -E "Could not (resolve|find)" gradle-output.log | sort -u | head -10 | while IFS= read -r line; do
+              echo "::error title=Зависимости::$line"
+            done
+          fi
+
+      - name: Отчёт тестов
+        if: always()
+        # Место под артефакты у GitHub кончается (квота) — отчёт не главное: без него сборка не падает.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-test-report
+          retention-days: 3
+          path: |
+            server/build/reports/tests/
+            server/build/test-results/
+          if-no-files-found: ignore
+
+      # Дистрибутив — следующим задачам через кэш Actions, а не артефакт: у артефактов квота места (в октябре 2026
+      # она кончилась, и выкладка встала бы), у кэша своя, большая, и старое он чистит сам.
+      - name: Дистрибутив сервера
+        uses: actions/cache/save@v4
+        with:
+          path: server/build/install/planovo-server
+          key: planovo-server-${{ github.sha }}-${{ github.run_id }}
+
+  # Установка сервера на чистую Ubuntu 24.04 — тем же deploy/setup.sh, что и на настоящем сервере, только адрес
+  # localhost и свой сертификат Caddy вместо Let's Encrypt. Проверяет установку, выпуск версии, код входа письмом,
+  # повторную установку, откат, отказ от сломанной версии, ночную копию (письмом и в поддельное хранилище S3),
+  # восстановление из неё и письмо о сбое. Почта — поддельный SMTP (deploy/ci/fake-smtp.py) вместо Mail.ru.
+  setup-check:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Дистрибутив сервера
+        uses: actions/cache/restore@v4
+        with:
+          path: server/build/install/planovo-server
+          key: planovo-server-${{ github.sha }}-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - run: mv server/build/install/planovo-server planovo-server
+
+      - name: Установка и выпуск
+        run: |
+          set -euxo pipefail
+          tar -czf server.tar.gz planovo-server
+          CLOUD="$RUNNER_TEMP/cloud"
+          MAIL="$RUNNER_TEMP/mail"
+          nohup python3 deploy/ci/fake-cloud.py 9000 "$CLOUD" ci-key ru-1 >/dev/null 2>&1 &
+          nohup python3 deploy/ci/fake-smtp.py 2525 "$MAIL" planovo@example.com ci-mail-password >/dev/null 2>&1 &
+          sudo install -d -m 750 /etc/planovo
+          # Ключ Firebase как из консоли (свой ключ RSA): сервер должен его прочитать — пуши настроены.
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/fcm.pem" 2>/dev/null
+          # Ключ APNs как из Apple Developer (.p8 — EC P-256 в PKCS#8): сервер должен его прочитать — пуши на iPhone.
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/apns.p8" 2>/dev/null
+          APNS_B64=$(base64 -w0 "$RUNNER_TEMP/apns.p8")
+          FCM_B64=$(python3 -c "import json,sys; print(json.dumps({'type':'service_account','project_id':'planovo-ci','private_key_id':'k1','private_key':open(sys.argv[1]).read(),'client_email':'push@planovo-ci.iam.gserviceaccount.com','token_uri':'https://oauth2.googleapis.com/token'}))" "$RUNNER_TEMP/fcm.pem" | base64 -w0)
+          printf '%s\n' 'MAIL_USER=planovo@example.com' 'MAIL_PASSWORD=ci-mail-password' \
+            'SMTP_HOST=127.0.0.1' 'SMTP_PORT=2525' 'SMTP_TLS=none' \
+            "BACKUP_PASSPHRASE='пароль копий из CI'" 'BACKUP_URL=http://127.0.0.1:9000/planovo-backups' \
+            'BACKUP_REGION=ru-1' 'BACKUP_KEY_ID=ci-key' 'BACKUP_SECRET=ci-secret' \
+            'ALERT_EMAIL=dima@example.com' "FCM_SERVICE_ACCOUNT_B64=$FCM_B64" \
+            "APNS_KEY_B64=$APNS_B64" 'APNS_KEY_ID=CIKEY12345' 'APNS_TEAM_ID=CITEAM1234' \
+            | sudo tee /etc/planovo/secrets.env >/dev/null
+          sudo PLANOVO_TEST=1 bash deploy/setup.sh
+          sudo planovo-release server.tar.gz ci-1
+          curl -fsSk https://localhost/health | grep '"status":"ok"'
+          curl -fsSk https://localhost/join/123456 | grep -q '123&nbsp;456'
+          # Ключ Firebase — файлом для службы, сервер его прочитал (иначе в журнале «Ключ Firebase … не прочитан»).
+          test "$(sudo stat -c '%a %U:%G' /etc/planovo/fcm.json)" = "640 root:planovo"
+          sudo grep -q 'PLANOVO_FCM_CREDENTIALS="/etc/planovo/fcm.json"' /etc/planovo/env
+          if sudo journalctl -u planovo --no-pager | grep -q 'Ключ Firebase'; then echo "сервер не прочитал ключ Firebase" >&2; exit 1; fi
+          test "$(sudo stat -c '%a %U:%G' /etc/planovo/apns.p8)" = "640 root:planovo"
+          sudo grep -q 'PLANOVO_APNS_KEY="/etc/planovo/apns.p8"' /etc/planovo/env
+          sudo grep -q 'PLANOVO_APNS_TEAM_ID="CITEAM1234"' /etc/planovo/env
+          if sudo journalctl -u planovo --no-pager | grep -q 'Ключ APNs'; then echo "сервер не прочитал ключ APNs" >&2; exit 1; fi
+          # Код входа — письмом из ящика Planovo (сервер говорит с почтой по SMTP, как с Mail.ru).
+          sudo grep -q 'PLANOVO_SMTP_USER="planovo@example.com"' /etc/planovo/env
+          curl -fsSk -X POST https://localhost/auth/code -H 'Content-Type: application/json' \
+            -H 'X-Planovo-Client: android/99.0.0' --data '{"email":"marina@example.com"}'
+          echo
+          python3 deploy/ci/check-mail.py "$MAIL" marina@example.com '^Код для входа в Planovo: [0-9]{6}$'
+          # Повторная установка ничего не ломает; новая версия; откат.
+          sudo PLANOVO_TEST=1 bash deploy/setup.sh
+          sudo planovo-release server.tar.gz ci-2
+          test "$(readlink -f /opt/planovo/current)" = /opt/planovo/releases/ci-2
+          sudo planovo-rollback
+          test "$(readlink -f /opt/planovo/current)" = /opt/planovo/releases/ci-1
+          curl -fsSk https://localhost/health | grep '"status":"ok"'
+          # Сломанная версия не остаётся: сервер возвращается на прежнюю.
+          mkdir broken && cp -r planovo-server broken/
+          printf '#!/bin/sh\nexit 1\n' > broken/planovo-server/bin/planovo-server
+          tar -czf broken.tar.gz -C broken planovo-server
+          if sudo planovo-release broken.tar.gz ci-bad; then echo "сломанная версия выложилась" >&2; exit 1; fi
+          test "$(readlink -f /opt/planovo/current)" = /opt/planovo/releases/ci-1
+          curl -fsSk https://localhost/health | grep '"status":"ok"'
+
+      - name: Копия, восстановление, письмо о сбое
+        run: |
+          set -euxo pipefail
+          CLOUD="$RUNNER_TEMP/cloud"
+          MAIL="$RUNNER_TEMP/mail"
+          sudo systemctl start planovo-backup.service
+          ls "$CLOUD" | grep 'planovo-backups__planovo-.*\.dump\.gpg'
+          # В хранилище — только зашифрованное (пакет OpenPGP с паролем), открытого текста базы там нет.
+          for f in "$CLOUD"/planovo-backups__planovo-*.dump.gpg; do
+            if sudo grep -a -q 'CREATE TABLE' "$f"; then echo "копия не зашифрована: $f" >&2; exit 1; fi
+            case "$(sudo head -c1 "$f" | od -An -tx1 | tr -d ' ')" in 8c|c3) ;; *) echo "не похоже на gpg: $f" >&2; exit 1;; esac
+          done
+          # Та же копия — письмом в ящик Planovo (вложение байт в байт как на сервере).
+          COPY=$(sudo ls -1t /var/backups/planovo/ | head -1)
+          sudo cat "/var/backups/planovo/$COPY" > "$RUNNER_TEMP/copy.gpg"
+          python3 deploy/ci/check-mail.py "$MAIL" planovo@example.com '^Planovo: копия базы' "$RUNNER_TEMP/copy.gpg"
+          sudo systemctl start planovo-restore-check.service
+          sudo journalctl -u planovo-restore-check -n 5 --no-pager | grep 'Восстановлено из'
+          sudo systemctl start planovo-alert@check.service
+          python3 deploy/ci/check-mail.py "$MAIL" dima@example.com '^Planovo: сбой — check$'
+          # Секреты читает только root (настройки сервера — ещё и сама служба).
+          sudo stat -c '%n %a %U:%G' /etc/planovo/env /etc/planovo/ops.env /etc/planovo/secrets.env /etc/planovo/db-password
+          test "$(sudo stat -c '%a' /etc/planovo/ops.env)" = 600
+          test "$(sudo stat -c '%a %G' /etc/planovo/env)" = "640 planovo"
+          systemctl is-enabled planovo planovo-backup.timer planovo-restore-check.timer caddy postgresql
+
+      - name: Журнал при ошибке
+        if: failure()
+        run: |
+          for unit in planovo caddy planovo-backup planovo-restore-check; do
+            body=$(sudo journalctl -u "$unit" -n 25 --no-pager 2>&1 | sed 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')
+            echo "::error title=Журнал $unit::$body"
+          done
+
+  # Выкладка на сервер (шаг 10.3): из main, после тестов и проверки установки. Пока нет секретов сервера —
+  # пропускается. Секреты (их видит только GitHub): PLANOVO_SERVER — адрес, PLANOVO_SSH_KEY — ключ для выкладки,
+  # MAIL_USER и MAIL_PASSWORD — ящик Planovo на Mail.ru и пароль для внешнего приложения (коды входа, письма о сбоях,
+  # копии), BACKUP_PASSPHRASE, ALERT_EMAIL; FCM_SERVICE_ACCOUNT — ключ Firebase для тихих пушей на Android, APNS_KEY
+  # (содержимое файла .p8), APNS_KEY_ID и APNS_TEAM_ID — ключ Apple для пушей на iPhone (без них — без пушей).
+  # По желанию: переменные SMTP_HOST/SMTP_PORT/SMTP_TLS (другая почта), BACKUP_EMAIL, BACKUP_URL/BACKUP_REGION и
+  # секреты BACKUP_KEY_ID/BACKUP_SECRET (копии ещё и в S3), YC_KEY_ID/YC_SECRET (Yandex Cloud Postbox вместо ящика).
+  deploy:
+    needs: [test, setup-check]
+    # Из main: после пуша или кнопкой Run workflow (первая выкладка — сразу после того, как добавлены секреты).
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: server-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Дистрибутив сервера
+        uses: actions/cache/restore@v4
+        with:
+          path: server/build/install/planovo-server
+          key: planovo-server-${{ github.sha }}-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - run: mv server/build/install/planovo-server planovo-server
+
+      - name: Выкладка
+        env:
+          HOST: ${{ secrets.PLANOVO_SERVER }}
+          SSH_KEY: ${{ secrets.PLANOVO_SSH_KEY }}
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_TLS: ${{ vars.SMTP_TLS }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_EMAIL: ${{ vars.BACKUP_EMAIL }}
+          BACKUP_URL: ${{ vars.BACKUP_URL }}
+          BACKUP_REGION: ${{ vars.BACKUP_REGION }}
+          BACKUP_KEY_ID: ${{ secrets.BACKUP_KEY_ID }}
+          BACKUP_SECRET: ${{ secrets.BACKUP_SECRET }}
+          YC_KEY_ID: ${{ secrets.YC_KEY_ID }}
+          YC_SECRET: ${{ secrets.YC_SECRET }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          # «Войти с Apple»: идентификатор приложения iPhone (переменная — только если он другой).
+          APPLE_AUDIENCE: ${{ vars.APPLE_AUDIENCE || 'com.akenory.planovo' }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          APNS_KEY: ${{ secrets.APNS_KEY }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+          DOMAIN: planovo-app.ru
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SSH_KEY" ]; then
+            echo "::notice title=Выкладка::сервер ещё не подключён (нет секретов PLANOVO_SERVER и PLANOVO_SSH_KEY) — пропускаю"
+            exit 0
+          fi
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          OPTS=(-i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20)
+          tar -czf server.tar.gz planovo-server
+          tar -czf deploy.tar.gz deploy
+          # Ключ Firebase — JSON в несколько строк: на сервер идёт одной строкой base64.
+          FCM_SERVICE_ACCOUNT_B64=$(printf '%s' "$FCM_SERVICE_ACCOUNT" | base64 -w0)
+          # Ключ APNs (.p8) — тоже в несколько строк.
+          APNS_KEY_B64=$([ -n "$APNS_KEY" ] && printf '%s' "$APNS_KEY" | base64 -w0 || true)
+          (
+            umask 077
+            : > secrets.env
+            for v in MAIL_USER MAIL_PASSWORD SMTP_HOST SMTP_PORT SMTP_TLS BACKUP_PASSPHRASE BACKUP_EMAIL BACKUP_URL \
+              BACKUP_REGION BACKUP_KEY_ID BACKUP_SECRET YC_KEY_ID YC_SECRET BACKUP_BUCKET ALERT_EMAIL APPLE_AUDIENCE \
+              FCM_SERVICE_ACCOUNT_B64 APNS_KEY_B64 APNS_KEY_ID APNS_TEAM_ID; do
+              printf '%s=%q\n' "$v" "${!v}" >> secrets.env
+            done
+          )
+          scp "${OPTS[@]}" server.tar.gz deploy.tar.gz secrets.env "root@$HOST:/root/"
+          rm -f secrets.env
+          VERSION=${GITHUB_SHA::7}
+          if ! ssh "${OPTS[@]}" "root@$HOST" "set -e
+            install -d -m 750 /etc/planovo
+            install -m 600 /root/secrets.env /etc/planovo/secrets.env
+            rm -f /root/secrets.env
+            rm -rf /root/planovo-deploy && mkdir /root/planovo-deploy
+            tar -xzf /root/deploy.tar.gz -C /root/planovo-deploy
+            PLANOVO_DOMAIN=$DOMAIN bash /root/planovo-deploy/deploy/setup.sh
+            planovo-release /root/server.tar.gz $VERSION
+            sleep 3
+            journalctl -u planovo --since '3 min ago' --no-pager -o cat | grep -E 'не задан|не прочитан|не настроена' | sed 's/^/ВНИМАНИЕ: сервер: /' | tail -5 || true" 2>&1 | tee deploy.log; then
+            rm -f ~/.ssh/deploy
+            body=$(tail -25 deploy.log | sed 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')
+            echo "::error title=Выкладка не удалась::$body"
+            exit 1
+          fi
+          rm -f ~/.ssh/deploy
+          # Журнал выкладки из облака не скачать — главное выносим в итоги сборки: что настроено и что не так.
+          grep '^ИТОГ: ' deploy.log | tail -1 | sed 's/^ИТОГ: /::notice title=Сервер настроен::/' || true
+          grep '^ВНИМАНИЕ' deploy.log | sort -u | head -10 | sed 's/^/::warning title=Выкладка::/' || true
+          for _ in $(seq 1 18); do
+            if curl -fsS --max-time 10 "https://$DOMAIN/health"; then
+              echo
+              echo "::notice title=Выкладка::версия $VERSION работает: https://$DOMAIN/health"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning title=Выкладка::сервер запущен, но https://$DOMAIN ещё не отвечает — проверьте записи A в DNS (сертификат Caddy получит сам)"
+

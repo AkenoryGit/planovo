@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Бумага тетради (ТЗ дизайна 3): фон окна и заставки, пока рисуется первый кадр. -->
+    <color name="planovo_background">#FFFCFCFA</color>
+    <!-- Виджеты — «тетрадь» (ТЗ дизайна 10): чернила, листочек, поля. -->
+    <color name="widget_ink">#FF1D3C8F</color>
+    <color name="widget_sheet">#FFFFFFFF</color>
+    <color name="widget_margin">#FFE9A3A3</color>
+</resources>

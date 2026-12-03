@@ -1,0 +1,42 @@
+name: Проверка сервера
+
+# Проверка боевого сервера кнопкой (Actions → «Проверка сервера» → Run workflow): HTTPS и сертификат,
+# /health, и письмо с кодом входа на ALERT_EMAIL — так видно, что ящик Planovo (Mail.ru) отправляет письма.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DOMAIN: planovo-app.ru
+    steps:
+      - name: HTTPS и сервер
+        run: |
+          set -euo pipefail
+          HEALTH=$(curl -fsS --max-time 15 "https://$DOMAIN/health")
+          echo "$HEALTH"
+          echo "$HEALTH" | grep -q '"status":"ok"'
+          END=$(echo | openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          ISSUER=$(echo | openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" 2>/dev/null | openssl x509 -noout -issuer)
+          echo "::notice title=Сервер::$HEALTH; сертификат до $END ($ISSUER)"
+
+      - name: Письмо с кодом входа
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ALERT_EMAIL" ]; then echo "::warning title=Письмо::нет секрета ALERT_EMAIL — пропускаю"; exit 0; fi
+          BODY=$(python3 -c 'import json, os; print(json.dumps({"email": os.environ["ALERT_EMAIL"]}))')
+          CODE=$(curl -sS -o answer.json -w '%{http_code}' --max-time 30 -X POST "https://$DOMAIN/auth/code" \
+            -H 'Content-Type: application/json' -H 'X-Planovo-Client: android/99.0.0' --data "$BODY")
+          if [ "$CODE" = 200 ]; then
+            echo "::notice title=Письмо::код входа отправлен на почту из ALERT_EMAIL — проверьте входящие (и «Спам»)"
+          else
+            echo "::error title=Письмо::сервер ответил $CODE: $(cat answer.json)"
+            exit 1
+          fi
