@@ -124,14 +124,17 @@ jobs:
           ./gradlew :data:testDebugUnitTest --stacktrace 2>&1 | tee -a gradle-output.log
 
       - name: Снимки экранов
-        # Robolectric рисует экраны на эталонных данных; снимки — в ветку ci-screens (смотреть без телефона).
+        # Тесты приложения; Robolectric рисует экраны на эталонных данных, снимки — в ветку ci-screens (смотреть без
+        # телефона). Упавшие тесты не мешают снимкам дойти, но релиз тогда не выходит (шаг 14.6).
+        id: app_tests
         continue-on-error: true
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee -a gradle-output.log
+          tests=0
+          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee -a gradle-output.log || tests=$?
           if [ ! -d app/build/screens ]; then
             echo "::notice title=Снимки экранов::снимков нет (тесты из кэша) — в ci-screens остались прежние"
-            exit 0
+            exit $tests
           fi
           ls app/build/screens | wc -l
           if [ "${{ github.event_name }}" = "push" ]; then
@@ -156,6 +159,7 @@ jobs:
               git worktree remove --force "$WT"
             ) || echo "::warning title=Снимки экранов::не удалось положить снимки в ветку ci-screens"
           fi
+          exit $tests
 
       - name: Итог тестов
         if: always()
@@ -294,8 +298,9 @@ jobs:
 
       - name: Релиз
         # Релиз создаётся сам: если в main новая версия (version.properties) и есть release-notes/vX.Y.Z.md.
-        # Теги вручную не нужны. Выпускаем только APK, подписанный ключом Planovo, и только при зелёных тестах.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.data_tests.outcome == 'success'
+        # Теги вручную не нужны. Выпускаем только APK, подписанный ключом Planovo, и только при зелёных тестах данных
+        # и приложения (шаг 14.6): упавший тест экрана — тоже повод не отдавать версию людям.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.data_tests.outcome == 'success' && steps.app_tests.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -314,6 +319,11 @@ jobs:
           else
             echo "Нет release-notes/$TAG.md — релиз не создаю"
           fi
+
+      - name: Релиз не выпущен
+        # Тесты приложения сборку не валят (снимки должны дойти), но новая версия без них к людям не уходит.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.data_tests.outcome == 'success' && steps.app_tests.outcome == 'failure'
+        run: echo "::warning title=Релиз::тесты приложения упали — новая версия (если она есть) не выпущена, см. аннотации «Упал тест»"
 
       - name: Итог
         if: steps.data_tests.outcome == 'failure'
