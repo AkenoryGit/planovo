@@ -31,6 +31,9 @@ data class AccountEntity(
     @ColumnInfo(defaultValue = "0") val rank: Int = 0,
     @ColumnInfo(defaultValue = "NULL") val rankDate: String? = null,
     @ColumnInfo(defaultValue = "7") val coolingDays: Int = 7,
+    /** Свои суммы подушки (этап 20), копейки; NULL — по расчёту от трат. */
+    @ColumnInfo(defaultValue = "NULL") val cushionOne: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val cushionThree: Long? = null,
 )
 
 @Entity(tableName = "sections")

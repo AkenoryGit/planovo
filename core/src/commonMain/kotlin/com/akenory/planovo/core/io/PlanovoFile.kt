@@ -299,7 +299,13 @@ internal data class CushionDto(val amount: Long, val date: String? = null)
 internal data class CushionMoveDto(val id: Long, val date: String, val amount: Long, val reason: String? = null, val note: String = "")
 
 @Serializable
-internal data class PathDto(val rank: Int = 0, val rankDate: String? = null, val coolingDays: Int = PathState.DEFAULT_COOLING)
+internal data class PathDto(
+    val rank: Int = 0,
+    val rankDate: String? = null,
+    val coolingDays: Int = PathState.DEFAULT_COOLING,
+    val cushionOne: Long? = null,
+    val cushionThree: Long? = null,
+)
 
 /** workday = true — рабочий выходной (перенос); иначе праздник или перенесённый выходной. */
 @Serializable
@@ -621,6 +627,6 @@ internal fun CushionMoveDto.toModel() = CushionMove(id, date(date, "Подушк
 
 internal fun CushionMove.toDto() = CushionMoveDto(id, date.toString(), amount.kopecks, reason?.code(), note)
 
-internal fun PathDto.toModel() = PathState(rank, rankDate?.let { date(it, "Путь") }, coolingDays)
+internal fun PathDto.toModel() = PathState(rank, rankDate?.let { date(it, "Путь") }, coolingDays, cushionOne?.let(::Money), cushionThree?.let(::Money))
 
-internal fun PathState.toDto() = PathDto(rank, rankDate?.toString(), coolingDays)
+internal fun PathState.toDto() = PathDto(rank, rankDate?.toString(), coolingDays, cushionOne?.kopecks, cushionThree?.kopecks)

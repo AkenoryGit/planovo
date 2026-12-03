@@ -13,6 +13,7 @@ import com.akenory.planovo.core.edit.kindFromName
 import com.akenory.planovo.core.edit.rateFromName
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
+import com.akenory.planovo.core.edit.setOwnCushion
 import com.akenory.planovo.core.io.ChangeCodec
 import com.akenory.planovo.core.io.PlanovoFile
 import com.akenory.planovo.core.io.PlanovoFileException
@@ -187,13 +188,15 @@ class GoalsTest {
 
     @Test
     fun ladderFollowsCushionAndLoans() {
-        var b = base.apply(base.setCushion(rub(100_000), today))
+        // Прежние нормы (100 тыс. и 1,1 млн) — своими суммами, как у бюджетов до этапа 20.
+        var b = base.apply(base.setOwnCushion(rub(100_000), rub(1_100_000)))
+        b = b.apply(b.setCushion(rub(100_000), today))
         b = b.apply(b.saveDebt(104, rub(280_000), today, 2790, DebtKind.LOAN))
         var g = b.goals(today)
         assertTrue(g.started)
         assertEquals(listOf(LevelState.DONE, LevelState.NOW) + List(8) { LevelState.LATER }, g.levels)
         assertEquals(2, g.current)
-        assertEquals(Goals.LEVEL_THREE_FIRST, g.cushionTarget)
+        assertEquals(rub(550_000), g.cushionTarget)
 
         // Все потребкредиты закрыты — идём к уровню 3: подушка 550 тыс, затем 1,1 млн.
         b = b.apply(b.saveDebt(104, Money.ZERO, today, 2790, DebtKind.LOAN))
@@ -206,7 +209,7 @@ class GoalsTest {
         assertEquals(LevelState.DONE, g.levels[1])
 
         b = b.apply(b.setCushion(rub(600_000), today))
-        assertEquals(Goals.LEVEL_THREE_CUSHION, b.goals(today).cushionTarget)
+        assertEquals(rub(1_100_000), b.goals(today).cushionTarget)
         b = b.apply(b.setCushion(rub(1_100_000), today))
         assertEquals(4, b.goals(today).current, "дальше — копилки, их Planovo не меряет")
     }

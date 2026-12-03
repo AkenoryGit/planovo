@@ -73,6 +73,8 @@ data class Goals(
     val suggestions: List<DebtSuggestion>,
     val cushion: Cushion,
     val levels: List<LevelState>,
+    /** Нормы подушки (этап 20): от трат, свои суммы — не ниже. */
+    val norms: Norms = Norms.LEGACY,
 ) {
     val loans: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
     val mortgages: List<DebtPlan> get() = debts.filter { it.debt.kind == DebtKind.MORTGAGE }
@@ -101,12 +103,12 @@ data class Goals(
     /** Есть ли что показать: вписан хоть один долг или подушка. */
     val started: Boolean get() = debts.isNotEmpty() || cushion.date != null
 
-    /** Ступень подушки, к которой идём: 100 тыс, затем 550 тыс, затем 1,1 млн. */
+    /** Ступень подушки, к которой идём: полмесяца трат, затем 3 месяца, затем 6 (этап 20; раньше — 100 тыс, 550 тыс, 1,1 млн). */
     val cushionTarget: Money
-        get() = CUSHION_STEPS.firstOrNull { cushion.amount < it } ?: CUSHION_STEPS.last()
+        get() = norms.cushionSteps.firstOrNull { cushion.amount < it } ?: norms.cushionSteps.last()
 
     companion object {
-        /** Уровень 1 — подушка 100 тыс; уровень 3 — 550 тыс (3 месяца обязательных трат), затем 1,1 млн (6 месяцев). */
+        /** Прежние нормы на всех (до этапа 20): уровень 1 — 100 тыс; уровень 3 — 550 тыс, затем 1,1 млн. Сейчас — [Norms]. */
         val LEVEL_ONE_CUSHION = Money.rub(100_000)
         val LEVEL_THREE_FIRST = Money.rub(550_000)
         val LEVEL_THREE_CUSHION = Money.rub(1_100_000)
@@ -140,9 +142,10 @@ fun Budget.goals(today: LocalDate): Goals {
     val loans = plans.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
     // Подушка сейчас — последняя сверка и движения после неё (этап 15б: «Взять» и «Вернуть»).
     val cushion = com.akenory.planovo.core.model.Cushion(cushionOn(today), cushion.date)
-    val one = cushion.amount >= Goals.LEVEL_ONE_CUSHION
+    val norms = norms(today)
+    val one = cushion.amount >= norms.one
     val two = loans.all { it.closed } && suggestions.none { it.kind == DebtKind.LOAN }
-    val three = cushion.amount >= Goals.LEVEL_THREE_CUSHION
+    val three = cushion.amount >= norms.three
     val done = listOf(one, two, three)
     val now = done.indexOfFirst { !it }.let { if (it < 0) 3 else it }
     val levels = List(Goals.LEVELS) { i ->
@@ -152,7 +155,7 @@ fun Budget.goals(today: LocalDate): Goals {
             else -> LevelState.LATER
         }
     }
-    return Goals(today, plans, suggestions, cushion, levels)
+    return Goals(today, plans, suggestions, cushion, levels, norms)
 }
 
 private fun Budget.categoryOrNull(id: Long): Category? = categories.firstOrNull { it.id == id }

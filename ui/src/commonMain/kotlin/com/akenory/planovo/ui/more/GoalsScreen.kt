@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.akenory.planovo.core.edit.setOwnCushion
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.DebtPlan
 import com.akenory.planovo.core.calc.Forecast
@@ -367,8 +368,9 @@ private fun CushionBlock(goals: Goals, draft: CushionDraft?, editor: Editor) {
     Column(Modifier.sheetText(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Подушка")
         Text(
-            "Конверт и вклады на чёрный день — вне счёта Planovo, на прогноз не влияют. Ступени: 100 тыс — уровень 1, " +
-                "550 тыс и 1,1 млн — уровень 3.",
+            "Конверт и вклады на чёрный день — вне счёта Planovo, на прогноз не влияют. Ступени: ${moneyText(goals.norms.one)} — " +
+                "уровень 1, ${moneyText(goals.norms.threeFirst)} и ${moneyText(goals.norms.three)} — уровень 3" +
+                if (goals.norms.own) " (свои суммы)." else " (от трат: полмесяца, 3 и 6 месяцев).",
             style = MaterialTheme.typography.bodySmall,
             color = n.pencil,
         )
@@ -381,7 +383,7 @@ private fun CushionBlock(goals: Goals, draft: CushionDraft?, editor: Editor) {
             val target = goals.cushionTarget
             MarkerProgress(fraction(goals.cushion.amount, target), LocalSemanticColors.current.good, "до ${spokenMoney(target)} собрано ${(fraction(goals.cushion.amount, target) * 100).toInt()} процентов")
             Text(
-                if (goals.cushion.amount >= Goals.LEVEL_THREE_CUSHION) "Все ступени подушки взяты"
+                if (goals.cushion.amount >= goals.norms.three) "Все ступени подушки взяты"
                 else "до ${moneyText(target)} — ещё ${moneyText(target - goals.cushion.amount)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = n.pencil,
@@ -406,6 +408,67 @@ private fun CushionBlock(goals: Goals, draft: CushionDraft?, editor: Editor) {
                 if (draft != null) PenButton(onClick = editor::closeCushion) { Text("Как было") }
             }
         }
+        OwnNorms(goals, editor)
+    }
+}
+
+/**
+ * Свои суммы подушки (этап 20): первая ступень и «на 6 месяцев». Ниже расчёта от трат не действуют —
+ * так ранги честные и у друзей. Пусто — считать от трат.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun OwnNorms(goals: Goals, editor: Editor) {
+    val n = LocalNotebook.current
+    val norms = goals.norms
+    var open by rememberSaveable { mutableStateOf(false) }
+    var one by rememberSaveable { mutableStateOf("") }
+    var three by rememberSaveable { mutableStateOf("") }
+    if (!open) {
+        PenButton(onClick = {
+            one = if (norms.own) com.akenory.planovo.core.text.AmountInput.of(norms.one) else ""
+            three = if (norms.own) com.akenory.planovo.core.text.AmountInput.of(norms.three) else ""
+            open = true
+        }) { Text(if (norms.own) "Свои суммы подушки" else "Задать свои суммы подушки") }
+        return
+    }
+    Text(
+        "По тратам: ${moneyText(norms.calcOne)} и ${moneyText(norms.calcThree)}. Свои суммы — не меньше, иначе действует расчёт.",
+        style = MaterialTheme.typography.bodySmall,
+        color = n.pencil,
+    )
+    val oneMoney = com.akenory.planovo.core.text.AmountInput.parse(one)
+    val threeMoney = com.akenory.planovo.core.text.AmountInput.parse(three)
+    WriteField(
+        value = one,
+        onValueChange = { one = it },
+        label = { Text("Подушка — уровень 1") },
+        suffix = { Text("₽") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    WriteField(
+        value = three,
+        onValueChange = { three = it },
+        label = { Text("Подушка на 6 месяцев — уровень 3") },
+        suffix = { Text("₽") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        InkButton(
+            onClick = {
+                editor.apply("Свои суммы подушки", null) { setOwnCushion(oneMoney, threeMoney) }
+                open = false
+            },
+            modifier = Modifier.height(48.dp),
+        ) { Text("Сохранить") }
+        PenButton(onClick = {
+            editor.apply("Подушка — от трат", null) { setOwnCushion(null, null) }
+            open = false
+        }) { Text("Считать от трат") }
     }
 }
 

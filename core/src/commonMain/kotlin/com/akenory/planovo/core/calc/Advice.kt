@@ -92,7 +92,7 @@ data class Advices(val items: List<Advice>, val focus: PathFocus, val debtShare:
 fun Forecast.advices(goals: Goals, path: PathView, hidden: Set<String> = emptySet()): Advices {
     val all = buildList {
         freedAdvice(goals)?.let { add(it) }
-        if (path.focus == PathFocus.CUSHION) cushionAdvice(path)?.let { add(it) }
+        if (path.focus == PathFocus.CUSHION) cushionAdvice(goals, path)?.let { add(it) }
         addAll(overspendAdvices(goals))
     }
     val share = debtShare(goals)
@@ -162,10 +162,10 @@ private fun Forecast.freedAdvice(goals: Goals): Advice.Freed? {
     )
 }
 
-private fun Forecast.cushionAdvice(path: PathView): Advice.Cushion? {
+private fun Forecast.cushionAdvice(goals: Goals, path: PathView): Advice.Cushion? {
     // Уже откладываете по плану — советовать нечего.
     if (budget.cushionMoves.any { it.date > today && it.amount < Money.ZERO }) return null
-    val need = Goals.LEVEL_ONE_CUSHION - path.cushion
+    val need = goals.norms.one - path.cushion
     if (need <= Money.ZERO) return null
     val pace = suggestReturn(need) ?: return null
     return Advice.Cushion("cushion:${today.yearMonth.year}-${today.yearMonth.month}", path.cushion, need, pace, budget.returnPlan(need, pace))

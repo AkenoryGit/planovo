@@ -104,7 +104,7 @@ fun BudgetRows.toBudget(): Budget {
         cushionMoves = cushionMoves.map {
             CushionMove(it.id, date(it.date), Money(it.amount), it.reason?.let(Codes::cushionReason), it.note)
         },
-        path = PathState(account.rank, account.rankDate?.let(::date), account.coolingDays),
+        path = PathState(account.rank, account.rankDate?.let(::date), account.coolingDays, account.cushionOne?.let(::Money), account.cushionThree?.let(::Money)),
     )
 }
 
@@ -124,6 +124,8 @@ fun Budget.toRows(now: Long): BudgetRows = BudgetRows(
         rank = path.rank,
         rankDate = path.rankDate?.toString(),
         coolingDays = path.coolingDays,
+        cushionOne = path.cushionOne?.kopecks,
+        cushionThree = path.cushionThree?.kopecks,
     ),
     sections = sections.map { it.toEntity(now) },
     categories = categories.map { it.toEntity(now) },

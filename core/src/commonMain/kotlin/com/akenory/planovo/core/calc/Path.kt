@@ -25,9 +25,9 @@ object Ranks {
     /** Условие ранга — коротко, для списка рангов. */
     val CONDITIONS = listOf(
         "ведём бюджет",
-        "подушка 100 тыс., без новых долгов",
+        "подушка на полмесяца трат, без новых долгов",
         "закрыты потребкредиты и кредитки",
-        "подушка на 3–6 месяцев",
+        "подушка на 3–6 месяцев трат",
         "копилки на отдых, 10 % — в накопления",
         "+100 тыс. в месяц на вещи",
         "+100 тыс. в месяц на машину",
@@ -39,10 +39,10 @@ object Ranks {
 
     fun name(rank: Int): String = NAMES[rank.coerceIn(0, MAX)]
 
-    /** Подушка, которую ранг держит: от 1-го — 100 тыс., от 3-го — 1,1 млн. Меньше — задача «вернуть подушку». */
-    fun cushionNorm(rank: Int): Money = when {
-        rank >= 3 -> Goals.LEVEL_THREE_CUSHION
-        rank >= 1 -> Goals.LEVEL_ONE_CUSHION
+    /** Подушка, которую ранг держит: от 1-го — первая норма, от 3-го — на 6 месяцев. Меньше — задача «вернуть подушку». */
+    fun cushionNorm(rank: Int, norms: Norms = Norms.LEGACY): Money = when {
+        rank >= 3 -> norms.three
+        rank >= 1 -> norms.one
         else -> Money.ZERO
     }
 }
@@ -134,8 +134,9 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
     val loans = goals.debts.filter { it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD }
     val openLoans = loans.filter { !it.closed }
     val noLoans = openLoans.isEmpty() && goals.suggestions.none { it.kind == DebtKind.LOAN }
-    val one = cushionNow >= Goals.LEVEL_ONE_CUSHION
-    val three = cushionNow >= Goals.LEVEL_THREE_CUSHION
+    val norms = goals.norms
+    val one = cushionNow >= norms.one
+    val three = cushionNow >= norms.three
     val reached = when {
         one && noLoans && three -> 3
         one && noLoans -> 2
@@ -143,7 +144,7 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
         else -> 0
     }
     val rank = path.rank
-    val norm = Ranks.cushionNorm(rank)
+    val norm = Ranks.cushionNorm(rank, norms)
     val tasks = buildList {
         if (cushionNow < norm) add(PathTask.ReturnCushion(norm - cushionNow))
         if (rank >= 2 && openLoans.isNotEmpty()) add(PathTask.CloseDebts(openLoans.map { it.name }, Money(openLoans.sumOf { it.now.kopecks })))
@@ -158,8 +159,8 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
         else -> PathFocus.SAVINGS
     }
     val steps = when (focus) {
-        PathFocus.CUSHION -> cushionSteps(cushionNow, Money.ZERO, Goals.LEVEL_ONE_CUSHION, cushionPace(today))
-        PathFocus.BIG_CUSHION -> cushionSteps(cushionNow, Goals.LEVEL_ONE_CUSHION, Goals.LEVEL_THREE_CUSHION, cushionPace(today))
+        PathFocus.CUSHION -> cushionSteps(cushionNow, Money.ZERO, norms.one, cushionPace(today), norms.step)
+        PathFocus.BIG_CUSHION -> cushionSteps(cushionNow, norms.one, norms.three, cushionPace(today), norms.step)
         PathFocus.DEBTS -> debtSteps(loans, today)
         PathFocus.SAVINGS -> null
     }
@@ -189,9 +190,9 @@ internal fun stepSize(pace: Money, fallback: Money): Money {
     return Money(sizes.firstOrNull { it >= p } ?: sizes.last())
 }
 
-private fun cushionSteps(now: Money, from: Money, to: Money, pace: Money): PathSteps {
+private fun cushionSteps(now: Money, from: Money, to: Money, pace: Money, fallback: Money): PathSteps {
     val span = (to - from).kopecks
-    var size = stepSize(pace, Money.rub(50_000)).kopecks
+    var size = stepSize(pace, fallback).kopecks
     if (span < size * 2) size = Money.rub(10_000).kopecks
     val total = ((span + size - 1) / size).toInt().coerceAtLeast(1)
     val passed = (now - from).kopecks.coerceIn(0, span)

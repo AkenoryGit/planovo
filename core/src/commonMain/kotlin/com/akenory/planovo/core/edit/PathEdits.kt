@@ -26,7 +26,17 @@ fun Budget.reachRank(rank: Int, today: LocalDate): Change {
 
 /** Срок «подумать» перед «хочу купить» из подушки (Ещё → Настройки → Подушка). */
 fun Budget.setCoolingDays(days: Int): Change =
-    if (days == path.coolingDays) Change() else Change(path = PathState(path.rank, path.rankDate, days))
+    if (days == path.coolingDays) Change() else Change(path = path.copy(coolingDays = days))
+
+/**
+ * Свои суммы подушки (этап 20): первая ступень [one] и «на 3–6 месяцев» [three]; null — по расчёту от трат.
+ * Ниже расчётных они не действуют — расчёт главнее (чтобы с друзьями было честно).
+ */
+fun Budget.setOwnCushion(one: Money?, three: Money?): Change {
+    require(one?.isNegative != true && three?.isNegative != true) { "Сумма подушки не бывает меньше нуля" }
+    val next = path.copy(cushionOne = one, cushionThree = three)
+    return if (next == path) Change() else Change(path = next)
+}
 
 /** Взять [amount] из подушки на карты [date] по причине [reason]. */
 fun Budget.takeFromCushion(amount: Money, date: LocalDate, reason: CushionReason, note: String = ""): Change {

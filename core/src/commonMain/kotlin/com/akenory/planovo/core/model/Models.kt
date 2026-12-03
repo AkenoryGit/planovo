@@ -279,10 +279,18 @@ data class CushionMove(
  * Путь семьи (этап 15б): достигнутый ранг 0–10 и когда; хранится, а не вычисляется — взятая подушка его не снимает.
  * [coolingDays] — «подумать» перед «хочу купить» из подушки (общий для семьи, по умолчанию 7 дней).
  */
-data class PathState(val rank: Int = 0, val rankDate: LocalDate? = null, val coolingDays: Int = DEFAULT_COOLING) {
+data class PathState(
+    val rank: Int = 0,
+    val rankDate: LocalDate? = null,
+    val coolingDays: Int = DEFAULT_COOLING,
+    /** Свои суммы подушки (этап 20): первая ступень и «на 3–6 месяцев»; null — по расчёту от трат. Не ниже расчётных. */
+    val cushionOne: Money? = null,
+    val cushionThree: Money? = null,
+) {
     init {
         require(rank in 0..10) { "Ранг — от 0 до 10" }
         require(coolingDays in 0..90) { "Срок на подумать — от 0 до 90 дней" }
+        require(cushionOne?.isNegative != true && cushionThree?.isNegative != true) { "Сумма подушки не бывает меньше нуля" }
     }
 
     companion object {

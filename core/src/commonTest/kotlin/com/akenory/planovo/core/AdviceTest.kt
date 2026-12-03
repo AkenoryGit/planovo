@@ -80,7 +80,8 @@ class AdviceTest {
         val a = Forecast(budget, today).all(hidden = setOf("freed:1"))
         assertEquals(PathFocus.CUSHION, a.focus)
         val c = a.items.first() as Advice.Cushion
-        assertEquals(rub(100_000), c.need)
+        assertEquals(budget.goals(today).norms.one, c.need)
+        assertTrue(c.need < rub(100_000), "норма от трат, а не прежние 100 тыс.")
         assertTrue(c.pace.perMonth > Money.ZERO)
 
         // Подушка есть — совета про неё нет.

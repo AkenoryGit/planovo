@@ -47,6 +47,8 @@ class PathTest {
     private val today = d("2026-10-20")
 
     private val budget = TestData.budget("2026-10-01", rub(200_000)).copy(
+        // Прежние нормы (100 тыс. и 1,1 млн) — своими суммами; расчёт от трат — в NormsTest.
+        path = com.akenory.planovo.core.model.PathState(cushionOne = rub(100_000), cushionThree = rub(1_100_000)),
         rules = listOf(
             rule(1, SALARY, rub(120_000), Schedule.MonthlyOnDay(10), "2026-01-10"),
             rule(2, LOAN, rub(10_000), Schedule.MonthlyOnDay(15), "2026-01-15", RuleEnd.OnDate(d("2027-03-15"))),
@@ -174,6 +176,6 @@ class PathTest {
         assertEquals(full.cushionMoves, PlanovoFile.decode(file).cushionMoves)
         assertEquals(full.path, PlanovoFile.decode(file).path)
         assertEquals(3, PlanovoFile.versionFor(full))
-        assertEquals(1, PlanovoFile.versionFor(budget))
+        assertEquals(1, PlanovoFile.versionFor(budget.copy(path = com.akenory.planovo.core.model.PathState())))
     }
 }

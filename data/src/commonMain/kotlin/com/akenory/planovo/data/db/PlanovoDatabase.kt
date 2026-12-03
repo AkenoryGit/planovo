@@ -89,13 +89,17 @@ object SchemaChanges {
     )
 
     /**
-     * 5 → 6 («Путь» и «Кредиты»): ранг в строке счёта, движения подушки, договор кредита. Данные не меняются:
+     * 5 → 6 («Путь» и «Кредиты»): ранг в строке счёта, движения подушки, договор кредита, свои нормы подушки (прежние 100 тыс. и 1,1 млн). Остальное не меняется:
      * ранг 0, движений нет, договор пустой.
      */
     val TO_6 = listOf(
         "ALTER TABLE `account` ADD COLUMN `rank` INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE `account` ADD COLUMN `rankDate` TEXT DEFAULT NULL",
         "ALTER TABLE `account` ADD COLUMN `coolingDays` INTEGER NOT NULL DEFAULT 7",
+        "ALTER TABLE `account` ADD COLUMN `cushionOne` INTEGER DEFAULT NULL",
+        "ALTER TABLE `account` ADD COLUMN `cushionThree` INTEGER DEFAULT NULL",
+        // До этапа 20 нормы подушки были одни на всех (100 тыс. и 1,1 млн) — у прежних бюджетов они остаются своими.
+        "UPDATE `account` SET `cushionOne` = 10000000, `cushionThree` = 110000000",
         "CREATE TABLE IF NOT EXISTS `cushion_moves` (`id` INTEGER NOT NULL, `date` TEXT NOT NULL, `amount` INTEGER NOT NULL, " +
             "`reason` TEXT, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "ALTER TABLE `debts` ADD COLUMN `amount` INTEGER DEFAULT NULL",

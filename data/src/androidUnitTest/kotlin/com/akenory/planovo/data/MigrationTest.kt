@@ -253,7 +253,9 @@ class MigrationTest {
         try {
             val repository = BudgetRepository(db)
             val budget = assertNotNull(runBlocking { repository.load() })
-            assertEquals(PathState(), budget.path)
+            // Прежние нормы подушки остаются своими (этап 20).
+            val own = PathState(cushionOne = Money.rub(100_000), cushionThree = Money.rub(1_100_000))
+            assertEquals(own, budget.path)
             assertTrue(budget.cushionMoves.isEmpty())
             assertNull(budget.debts.single().months)
             assertEquals(Money.rub(100_000), budget.cushion.amount)
@@ -264,7 +266,7 @@ class MigrationTest {
                 repository.apply(budget.setContract(7, Money.rub(90_000), LocalDate(2026, 10, 5), 12, Money.rub(8_000)))
             }
             val after = assertNotNull(runBlocking { repository.load() })
-            assertEquals(PathState(1, day), after.path)
+            assertEquals(own.copy(rank = 1, rankDate = day), after.path)
             assertEquals(CushionReason.HEALTH, after.cushionMoves.single().reason)
             assertEquals(12, after.debts.single().months)
             assertEquals(Money.rub(70_000), after.cushionOn(day))

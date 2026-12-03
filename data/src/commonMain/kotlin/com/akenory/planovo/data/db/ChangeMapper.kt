@@ -73,6 +73,8 @@ internal fun Change.toRows(now: Long, existing: BudgetRows): ChangeRows {
                 rank = newPath?.rank ?: row.rank,
                 rankDate = if (newPath != null) newPath.rankDate?.toString() else row.rankDate,
                 coolingDays = newPath?.coolingDays ?: row.coolingDays,
+                cushionOne = if (newPath != null) newPath.cushionOne?.kopecks else row.cushionOne,
+                cushionThree = if (newPath != null) newPath.cushionThree?.kopecks else row.cushionThree,
                 updatedAt = now,
             )
         },
