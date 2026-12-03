@@ -1,0 +1,152 @@
+package com.akenory.planovo.ui.path
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.Advice
+import com.akenory.planovo.core.calc.Advices
+import com.akenory.planovo.core.calc.DebtShare
+import com.akenory.planovo.core.calc.PathFocus
+import com.akenory.planovo.core.text.Words
+import com.akenory.planovo.ui.components.ButtonPair
+import com.akenory.planovo.ui.components.InkButton
+import com.akenory.planovo.ui.components.MarkerProgress
+import com.akenory.planovo.ui.components.OutlineButton
+import com.akenory.planovo.ui.components.PenButton
+import com.akenory.planovo.ui.components.SectionTitle
+import com.akenory.planovo.ui.components.Sticky
+import com.akenory.planovo.ui.components.hand
+import com.akenory.planovo.ui.components.moneyText
+import com.akenory.planovo.ui.theme.HandText
+import com.akenory.planovo.ui.theme.LocalNotebook
+import com.akenory.planovo.ui.theme.LocalSemanticColors
+
+// Советы (этап 18, доска «Советы»): не больше двух, с цифрой, действие одним касанием, «Не актуально» и «Позже».
+// Считает ядро (`calc/Advice.kt`); здесь — слова и кнопки.
+
+/** Что делать с советом: [onApply] — правка (с «Отменить»), [onHide] — «Не актуально» (later = false) или «Позже». */
+class AdviceActions(
+    val onApply: (advice: Advice, amount: Money?) -> Unit = { _, _ -> },
+    val onHide: (advice: Advice, later: Boolean) -> Unit = { _, _ -> },
+)
+
+/** «Главный фокус» по лестнице — словами. */
+fun focusText(focus: PathFocus): String = when (focus) {
+    PathFocus.CUSHION -> "Сейчас главное — подушка: без неё любая поломка превращается в новый кредит."
+    PathFocus.DEBTS -> "Сейчас главное — долги: каждый закрытый кредит освобождает деньги на следующий."
+    PathFocus.BIG_CUSHION -> "Сейчас главное — подушка на 3 месяца жизни."
+    PathFocus.SAVINGS -> "Долгов нет, подушка есть — дальше накопления на свои цели."
+}
+
+@Composable
+fun AdviceContent(advices: Advices, actions: AdviceActions) {
+    val n = LocalNotebook.current
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(focusText(advices.focus), style = HandText.note.hand(), color = n.ink)
+
+        if (advices.items.isEmpty()) {
+            Sticky(Modifier.fillMaxWidth()) {
+                Text("Пока советовать нечего", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Советы появляются, когда в данных есть что-то важное: освобождается платёж, статья три месяца больше плана, нет подушки.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = n.pencil,
+                )
+            }
+        }
+        advices.items.forEach { AdviceCard(it, actions) }
+
+        if (advices.focus == PathFocus.DEBTS || advices.focus == PathFocus.CUSHION) advices.debtShare?.let { WhyDebts(it) }
+
+        Text(
+            "Советы — про ваш бюджет и долги, по вашим же цифрам. Вклады, акции и банки Planovo не советует.",
+            style = MaterialTheme.typography.bodySmall,
+            color = n.pencil,
+        )
+    }
+}
+
+@Composable
+private fun AdviceCard(a: Advice, actions: AdviceActions) {
+    val n = LocalNotebook.current
+    Sticky(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (a) {
+                is Advice.Freed -> {
+                    Text("СОВЕТ · ОСВОБОДЯТСЯ ДЕНЬГИ", style = MaterialTheme.typography.labelMedium, color = n.pencil)
+                    Text("${moneyText(a.freed)} в месяц — на «${a.to.name}»", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(
+                        "«${a.from.name}» закрывается — с ${Words.dayMonth(a.freeFrom, withYear = true)} его платёж свободен. " +
+                            "Если направить его на «${a.to.name}» (самый дорогой из оставшихся), он закроется на " +
+                            "${a.monthsEarlier} ${Words.plural(a.monthsEarlier, "месяц", "месяца", "месяцев")} раньше, " +
+                            "переплата меньше ≈ на ${moneyText(a.saved)}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    InkButton(onClick = { actions.onApply(a, null) }, modifier = Modifier.fillMaxWidth()) { Text("Направить на «${a.to.name}»") }
+                }
+                is Advice.Cushion -> {
+                    Text("СОВЕТ · ПОДУШКА", style = MaterialTheme.typography.labelMedium, color = n.pencil)
+                    Text("Откладывать по ${moneyText(a.pace.perMonth)} в месяц", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(
+                        "В подушке ${moneyText(a.have)}, до первой нормы не хватает ${moneyText(a.need)}. " +
+                            "По ${moneyText(a.pace.perMonth)} ${a.pace.day}-го — подушка будет к ${Words.dayMonth(a.pace.until, withYear = true)}, " +
+                            "остаток на картах не опустится ниже минимума.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    InkButton(onClick = { actions.onApply(a, null) }, modifier = Modifier.fillMaxWidth()) { Text("Поставить в план") }
+                }
+                is Advice.Overspend -> {
+                    Text("СОВЕТ · ТРИ МЕСЯЦА БОЛЬШЕ ПЛАНА", style = MaterialTheme.typography.labelMedium, color = n.pencil)
+                    Text(a.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(
+                        a.months.joinToString(", ") { (m, fact) -> "${Words.month(m).substringBefore(" ").lowercase()} ${moneyText(fact)}" } +
+                            " при плане ${moneyText(a.plan)}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (a.rule != null) {
+                        Text("Держать план и тратить меньше — или поставить план честно, чтобы прогноз не врал:", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                        ButtonPair(
+                            first = { m -> OutlineButton(onClick = { actions.onApply(a, a.keep) }, modifier = m) { Text("Держать ${moneyText(a.keep)}") } },
+                            second = { m -> InkButton(onClick = { actions.onApply(a, a.realistic) }, modifier = m) { Text("План ${moneyText(a.realistic)}") } },
+                        )
+                    } else {
+                        Text("Поправьте план статьи во вкладке «План» — у неё несколько регулярных.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                    }
+                }
+            }
+            ButtonPair(
+                first = { m -> PenButton(onClick = { actions.onHide(a, false) }, modifier = m) { Text("Не актуально") } },
+                second = { m -> PenButton(onClick = { actions.onHide(a, true) }, modifier = m) { Text("Позже") } },
+            )
+        }
+    }
+}
+
+/** «Почему сейчас главное — долги»: доля платежей в доходе. */
+@Composable
+private fun WhyDebts(s: DebtShare) {
+    val n = LocalNotebook.current
+    val semantic = LocalSemanticColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Почему сейчас главное — долги")
+        Text(
+            "За ближайшие 30 дней платежи по кредитам — ${moneyText(s.payments)} из ${moneyText(s.income)} дохода, ${s.percent} %. " +
+                if (s.comfortable) "Это в пределах комфортных ${DebtShare.COMFORT} %." else "Комфортно — до ${DebtShare.COMFORT} %: каждый закрытый кредит возвращает деньги в бюджет.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        MarkerProgress(
+            fraction = (s.percent / 100f).coerceIn(0f, 1f),
+            color = if (s.comfortable) semantic.good else semantic.warning,
+            description = "Платежи — ${s.percent} процентов дохода, комфортно до ${DebtShare.COMFORT}",
+        )
+        Text("Только про бюджет: на что идут деньги, не куда их вкладывать.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+    }
+}

@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.akenory.planovo.core.io.Release
 import com.akenory.planovo.core.io.Updates
 import com.akenory.planovo.core.YearMonth
+import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.edit.editAll
 import com.akenory.planovo.core.edit.setStatus
@@ -460,6 +461,8 @@ private fun MainScaffold(
                         platform = platform,
                         onOpenMore = if (wide) null else openMore,
                         onOpenPurchases = { openPurchases(it) },
+                        hiddenAdvice = device.hiddenAdvice(state.today),
+                        onHideAdvice = { id, later -> model.hideAdvice(id, if (later) state.today.plusDays(7) else null, state.today) },
                     )
                     Tab.PLAN -> PlanScreen(state.forecast, wide, ruleDraft, editor, planPurchases, onPurchases = { planPurchases = it }, purchaseDraft = purchaseDraft)
                     Tab.MORE -> {

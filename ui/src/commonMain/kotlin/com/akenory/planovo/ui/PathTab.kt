@@ -16,7 +16,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
+import com.akenory.planovo.core.calc.Advice
 import com.akenory.planovo.core.calc.Ranks
+import com.akenory.planovo.core.calc.advices
+import com.akenory.planovo.core.yearMonth
+import com.akenory.planovo.ui.path.AdviceActions
+import com.akenory.planovo.ui.path.AdviceContent
 import com.akenory.planovo.core.calc.newLoan
 import com.akenory.planovo.core.calc.path
 import com.akenory.planovo.core.edit.addOneOff
@@ -66,10 +71,13 @@ internal fun PathTab(
     platform: PlatformUi,
     onOpenMore: (() -> Unit)?,
     onOpenPurchases: (Purchase?) -> Unit,
+    hiddenAdvice: Set<String> = emptySet(),
+    onHideAdvice: (id: String, later: Boolean) -> Unit = { _, _ -> },
 ) {
     val budget = state.forecast.budget
     val today = state.today
     val path = state.path
+    val advices = remember(state.forecast, state.goals, path, hiddenAdvice) { state.forecast.advices(state.goals, path, hiddenAdvice) }
     when (page) {
         null -> PaperColumn(maxWidth = if (wide) 1000.dp else 720.dp) {
             ScreenTitle(if (familyNames != null) "Путь семьи" else "Мой путь", subtitle = path.title) {
@@ -84,6 +92,10 @@ internal fun PathTab(
                         onLoans = { onPage(PathPage.LOANS) },
                         onLevelUp = { onPage(PathPage.LEVEL_UP) },
                     ),
+                )
+                com.akenory.planovo.ui.components.MoreLink(
+                    if (advices.items.isEmpty()) "Советы" else "Советы: ${advices.items.size}",
+                    onClick = { onPage(PathPage.ADVICE) },
                 )
                 com.akenory.planovo.ui.components.MoreLink("Цели подробно: долги, подушка, копилки", onClick = { onPage(PathPage.GOALS) })
                 Spacer(Modifier.height(24.dp))
@@ -165,6 +177,26 @@ internal fun PathTab(
                 }
                 onPage(PathPage.LOANS)
             }
+        }
+        PathPage.ADVICE -> ScrollPage(wide, "Советы", onBack = onBack) {
+            AdviceContent(
+                advices,
+                AdviceActions(
+                    onApply = { a, amount ->
+                        when (a) {
+                            is Advice.Freed -> editor.apply("Платёж — на «${a.to.name}»", a.freeFrom) { a.change }
+                            is Advice.Cushion -> editor.apply("Подушка — в плане", a.pace.first) { a.change }
+                            is Advice.Overspend -> {
+                                val from = today.yearMonth.plusMonths(1).firstDay
+                                editor.apply("План «${a.name}» поменян", from) {
+                                    a.change(this, amount ?: a.realistic, from) ?: com.akenory.planovo.core.edit.Change()
+                                }
+                            }
+                        }
+                    },
+                    onHide = { a, later -> onHideAdvice(a.id, later) },
+                ),
+            )
         }
         PathPage.GOALS -> ScrollPage(wide, "Цели", onBack = onBack, fullWidth = true) {
             GoalsContent(

@@ -443,6 +443,33 @@ class AccessibilityTest {
         compose.onAllNodes(SemanticsMatcher("сверить") { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "сверить с банком" })[0].performClick()
         assertTrue(opened != null)
     }
+
+    @Test
+    fun adviceHasHeadingActionAndHide() {
+        // Перерасход «по данным»: одна выдуманная статья, три месяца больше плана — строим совет напрямую.
+        val cat = budget.categories.first { c -> budget.sections.first { it.id == c.sectionId }.kind == com.akenory.planovo.core.model.SectionKind.EXPENSE }
+        val m = forecast.today.let { com.akenory.planovo.core.YearMonth(it.year, it.monthNumber) }
+        val advice = com.akenory.planovo.core.calc.Advice.Overspend(
+            id = "over:test", categoryId = cat.id, name = cat.name,
+            months = (3 downTo 1).map { m.plusMonths(-it) to Money.rub(9_000) },
+            plan = Money.rub(6_000), keep = Money.rub(7_500), realistic = Money.rub(9_000), rule = null,
+        )
+        val advices = com.akenory.planovo.core.calc.Advices(listOf(advice), com.akenory.planovo.core.calc.PathFocus.DEBTS, null)
+        var hidden: Pair<String, Boolean>? = null
+        show {
+            Column {
+                com.akenory.planovo.ui.path.AdviceContent(
+                    advices,
+                    com.akenory.planovo.ui.path.AdviceActions(onHide = { a, later -> hidden = a.id to later }),
+                )
+            }
+        }
+        compose.onNode(hasText(cat.name) and isHeading(), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Позже") and hasClickAction(), useUnmergedTree = true).performClick()
+        assertEquals("over:test" to true, hidden)
+        compose.onNode(hasText("Не актуально") and hasClickAction(), useUnmergedTree = true).performClick()
+        assertEquals("over:test" to false, hidden)
+    }
 }
 
 private fun com.akenory.planovo.core.model.Budget.looksLikeLoanRule(r: com.akenory.planovo.core.model.Rule): Boolean = looksLikeLoan(r)

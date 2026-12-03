@@ -74,6 +74,7 @@ interface PrefsStore {
     fun setWeekDay(day: Int)
     fun setResultsSeen(month: String)
     fun setOwnAccounts(keys: Set<String>)
+    fun setAdviceHidden(entries: Set<String>)
 }
 
 /**
@@ -188,6 +189,18 @@ class PlanovoModel(
     /** Итоги месяца посмотрели («Отлично, дальше»): карточка на главной скрывается. */
     override fun setResultsSeen(month: String) {
         prefs.setResultsSeen(month)
+        refreshDevice()
+    }
+
+    /** Совет [id] скрыть: «Позже» — до [until], «Не актуально» — насовсем (null). Старые «позже» чистятся. */
+    override fun hideAdvice(id: String, until: kotlinx.datetime.LocalDate?, today: kotlinx.datetime.LocalDate) {
+        val d = prefs.device()
+        val keep = d.adviceHidden.filter { e ->
+            val at = e.lastIndexOf('@')
+            val key = if (at < 0) e else e.substring(0, at)
+            key != id && (at < 0 || runCatching { kotlinx.datetime.LocalDate.parse(e.substring(at + 1)) > today }.getOrDefault(false))
+        }.toSet()
+        prefs.setAdviceHidden(keep + (if (until == null) id else "$id@$until"))
         refreshDevice()
     }
 

@@ -15,6 +15,7 @@ import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.edit.addPurchase
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
+import com.akenory.planovo.core.calc.advices
 import com.akenory.planovo.core.calc.goals
 import com.akenory.planovo.core.model.DebtKind
 import com.akenory.planovo.core.edit.adjust
@@ -1511,6 +1512,33 @@ class ScreensTest {
     fun levelUpDark() = shot("135b-dark-level-up", dark = true) {
         ScrollPage(wide = false, title = "Новый ранг", onBack = {}) {
             com.akenory.planovo.ui.path.LevelUpContent(9, null, onForward = {}, onShare = {})
+        }
+    }
+
+    /** Советы (этап 18) на демо-бюджете «Пути»: освободившийся платёж, перерасход, доля платежей. */
+    private val pathAdvices by lazy { pathForecast.advices(pathGoals, pathView) }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun advice() = shot("138-advice") {
+        ScrollPage(wide = false, title = "Советы", onBack = {}) {
+            com.akenory.planovo.ui.path.AdviceContent(pathAdvices, com.akenory.planovo.ui.path.AdviceActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun adviceDark() = shot("138b-dark-advice", dark = true) {
+        ScrollPage(wide = false, title = "Советы", onBack = {}) {
+            com.akenory.planovo.ui.path.AdviceContent(pathAdvices, com.akenory.planovo.ui.path.AdviceActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h6000dp-xxhdpi")
+    fun adviceFont200() = shot("138c-font200-advice", fontScale = 2f) {
+        ScrollPage(wide = false, title = "Советы", onBack = {}) {
+            com.akenory.planovo.ui.path.AdviceContent(pathAdvices, com.akenory.planovo.ui.path.AdviceActions())
         }
     }
 

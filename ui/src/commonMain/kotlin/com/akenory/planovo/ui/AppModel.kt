@@ -99,6 +99,9 @@ interface AppModel {
 
     /** Итоги месяца [month] («2026-11») посмотрели — карточка на главной скрывается. */
     fun setResultsSeen(month: String)
+
+    /** Совет [id] скрыть: «Позже» — до [until], «Не актуально» — насовсем ([until] = null). */
+    fun hideAdvice(id: String, until: kotlinx.datetime.LocalDate?, today: kotlinx.datetime.LocalDate)
 }
 
 /** Что даёт общим экранам оболочка платформы: системные окна, «Поделиться», ширина окна, версия. */

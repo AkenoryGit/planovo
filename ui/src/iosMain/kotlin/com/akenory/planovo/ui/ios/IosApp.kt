@@ -443,6 +443,7 @@ internal class IosPrefs : PrefsStore {
         weekDay = if (d.objectForKey(WEEK_DAY) == null) 7 else d.integerForKey(WEEK_DAY).toInt().coerceIn(1, 7),
         resultsSeen = d.stringForKey(RESULTS_SEEN) ?: "",
         ownAccounts = d.stringForKey(OWN_ACCOUNTS)?.split('\n')?.filter { it.isNotEmpty() }?.toSet().orEmpty(),
+        adviceHidden = d.stringForKey(ADVICE_HIDDEN)?.split('\n')?.filter { it.isNotEmpty() }?.toSet().orEmpty(),
     )
 
     /** Папка автокопий — закладка «Файлов» (base64) и её имя для показа. */
@@ -476,6 +477,7 @@ internal class IosPrefs : PrefsStore {
     override fun setWeekDay(day: Int) = d.setInteger(day.coerceIn(1, 7).toLong(), WEEK_DAY)
     override fun setResultsSeen(month: String) = d.setObject(month, RESULTS_SEEN)
     override fun setOwnAccounts(keys: Set<String>) = d.setObject(keys.joinToString("\n"), OWN_ACCOUNTS)
+    override fun setAdviceHidden(entries: Set<String>) = d.setObject(entries.joinToString("\n"), ADVICE_HIDDEN)
     override fun setReminder(kind: ReminderKind, on: Boolean) = d.setBool(on, REMINDER_ON + kind.name)
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = d.setInteger(minutes.toLong(), REMINDER_TIME + kind.name)
 
@@ -493,6 +495,7 @@ internal class IosPrefs : PrefsStore {
         const val WEEK_DAY = "weekReviewDay"
         const val RESULTS_SEEN = "monthResultsSeen"
         const val OWN_ACCOUNTS = "statementOwnAccounts"
+        const val ADVICE_HIDDEN = "adviceHidden"
         const val REMINDER_ON = "reminderOn_"
         const val REMINDER_TIME = "reminderTime_"
         const val BACKUP_FOLDER = "backupFolder"

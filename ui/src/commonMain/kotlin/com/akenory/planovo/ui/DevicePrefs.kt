@@ -34,7 +34,15 @@ data class DevicePrefs(
     val resultsSeen: String = "",
     /** Переводы, которые человек назвал «мой счёт» при разборе выписки (ключи описаний), — только этот телефон. */
     val ownAccounts: Set<String> = emptySet(),
+    /** Скрытые советы (этап 18): «id» — не актуально, «id@2026-10-27» — «позже», до этой даты. */
+    val adviceHidden: Set<String> = emptySet(),
 ) {
+    /** Какие советы не показывать на [today]. */
+    fun hiddenAdvice(today: kotlinx.datetime.LocalDate): Set<String> = adviceHidden.mapNotNullTo(HashSet()) { e ->
+        val at = e.lastIndexOf('@')
+        if (at < 0) e else e.substring(0, at).takeIf { runCatching { kotlinx.datetime.LocalDate.parse(e.substring(at + 1)) > today }.getOrDefault(false) }
+    }
+
     fun isOn(kind: ReminderKind): Boolean = reminders[kind] ?: true
     fun timeOf(kind: ReminderKind): Int = reminderTimes[kind] ?: DEFAULT_TIMES[kind] ?: 9 * 60
 
