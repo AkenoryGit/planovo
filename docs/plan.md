@@ -225,7 +225,9 @@ Claude — сначала то, что заметно сразу (новая г�
       (поле build) — без сборки на Mac, только в группу.
 - [x] ~~14.2 Сервер: раздача `latest.json` и APK~~ — не нужен: приложение читает релизы GitHub напрямую (решение 03.12).
 - [x] 14.3 Приложение: проверка обновления (сама — раз в сутки при возврате, по кнопке — сразу; `core/io/Updates`, `ui/AppUpdate`, Android — `update/GitHubUpdates`), карточка на главной («Скачать»/«Позже» — до следующей версии), «О приложении» в «Ещё»; тесты `UpdatesTest`, `UpdateCheckerTest`, TalkBack; снимки 121–122.
-- [ ] 14.4 README iPhone — «Каждая версия» без Mac. Сам релиз — после всех этапов (решение 03.12).
+- [x] 14.4 README iPhone (`iosApp/README.md`) — «Каждая версия» без Mac: сборка и TestFlight из GitHub, группа
+      с автоматической раздачей, кнопка с номером сборки; Mac — только симулятор, свой iPhone и запасной путь.
+      Сам релиз — после всех этапов (решение 03.12).
 - [x] 14.5 Отчёты о сбоях: очистка и отпечаток — `core/io/Crashes` (`CrashesTest`), формат — `CrashReport` в
       `core/wire`; приложение — `ui/CrashReports.kt` (`FileCrashStore`, `CrashReporter`, окно `CrashAsk`; Android —
       обработчик в `PlanovoApplication`, iPhone — `setUnhandledExceptionHook` в `IosApp.start`; тесты

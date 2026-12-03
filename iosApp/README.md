@@ -1,4 +1,7 @@
-# Planovo для iPhone — сборка на Mac
+# Planovo для iPhone
+
+Новые версии собирает и выгружает в TestFlight GitHub — Mac для этого не нужен (раздел «TestFlight», «Каждая
+версия»). Mac — для симулятора, своего iPhone по кабелю и ручной выгрузки, если GitHub недоступен.
 
 Всё приложение — общий код Kotlin (модули `core`, `client`, `data`, `ui`); здесь только оболочка Xcode:
 `iOSApp.swift` (запуск, пуши), `ContentView.swift` (окно с экранами Compose), значок, экран запуска, права.
@@ -36,13 +39,18 @@ Kotlin-часть собирает фаза «Compile Kotlin Framework» (`./gra
 2. Пользователи и доступ → «+» → Марина (её Apple ID), роль «Разработчик» или «Маркетинг» — она станет
    внутренним тестировщиком (без проверки Apple, сборка доступна сразу после обработки).
 
-Каждая версия — сама, через GitHub (этап 14, workflow «iPhone», `.github/workflows/ios.yml`):
+Каждая версия — сама, через GitHub, без Mac (этап 14, workflow «iPhone», `.github/workflows/ios.yml`; проверено
+03.12.2026 на 0.12.0 (1004)):
 - Выпуск версии (в `main` новый `versionName` в `version.properties` и есть `release-notes/vX.Y.Z.md`) — машина Mac
   GitHub собирает архив, подписывает по ключу App Store Connect API (секреты `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-  `ASC_KEY_P8`), выгружает в TestFlight, а через 10–30 минут, когда Apple обработает сборку, добавляет её во
+  `ASC_KEY_P8`; сертификат на время сборки, потом отзывается) и выгружает в TestFlight (около 30 минут). Затем
+  машина Linux ждёт, пока Apple обработает сборку (10–30 минут) и она станет готова к тестированию, и кладёт её во
   внутреннюю группу «Семья» (другое имя — переменная `TESTFLIGHT_GROUP` в Settings → Secrets and variables →
-  Actions → Variables). Итог — отметки «iPhone: TestFlight» или «iPhone: ошибка» у запуска.
-- Вне выпуска — кнопкой: github.com/AkenoryGit/planovo → Actions → «iPhone» → Run workflow.
+  Actions → Variables). У «Семьи» включена автоматическая раздача — Apple кладёт туда каждую сборку сама, скрипт
+  только дожидается готовности. Итог — отметка «iPhone: TestFlight» у запуска, ошибка Apple — «iPhone: ответ Apple»
+  (код и текст Apple).
+- Вне выпуска — кнопкой: github.com/AkenoryGit/planovo → Actions → «iPhone» → Run workflow. С номером сборки в поле
+  build — без сборки на Mac, только дождаться готовности и положить в группу (если в первый раз не вышло).
 - Раз в неделю workflow смотрит срок последней сборки (живёт 90 дней) и, если осталось меньше 30 дней, пересобирает.
 - Версия для людей — `versionName` из `version.properties` (одна с Android), номер сборки — 1000 + число коммитов + номер
   запуска. Статус «Готово к отправке» в App Store Connect — про проверку Apple для внешних тестировщиков;
