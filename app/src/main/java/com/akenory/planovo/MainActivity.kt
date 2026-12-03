@@ -23,13 +23,14 @@ import com.akenory.planovo.ui.OpenRequest
 import com.akenory.planovo.ui.PlanovoApp
 import com.akenory.planovo.ui.ThemeMode
 import com.akenory.planovo.ui.theme.PlanovoTheme
+import com.akenory.planovo.update.GitHubUpdates
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels {
         viewModelFactory {
             initializer {
                 val app = application as PlanovoApplication
-                MainViewModel(app.data, app.uiPrefs, app, app.family)
+                MainViewModel(app.data, app.uiPrefs, app, app.family, GitHubUpdates(app))
             }
         }
     }

@@ -120,6 +120,23 @@ class AccessibilityTest {
     }
 
     @Test
+    fun updateNoteIsHeadingWithButtons() {
+        show {
+            com.akenory.planovo.ui.home.UpdateNote(
+                com.akenory.planovo.core.io.Release("0.13.0", 1300, null, "- Что-то новое"),
+                onDownload = {},
+                onLater = {},
+            )
+        }
+        assertTrue(
+            compose.onAllNodes(hasText("Есть новая версия — Planovo 0.13.0") and isHeading(), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(compose.onAllNodes(hasText("Скачать")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Позже")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
     fun feedDayNumberIsDecorationAndDayIsSpokenInFull() {
         show {
             val nav = rememberFeedNav(state.feed, state.today)

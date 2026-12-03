@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.akenory.planovo.core.io.Release
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.stats
 import com.akenory.planovo.ui.components.InkButton
@@ -66,6 +67,10 @@ fun MoreScreen(
     /** «Цели» (0.12); null — пункта нет. [goalsHint] — строка текущей цели. */
     onOpenGoals: (() -> Unit)? = null,
     goalsHint: String? = null,
+    /** «Проверить обновление» (этап 14.3, Android); выключено — только версия. */
+    update: UpdateUi = UpdateUi(),
+    onCheckUpdate: () -> Unit = {},
+    onDownloadUpdate: (Release) -> Unit = {},
 ) {
     val s = budget.stats
     val n = LocalNotebook.current
@@ -139,11 +144,25 @@ fun MoreScreen(
         }
     }
 
-    Text(
-        "Planovo $version · ширина экрана $widthDp dp",
-        style = MaterialTheme.typography.bodySmall,
-        color = n.pencil,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("О приложении")
+        Text(
+            "Planovo $version · ширина экрана $widthDp dp",
+            style = MaterialTheme.typography.bodySmall,
+            color = n.pencil,
+        )
+        if (update.enabled) {
+            OutlineButton(onClick = onCheckUpdate, enabled = !update.checking, modifier = Modifier.fillMaxWidth()) {
+                Text(if (update.checking) "Проверяю…" else "Проверить обновление")
+            }
+            update.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = n.pencil) }
+            update.available?.let { release ->
+                InkButton(onClick = { onDownloadUpdate(release) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Скачать Planovo ${release.version}")
+                }
+            }
+        }
+    }
 }
 
 /**

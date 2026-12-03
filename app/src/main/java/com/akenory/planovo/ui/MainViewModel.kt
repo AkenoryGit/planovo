@@ -24,9 +24,13 @@ class MainViewModel(
     private val prefs: UiPrefs,
     effects: AppEffects = AppEffects.None,
     familyBackend: FamilyBackend? = null,
+    /** «Есть новая версия» по релизам GitHub (этап 14.3); null — без проверки (тесты). */
+    updates: UpdateSource? = null,
 ) : ViewModel() {
     /** Всё, что показывают и правят общие экраны. */
-    val model = PlanovoModel(viewModelScope, data.repository, prefs, AndroidCopies(data.backups), effects, familyBackend)
+    val model = PlanovoModel(
+        viewModelScope, data.repository, prefs, AndroidCopies(data.backups), effects, familyBackend, updates = updates,
+    )
 
     /** Папка автокопий выбрана (доступ к ней уже запомнен); сразу делаем первую копию. */
     fun setBackupFolder(uri: String?) {

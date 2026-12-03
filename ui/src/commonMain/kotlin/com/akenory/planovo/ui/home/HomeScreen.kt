@@ -43,6 +43,7 @@ import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.calc.UpcomingLine
 import com.akenory.planovo.core.calc.Zone
 import com.akenory.planovo.core.calc.zoneOf
+import com.akenory.planovo.core.io.Release
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.text.Words
@@ -119,11 +120,16 @@ fun HomeScreen(
     /** «Цели» (0.12): строка под листочками; null или ничего не вписано — строки нет. */
     goals: Goals? = null,
     onOpenGoals: () -> Unit = {},
+    /** «Есть новая версия» (этап 14.3, Android); null — карточки нет. */
+    update: Release? = null,
+    onDownloadUpdate: () -> Unit = {},
+    onUpdateLater: () -> Unit = {},
 ) {
     // Левая страница (или верх листа): деньги, листочки, «не отмечено», график.
     val main: @Composable () -> Unit = {
         Header(home.today, hideAmounts, onToggleHide)
         Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            update?.let { UpdateNote(it, onDownloadUpdate, onUpdateLater) }
             FreeMoney(budget, home, onAdjust)
             Stickies(budget, home, onOpenDate)
             goals?.let { GoalNote(it, onOpenGoals) }

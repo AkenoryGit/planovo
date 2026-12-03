@@ -47,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalUriHandler
+import com.akenory.planovo.core.io.Release
+import com.akenory.planovo.core.io.Updates
 import com.akenory.planovo.core.YearMonth
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.edit.editAll
@@ -243,6 +246,10 @@ private fun MainScaffold(
     val chartRange by model.chartRange.collectAsStateWithLifecycle()
     val device by model.device.collectAsStateWithLifecycle()
     val openRequest by model.open.collectAsStateWithLifecycle()
+    val update by model.update.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+    // APK — в браузере: скачается и поставится поверх (этап 14.3); нет ссылки на файл — страница релиза.
+    val downloadUpdate: (Release) -> Unit = { release -> uriHandler.openUri(release.apkUrl ?: Updates.RELEASE_PAGE) }
     // «Семья» (этап 11): без сервера (тесты) — пункта нет.
     val familyModel = model.family
     val familyUi = familyModel?.ui?.collectAsStateWithLifecycle()?.value
@@ -341,6 +348,9 @@ private fun MainScaffold(
                         onChartRange = model::setChartRange,
                         goals = state.goals,
                         onOpenGoals = openGoals,
+                        update = update.card,
+                        onDownloadUpdate = { update.card?.let(downloadUpdate) },
+                        onUpdateLater = model::updateLater,
                     )
                     Tab.FEED -> FeedScreen(
                         state = state,
@@ -444,6 +454,9 @@ private fun MainScaffold(
                                     widthDp = widthDp,
                                     version = "${platform.versionName} (${platform.versionCode})",
                                     selected = if (wide) morePage else null,
+                                    update = update,
+                                    onCheckUpdate = model::checkUpdate,
+                                    onDownloadUpdate = downloadUpdate,
                                 )
                             }
                         }

@@ -1211,6 +1211,54 @@ class ScreensTest {
         }
     }
 
+    // «Есть новая версия» (этап 14.3, Android): карточка на главной и «О приложении» внизу «Ещё».
+    private val newRelease = com.akenory.planovo.core.io.Release(
+        version = "0.13.0",
+        code = 1300,
+        apkUrl = "https://github.com/AkenoryGit/planovo/releases/download/v0.13.0/Planovo-0.13.0.apk",
+        notes = "# Planovo 0.13.0\n\n## Что нового\n- **Есть новая версия** — приложение само предлагает обновиться\n" +
+            "- Отчёты о сбоях — с вопросом перед отправкой\n",
+    )
+
+    @Test
+    @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
+    fun homeUpdate() = shot("121-home-update") {
+        HomeScreen(
+            budget = budget,
+            home = state.home,
+            wide = false,
+            hideAmounts = false,
+            onToggleHide = {},
+            onOpenDate = {},
+            onAdjust = {},
+            forecast = forecast,
+            chartRange = ChartRange.M6,
+            update = newRelease,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2200dp-xxhdpi")
+    fun moreUpdate() = shot("122-more-update") {
+        Page {
+            com.akenory.planovo.ui.MoreScreen(
+                budget = budget,
+                copies = emptyList(),
+                files = com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}),
+                onRestoreCopy = {},
+                onOpenAdjustment = {},
+                onOpenReports = {},
+                onOpenCategories = {},
+                widthDp = 400,
+                version = APP_VERSION,
+                update = com.akenory.planovo.ui.UpdateUi(
+                    enabled = true,
+                    result = com.akenory.planovo.core.io.UpdateCheck.Available(newRelease),
+                ),
+            )
+        }
+    }
+
     /** Иконка приложения: цветная (как на рабочем столе) и одноцветная (тематические значки Android 13+). */
     @Test
     fun launcherIcon() {

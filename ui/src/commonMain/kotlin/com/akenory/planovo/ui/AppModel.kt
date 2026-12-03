@@ -51,6 +51,15 @@ interface AppModel {
     /** Кто внёс и кто последним правил операцию открытой карточки (в семье). */
     val cardWho: StateFlow<WhoEdited?>
 
+    /** «Есть новая версия» (этап 14.3, Android); на iPhone — выключено (обновляет TestFlight). */
+    val update: StateFlow<UpdateUi> get() = UpdateUi.Off
+
+    /** «Ещё» → «Проверить обновление». */
+    fun checkUpdate() {}
+
+    /** «Позже» на карточке новой версии. */
+    fun updateLater() {}
+
     fun startFromScratch(startBalance: Money, creditLimit: Money)
     fun confirmLoad()
     fun cancelLoad()

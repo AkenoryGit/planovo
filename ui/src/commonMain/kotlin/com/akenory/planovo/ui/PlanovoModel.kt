@@ -99,6 +99,8 @@ class PlanovoModel(
     private val familyBackend: FamilyBackend? = null,
     /** «Вход с Apple» (iPhone); null — нет. */
     private val appleSignIn: AppleSignIn? = null,
+    /** «Есть новая версия» по релизам GitHub (Android, этап 14.3); null — нет (iPhone, тесты). */
+    updates: UpdateSource? = null,
 ) : AppModel {
     private val today = MutableStateFlow(currentDate())
 
@@ -243,10 +245,18 @@ class PlanovoModel(
     /** Короткое сообщение внизу экрана. */
     fun notice(text: String) = message(text)
 
-    /** Новый день — пересчёт «от сегодня» (вызывается при возврате в приложение). */
+    /** Новый день — пересчёт «от сегодня» (вызывается при возврате в приложение); раз в сутки — нет ли новой версии. */
     fun refreshToday() {
         today.value = currentDate()
+        updateChecker.auto()
     }
+
+    private val updateChecker = UpdateChecker(scope, updates)
+    override val update: StateFlow<UpdateUi> = updateChecker.state
+
+    override fun checkUpdate() = updateChecker.manual()
+
+    override fun updateLater() = updateChecker.later()
 
     /** «Ещё» → «Семья» (этап 11): вход, семья, обмен; null — без сервера (тесты, iPhone до шага 12.4). */
     override val family: FamilyModel? = familyBackend?.let { FamilyModel(scope, it, appleSignIn) { text -> message(text) } }
