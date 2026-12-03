@@ -53,6 +53,14 @@ import com.akenory.planovo.ui.path.ShareCard
 import com.akenory.planovo.ui.path.TakeActions
 import com.akenory.planovo.ui.theme.LocalNotebook
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.akenory.planovo.core.calc.monthSteps
+import com.akenory.planovo.core.wire.FriendCardRequest
+import com.akenory.planovo.ui.path.FriendsActions
+import com.akenory.planovo.ui.path.FriendsContent
+import com.akenory.planovo.ui.path.FriendsModel
+import com.akenory.planovo.ui.path.FriendsUi
 
 /**
  * Вкладка «Путь» (этап 15б и 17): сам путь и его страницы — ранги, подушка, «взять из подушки», новый ранг,
@@ -73,6 +81,9 @@ internal fun PathTab(
     onOpenPurchases: (Purchase?) -> Unit,
     hiddenAdvice: Set<String> = emptySet(),
     onHideAdvice: (id: String, later: Boolean) -> Unit = { _, _ -> },
+    /** «Друзья» (этап 21): модель — у семьи; null — без сервера (ссылки нет). */
+    friends: FriendsModel? = null,
+    onOpenFamily: () -> Unit = {},
 ) {
     val budget = state.forecast.budget
     val today = state.today
@@ -97,6 +108,9 @@ internal fun PathTab(
                     if (advices.items.isEmpty()) "Советы" else "Советы: ${advices.items.size}",
                     onClick = { onPage(PathPage.ADVICE) },
                 )
+                if (friends != null) {
+                    com.akenory.planovo.ui.components.MoreLink("Друзья: ранги без сумм", onClick = { onPage(PathPage.FRIENDS) })
+                }
                 com.akenory.planovo.ui.components.MoreLink("Цели подробно: долги, подушка, копилки", onClick = { onPage(PathPage.GOALS) })
                 Spacer(Modifier.height(24.dp))
             }
@@ -197,6 +211,59 @@ internal fun PathTab(
                     onHide = { a, later -> onHideAdvice(a.id, later) },
                 ),
             )
+        }
+        PathPage.FRIENDS -> {
+            val layer = rememberGraphicsLayer()
+            val scope = rememberCoroutineScope()
+            val model = friends
+            val ui = model?.ui?.collectAsState()?.value ?: FriendsUi()
+            LaunchedEffect(model, path) {
+                model?.open(
+                    FriendCardRequest(
+                        name = model.defaultName(),
+                        rank = path.rank,
+                        stepsDone = path.steps?.done ?: 0,
+                        stepsTotal = path.steps?.total ?: 0,
+                        month = today.yearMonth.toString(),
+                        monthSteps = budget.monthSteps(today),
+                    ),
+                    today.yearMonth.toString(),
+                )
+            }
+            ScrollPage(wide, "Друзья", onBack = onBack) {
+                FriendsContent(
+                    ui,
+                    FriendsActions(
+                        onSort = { model?.setSort(it) },
+                        onSharing = { model?.setSharing(it) },
+                        onInvite = { model?.invite() },
+                        onShareInvite = platform.shareText,
+                        onCode = { model?.setCode(it) },
+                        onAccept = { model?.accept() },
+                        onRemove = { model?.remove(it) },
+                        onChallengeText = { model?.setChallenge(it) },
+                        onCreateChallenge = { model?.createChallenge() },
+                        onJoin = { model?.join(it) },
+                        onFailed = { id, failed -> model?.setFailed(id, failed) },
+                        onOpenFamily = onOpenFamily,
+                        onSharePicture = {
+                            scope.launch {
+                                val picture = layer.toImageBitmap()
+                                platform.sharePicture(picture, (familyNames ?: "Мы") + " — «${Ranks.name(path.rank)}». Planovo")
+                            }
+                        },
+                    ),
+                    shareCard = {
+                        ShareCard(
+                            path.rank, familyNames,
+                            Modifier.drawWithContent {
+                                layer.record { this@drawWithContent.drawContent() }
+                                drawLayer(layer)
+                            },
+                        )
+                    },
+                )
+            }
         }
         PathPage.GOALS -> ScrollPage(wide, "Цели", onBack = onBack, fullWidth = true) {
             GoalsContent(

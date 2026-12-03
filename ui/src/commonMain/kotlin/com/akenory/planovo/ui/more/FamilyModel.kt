@@ -5,6 +5,8 @@ import com.akenory.planovo.core.wire.AccountInfo
 import com.akenory.planovo.core.wire.CodeSent
 import com.akenory.planovo.core.wire.FamilyInfo
 import com.akenory.planovo.core.wire.InviteInfo
+import com.akenory.planovo.core.wire.FriendCardRequest
+import com.akenory.planovo.core.wire.FriendsInfo
 import com.akenory.planovo.core.sync.FamilyLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +85,18 @@ interface FamilyBackend {
 
     /** Приложение на экране или нет: пока на экране — «есть новое» по WebSocket (шаг 11.2). */
     fun setVisible(visible: Boolean) {}
+
+    // ——— Друзья (этап 21): через сервер семьи; по умолчанию — «нет» (тесты, платформы без сервера) ———
+
+    suspend fun friends(month: String): FriendsInfo = error("Друзья — только с сервером семьи")
+    suspend fun publishFriendCard(card: FriendCardRequest) {}
+    suspend fun hideFriendCard() {}
+    suspend fun friendInvite(): InviteInfo = error("Друзья — только с сервером семьи")
+    suspend fun acceptFriend(code: String): FriendsInfo = error("Друзья — только с сервером семьи")
+    suspend fun removeFriend(familyId: Long) {}
+    suspend fun createChallenge(title: String, month: String) {}
+    suspend fun joinChallenge(id: Long) {}
+    suspend fun challengeState(id: Long, failed: Boolean) {}
 
     /** Имена участников и свои номера — для «Истории изменений» и карточки операции (шаг 11.3). */
     val people: StateFlow<People> get() = MutableStateFlow(People())
@@ -202,6 +216,9 @@ class FamilyModel(
 ) {
     /** Показывать ли кнопку «Вход с Apple». */
     val canUseApple: Boolean get() = apple != null
+
+    /** «Друзья» (этап 21) — через тот же сервер. */
+    val friends: com.akenory.planovo.ui.path.FriendsModel by lazy { com.akenory.planovo.ui.path.FriendsModel(scope, backend, message) }
 
     private data class Local(
         val draft: SignInDraft = SignInDraft(),

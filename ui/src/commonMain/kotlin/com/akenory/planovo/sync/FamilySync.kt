@@ -205,6 +205,38 @@ class FamilySync(
         return api.invite(familyId)
     }
 
+    // ——— Друзья (этап 21) ———
+
+    override suspend fun friends(month: String): com.akenory.planovo.core.wire.FriendsInfo = api.friends(month)
+
+    override suspend fun publishFriendCard(card: com.akenory.planovo.core.wire.FriendCardRequest) {
+        api.friendCard(card)
+    }
+
+    override suspend fun hideFriendCard() {
+        api.hideFriendCard()
+    }
+
+    override suspend fun friendInvite(): InviteInfo = api.friendInvite()
+
+    override suspend fun acceptFriend(code: String): com.akenory.planovo.core.wire.FriendsInfo = api.acceptFriend(code)
+
+    override suspend fun removeFriend(familyId: Long) {
+        api.removeFriend(familyId)
+    }
+
+    override suspend fun createChallenge(title: String, month: String) {
+        api.challenge(title, month)
+    }
+
+    override suspend fun joinChallenge(id: Long) {
+        api.joinChallenge(id)
+    }
+
+    override suspend fun challengeState(id: Long, failed: Boolean) {
+        api.challengeState(id, failed)
+    }
+
     override suspend fun refresh() {
         if (accounts.load() == null) return
         try {

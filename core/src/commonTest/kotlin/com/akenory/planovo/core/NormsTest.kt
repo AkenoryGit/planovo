@@ -6,9 +6,11 @@ import com.akenory.planovo.core.TestData.SALARY
 import com.akenory.planovo.core.TestData.rule
 import com.akenory.planovo.core.calc.Norms
 import com.akenory.planovo.core.calc.goals
+import com.akenory.planovo.core.calc.monthSteps
 import com.akenory.planovo.core.calc.norms
 import com.akenory.planovo.core.calc.path
 import com.akenory.planovo.core.edit.apply
+import com.akenory.planovo.core.edit.putToCushion
 import com.akenory.planovo.core.edit.setCushion
 import com.akenory.planovo.core.edit.setOwnCushion
 import com.akenory.planovo.core.model.Schedule
@@ -73,5 +75,23 @@ class NormsTest {
         // Пустой бюджет — прежние нормы.
         val empty = TestData.budget("2026-10-01", rub(0))
         assertEquals(Norms.LEGACY.one, empty.norms(today).one)
+    }
+}
+
+class MonthStepsTest {
+    @Test
+    fun stepsSinceFirstOfMonth() {
+        val today = d("2026-12-20")
+        val b = TestData.budget("2026-11-01", rub(50_000)).copy(
+            rules = listOf(
+                rule(1, SALARY, rub(90_000), Schedule.MonthlyOnDay(10), "2026-01-10"),
+                rule(3, FOOD, rub(35_000), Schedule.MonthlyOnDay(1), "2026-01-01"),
+            ),
+        )
+        // Подушка 5 тыс. на 1-е и 13 тыс. сейчас (норма 18 тыс., шаг 10 тыс.): за месяц — шаг.
+        val withCushion = b.apply(b.setCushion(rub(5_000), d("2026-11-30"))).let { it.apply(it.putToCushion(rub(8_000), d("2026-12-15"))) }
+        val n = withCushion.monthSteps(today)
+        assertTrue(n in 1..2, "шагов за месяц: $n")
+        assertEquals(0, b.monthSteps(today))
     }
 }

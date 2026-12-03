@@ -123,6 +123,8 @@ class PlatformUi(
     val shareReport: (String) -> Unit = {},
     /** «Поделиться картинкой» нового ранга (этап 15б): картинка и подпись — системным «Поделиться». */
     val sharePicture: (androidx.compose.ui.graphics.ImageBitmap, String) -> Unit = { _, _ -> },
+    /** «Поделиться» текстом (приглашение в друзья, этап 21) — в мессенджер или почту. */
+    val shareText: (String) -> Unit = {},
     /** Траты из уведомлений банков (этап 19): только Android; null — нет на платформе. */
     val bankNotices: com.akenory.planovo.ui.statement.BankNoticesUi? = null,
 )

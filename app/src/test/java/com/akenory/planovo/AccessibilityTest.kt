@@ -496,6 +496,39 @@ class AccessibilityTest {
         assertEquals(Money.rub(8_000), answers?.loanPayment)
         assertEquals(null, answers?.spend)
     }
+    @Test
+    fun friendsSortIsAChoiceAndChallengeAccepts() {
+        val info = com.akenory.planovo.core.wire.FriendsInfo(
+            sharing = true,
+            cards = listOf(
+                com.akenory.planovo.core.wire.FriendCard(1, "Паша и Аня", 3, 4, 17, "2026-10", 2, me = true),
+                com.akenory.planovo.core.wire.FriendCard(2, "Коля и Оля", 5, 1, 9, "2026-10", 0),
+            ),
+            challenges = listOf(
+                com.akenory.planovo.core.wire.ChallengeInfo(
+                    7, "Без доставки еды", "2026-10",
+                    listOf(com.akenory.planovo.core.wire.ChallengeMember(2, "Коля и Оля", failed = false)),
+                ),
+            ),
+        )
+        var sort: com.akenory.planovo.ui.path.FriendsSort? = null
+        var joined: Long? = null
+        show {
+            Column {
+                com.akenory.planovo.ui.path.FriendsContent(
+                    com.akenory.planovo.ui.path.FriendsUi(inFamily = true, info = info),
+                    com.akenory.planovo.ui.path.FriendsActions(onSort = { sort = it }, onJoin = { joined = it }),
+                )
+            }
+        }
+        val month = compose.onNode(hasText("Шаги за месяц") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        month.assertIsNotSelected()
+        month.performClick()
+        assertEquals(com.akenory.planovo.ui.path.FriendsSort.MONTH, sort)
+        compose.onNode(hasText("Вызов: Без доставки еды") and isHeading(), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Принять") and hasClickAction(), useUnmergedTree = true).performClick()
+        assertEquals(7L, joined)
+    }
 }
 
 private fun com.akenory.planovo.core.model.Budget.looksLikeLoanRule(r: com.akenory.planovo.core.model.Rule): Boolean = looksLikeLoan(r)

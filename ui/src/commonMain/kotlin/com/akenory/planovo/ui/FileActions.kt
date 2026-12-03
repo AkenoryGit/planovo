@@ -21,7 +21,7 @@ class FileActions(
 /** Страницы внутри «Ещё». */
 /** Страница внутри «Ещё»; [WEEK] — недельный разбор (этап 15а), открывается с главной и из уведомления. */
 /** Страница внутри вкладки «Путь» (этап 15б и 17): ранги, подушка, «взять», новый ранг, кредиты, «Цели» подробно. */
-enum class PathPage { RANKS, CUSHION, TAKE, LEVEL_UP, LOANS, NEW_LOAN, GOALS, ADVICE }
+enum class PathPage { RANKS, CUSHION, TAKE, LEVEL_UP, LOANS, NEW_LOAN, GOALS, ADVICE, FRIENDS }
 
 enum class MorePage { GOALS, ADJUSTMENT, REPORTS, CATEGORIES, SETTINGS, FAMILY, HISTORY, WEEK, RESULTS, IMPORT }
 

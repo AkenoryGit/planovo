@@ -120,7 +120,7 @@ fun rankSince(date: LocalDate?, today: LocalDate): String? {
  * следующий значок полупрозрачным и ближайшая победа; «Мой путь». Касание значка — все ранги.
  */
 @Composable
-fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, modifier: Modifier = Modifier) {
+fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, modifier: Modifier = Modifier, onOpenFriends: (() -> Unit)? = null) {
     val n = LocalNotebook.current
     val onInk = n.onInk
     Column(
@@ -164,6 +164,11 @@ fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, mo
         }
         if (path.levelUp != null) {
             InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.fillMaxWidth()) { Text("Отпраздновать") }
+        } else if (onOpenFriends != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.weight(1f)) { Text("Мой путь") }
+                InkButton(onClick = onOpenFriends, colors = inverseButton(), modifier = Modifier.weight(1f)) { Text("Друзья") }
+            }
         } else {
             InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.fillMaxWidth()) { Text("Мой путь") }
         }

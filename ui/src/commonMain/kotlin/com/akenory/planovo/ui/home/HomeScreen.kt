@@ -143,6 +143,8 @@ fun HomeScreen(
     path: com.akenory.planovo.core.calc.PathView? = null,
     onOpenPath: () -> Unit = {},
     onOpenRanks: () -> Unit = {},
+    /** «Друзья» (этап 21); null — кнопки нет (без семьи на сервере). */
+    onOpenFriends: (() -> Unit)? = null,
     /** Меню ☰ «Ещё» в заголовке (вкладки снизу — Главная · Лента · План · Путь); null — кнопки нет. */
     onOpenMore: (() -> Unit)? = null,
 ) {
@@ -167,7 +169,7 @@ fun HomeScreen(
             } else {
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
-                path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
+                path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks, onOpenFriends = onOpenFriends) }
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }

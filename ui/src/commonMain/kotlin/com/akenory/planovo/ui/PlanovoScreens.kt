@@ -449,6 +449,10 @@ private fun MainScaffold(
                         path = state.path,
                         onOpenPath = openPath,
                         onOpenRanks = openRanks,
+                        onOpenFriends = if (familyModel != null && inFamily) ({
+                            pathPage = PathPage.FRIENDS
+                            tab = Tab.PATH
+                        }) else null,
                         onOpenMore = if (wide) null else openMore,
                     )
                     Tab.FEED -> FeedScreen(
@@ -473,6 +477,11 @@ private fun MainScaffold(
                         onOpenPurchases = { openPurchases(it) },
                         hiddenAdvice = device.hiddenAdvice(state.today),
                         onHideAdvice = { id, later -> model.hideAdvice(id, if (later) state.today.plusDays(7) else null, state.today) },
+                        friends = familyModel?.friends,
+                        onOpenFamily = {
+                            morePage = MorePage.FAMILY
+                            tab = Tab.MORE
+                        },
                     )
                     Tab.PLAN -> PlanScreen(state.forecast, wide, ruleDraft, editor, planPurchases, onPurchases = { planPurchases = it }, purchaseDraft = purchaseDraft)
                     Tab.MORE -> {

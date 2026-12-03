@@ -220,3 +220,17 @@ private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
     }
     return PathSteps(done, total, Money(size), Money(left), win, partial)
 }
+
+/**
+ * Шагов за месяц (этап 21, рейтинг «Шаги за месяц»): сколько кубиков закрыто с 1-го числа. Сменился ранг или
+ * фокус — все шаги нового отрезка считаются шагами месяца. Оценка: путь на 1-е считается по тем же данным.
+ */
+fun Budget.monthSteps(today: LocalDate): Int {
+    val now = path(today)
+    val first = LocalDate(today.year, today.monthNumber, 1)
+    val done = now.steps?.done ?: 0
+    if (first >= today) return 0
+    val then = path(first)
+    if (then.focus != now.focus) return done
+    return maxOf(0, done - (then.steps?.done ?: 0))
+}

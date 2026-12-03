@@ -1538,6 +1538,59 @@ class ScreensTest {
         }
     }
 
+    /** «Друзья» (этап 21): выдуманные друзья, без сумм. */
+    private val friendsUi = com.akenory.planovo.ui.path.FriendsUi(
+        inFamily = true,
+        info = com.akenory.planovo.core.wire.FriendsInfo(
+            sharing = true,
+            cards = listOf(
+                com.akenory.planovo.core.wire.FriendCard(1, "Паша и Аня", 3, 4, 17, "2026-10", 2, me = true),
+                com.akenory.planovo.core.wire.FriendCard(2, "Коля и Оля", 5, 1, 9, "2026-10", 0),
+                com.akenory.planovo.core.wire.FriendCard(3, "Света", 1, 6, 8, "2026-10", 5),
+            ),
+            challenges = listOf(
+                com.akenory.planovo.core.wire.ChallengeInfo(
+                    7, "Без доставки еды", "2026-10",
+                    listOf(
+                        com.akenory.planovo.core.wire.ChallengeMember(1, "Паша и Аня", failed = false),
+                        com.akenory.planovo.core.wire.ChallengeMember(2, "Коля и Оля", failed = true),
+                    ),
+                ),
+                com.akenory.planovo.core.wire.ChallengeInfo(
+                    8, "Неделя без такси", "2026-10",
+                    listOf(com.akenory.planovo.core.wire.ChallengeMember(3, "Света", failed = false)),
+                ),
+            ),
+        ),
+        invite = com.akenory.planovo.core.wire.InviteInfo("123456", "https://example.org/friend/123456", "2026-10-15T00:00:00Z"),
+    )
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun friends() = shot("140-friends") {
+        ScrollPage(wide = false, title = "Друзья", onBack = {}) {
+            com.akenory.planovo.ui.path.FriendsContent(friendsUi, com.akenory.planovo.ui.path.FriendsActions()) {
+                com.akenory.planovo.ui.path.ShareCard(3, "Паша и Аня")
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun friendsDark() = shot("140b-dark-friends", dark = true) {
+        ScrollPage(wide = false, title = "Друзья", onBack = {}) {
+            com.akenory.planovo.ui.path.FriendsContent(friendsUi, com.akenory.planovo.ui.path.FriendsActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1200dp-xxhdpi")
+    fun friendsNoFamily() = shot("140c-friends-no-family") {
+        ScrollPage(wide = false, title = "Друзья", onBack = {}) {
+            com.akenory.planovo.ui.path.FriendsContent(com.akenory.planovo.ui.path.FriendsUi(), com.akenory.planovo.ui.path.FriendsActions())
+        }
+    }
+
     /** Советы (этап 18) на демо-бюджете «Пути»: освободившийся платёж, перерасход, доля платежей. */
     private val pathAdvices by lazy { pathForecast.advices(pathGoals, pathView) }
 

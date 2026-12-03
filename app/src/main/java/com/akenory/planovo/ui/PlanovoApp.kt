@@ -141,6 +141,10 @@ fun PlanovoApp(vm: MainViewModel) {
             shareInvite = { shareInvite(context, it) },
             shareReport = { shareReport(context, it) },
             sharePicture = { picture, text -> sharePicture(context, picture, text) },
+            shareText = { text ->
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                runCatching { context.startActivity(Intent.createChooser(send, "Поделиться").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
             bankNotices = remember(context) {
                 val store = com.akenory.planovo.notify.BankNoticeStore.get(context)
                 com.akenory.planovo.ui.statement.BankNoticesUi(

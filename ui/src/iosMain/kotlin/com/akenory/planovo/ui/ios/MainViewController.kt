@@ -58,6 +58,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController {
                         },
                         shareReport = ::shareText,
                         sharePicture = ::sharePicture,
+                        shareText = ::shareText,
                     ),
                 )
             }
