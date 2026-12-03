@@ -284,7 +284,7 @@ fun OperationRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (onMark != null) 4.dp else 10.dp),
     ) {
-        if (onMark != null && op.source != OperationSource.ADJUSTMENT) {
+        if (onMark != null && op.source != OperationSource.ADJUSTMENT && op.source != OperationSource.CUSHION) {
             // Зона касания квадратика — 48 dp (ТЗ 6: доступность).
             Box(
                 Modifier

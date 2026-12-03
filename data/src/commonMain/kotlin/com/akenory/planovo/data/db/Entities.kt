@@ -27,6 +27,10 @@ data class AccountEntity(
     val updatedAt: Long,
     @ColumnInfo(defaultValue = "0") val cushion: Long = 0,
     @ColumnInfo(defaultValue = "NULL") val cushionDate: String? = null,
+    /** «Путь» (схема 6): достигнутый ранг 0–10, когда, дни «подумать» перед покупкой. */
+    @ColumnInfo(defaultValue = "0") val rank: Int = 0,
+    @ColumnInfo(defaultValue = "NULL") val rankDate: String? = null,
+    @ColumnInfo(defaultValue = "7") val coolingDays: Int = 7,
 )
 
 @Entity(tableName = "sections")
@@ -244,10 +248,27 @@ data class DebtEntity(
     val date: String,
     /** Сотые доли процента годовых; null — без процентов. */
     val rate: Int?,
-    /** loan / mortgage / family */
+    /** loan / mortgage / family / card */
     val kind: String,
     val startBalance: Long,
     val startDate: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    /** Договор кредита (схема 6, по желанию): сумма, дата выдачи, срок в месяцах, платёж. */
+    @ColumnInfo(defaultValue = "NULL") val amount: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val issued: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val months: Int? = null,
+    @ColumnInfo(defaultValue = "NULL") val payment: Long? = null,
+)
+
+/** Движение подушки (схема 6): + взяли, − положили; [reason] — health / breakdown / essential / income / want. */
+@Entity(tableName = "cushion_moves")
+data class CushionMoveEntity(
+    @PrimaryKey val id: Long,
+    val date: String,
+    val amount: Long,
+    val reason: String?,
+    val note: String,
     val createdAt: Long,
     val updatedAt: Long,
 )

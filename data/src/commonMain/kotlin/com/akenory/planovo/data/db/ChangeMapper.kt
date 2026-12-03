@@ -17,6 +17,8 @@ internal fun Change.toRows(now: Long, existing: BudgetRows): ChangeRows {
     val earnerCreated = existing.earners.associate { it.id to it.createdAt }
     val debtCreated = existing.debts.associate { it.id to it.createdAt }
     val newCushion = cushion
+    val newPath = path
+    val moveCreated = existing.cushionMoves.associate { it.id to it.createdAt }
     val putEarners = earners.values.filterNotNull()
     val existingSubcategories = existing.categories.filter { it.parentId != null }.map { it.id }.toSet()
     return ChangeRows(
@@ -56,7 +58,9 @@ internal fun Change.toRows(now: Long, existing: BudgetRows): ChangeRows {
         removeCalendar = calendar.filterValues { it == null }.keys.map { it.toString() },
         putDebts = debts.values.filterNotNull().map { it.toEntity(now).copy(createdAt = debtCreated[it.id] ?: now) },
         removeDebts = debts.filterValues { it == null }.keys.toList(),
-        putAccount = if (account == null && settings == null && newCushion == null) null else existing.account.let { row ->
+        putCushionMoves = cushionMoves.values.filterNotNull().map { it.toEntity(now).copy(createdAt = moveCreated[it.id] ?: now) },
+        removeCushionMoves = cushionMoves.filterValues { it == null }.keys.toList(),
+        putAccount = if (account == null && settings == null && newCushion == null && newPath == null) null else existing.account.let { row ->
             row.copy(
                 startDate = account?.startDate?.toString() ?: row.startDate,
                 startBalance = account?.startBalance?.kopecks ?: row.startBalance,
@@ -66,6 +70,9 @@ internal fun Change.toRows(now: Long, existing: BudgetRows): ChangeRows {
                 largeOperation = settings?.largeOperation?.kopecks ?: row.largeOperation,
                 cushion = newCushion?.amount?.kopecks ?: row.cushion,
                 cushionDate = if (newCushion != null) newCushion.date?.toString() else row.cushionDate,
+                rank = newPath?.rank ?: row.rank,
+                rankDate = if (newPath != null) newPath.rankDate?.toString() else row.rankDate,
+                coolingDays = newPath?.coolingDays ?: row.coolingDays,
                 updatedAt = now,
             )
         },

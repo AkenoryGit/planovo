@@ -34,11 +34,12 @@ import androidx.room.RoomDatabaseConstructor
         EarnerDailyEntity::class,
         CalendarDayEntity::class,
         DebtEntity::class,
+        CushionMoveEntity::class,
         JournalEntity::class,
         RecordMetaEntity::class,
         SyncStateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @ConstructedBy(PlanovoDatabaseConstructor::class)
@@ -51,12 +52,13 @@ abstract class PlanovoDatabase : RoomDatabase() {
         const val NAME = "planovo.db"
 
         /** Текущая версия схемы — та же, что в аннотации @Database. */
-        const val VERSION = 5
+        const val VERSION = 6
 
         /** Таблицы бюджета — за ними следит поток данных бюджета (журнал — не бюджет, за ним не следит). */
         val TABLES = arrayOf(
             "account", "sections", "categories", "rules", "occurrence_edits", "purchases",
             "one_offs", "adjustments", "earners", "earner_monthly", "earner_daily", "calendar_days", "debts",
+            "cushion_moves",
         )
     }
 }
@@ -84,5 +86,21 @@ object SchemaChanges {
         "CREATE INDEX IF NOT EXISTS `index_debts_categoryId` ON `debts` (`categoryId`)",
         "ALTER TABLE `account` ADD COLUMN `cushion` INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE `account` ADD COLUMN `cushionDate` TEXT DEFAULT NULL",
+    )
+
+    /**
+     * 5 → 6 («Путь» и «Кредиты»): ранг в строке счёта, движения подушки, договор кредита. Данные не меняются:
+     * ранг 0, движений нет, договор пустой.
+     */
+    val TO_6 = listOf(
+        "ALTER TABLE `account` ADD COLUMN `rank` INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE `account` ADD COLUMN `rankDate` TEXT DEFAULT NULL",
+        "ALTER TABLE `account` ADD COLUMN `coolingDays` INTEGER NOT NULL DEFAULT 7",
+        "CREATE TABLE IF NOT EXISTS `cushion_moves` (`id` INTEGER NOT NULL, `date` TEXT NOT NULL, `amount` INTEGER NOT NULL, " +
+            "`reason` TEXT, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "ALTER TABLE `debts` ADD COLUMN `amount` INTEGER DEFAULT NULL",
+        "ALTER TABLE `debts` ADD COLUMN `issued` TEXT DEFAULT NULL",
+        "ALTER TABLE `debts` ADD COLUMN `months` INTEGER DEFAULT NULL",
+        "ALTER TABLE `debts` ADD COLUMN `payment` INTEGER DEFAULT NULL",
     )
 }

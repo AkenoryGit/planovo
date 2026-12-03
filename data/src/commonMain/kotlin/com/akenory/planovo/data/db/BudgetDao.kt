@@ -21,6 +21,7 @@ data class BudgetRows(
     val earnerDaily: List<EarnerDailyEntity>,
     val calendar: List<CalendarDayEntity>,
     val debts: List<DebtEntity> = emptyList(),
+    val cushionMoves: List<CushionMoveEntity> = emptyList(),
 )
 
 @Dao
@@ -67,6 +68,9 @@ abstract class BudgetDao {
     @Query("SELECT * FROM debts ORDER BY id")
     abstract suspend fun debts(): List<DebtEntity>
 
+    @Query("SELECT * FROM cushion_moves ORDER BY date, id")
+    abstract suspend fun cushionMoves(): List<CushionMoveEntity>
+
     /** Весь бюджет одним согласованным снимком; null — данных ещё нет. */
     @Transaction
     open suspend fun load(): BudgetRows? {
@@ -85,6 +89,7 @@ abstract class BudgetDao {
             earnerDaily = earnerDaily(),
             calendar = calendar(),
             debts = debts(),
+            cushionMoves = cushionMoves(),
         )
     }
 
@@ -129,6 +134,9 @@ abstract class BudgetDao {
     @Insert
     abstract suspend fun insertDebts(rows: List<DebtEntity>)
 
+    @Insert
+    abstract suspend fun insertCushionMoves(rows: List<CushionMoveEntity>)
+
     @Query("DELETE FROM account")
     abstract suspend fun deleteAccount()
 
@@ -168,6 +176,9 @@ abstract class BudgetDao {
     @Query("DELETE FROM debts")
     abstract suspend fun deleteDebts()
 
+    @Query("DELETE FROM cushion_moves")
+    abstract suspend fun deleteCushionMoves()
+
     /**
      * Заменить все данные (импорт, восстановление копии) — одной транзакцией:
      * при любой ошибке в базе остаётся то, что было.
@@ -189,12 +200,14 @@ abstract class BudgetDao {
         insertEarnerDaily(rows.earnerDaily)
         insertCalendar(rows.calendar)
         insertDebts(rows.debts)
+        insertCushionMoves(rows.cushionMoves)
         insertAccount(rows.account)
     }
 
     /** Удаляет всё — от детей к родителям. */
     protected open suspend fun deleteAll() {
         deleteDebts()
+        deleteCushionMoves()
         deleteOneOffs()
         deletePurchases()
         deleteEdits()
@@ -258,6 +271,12 @@ abstract class BudgetDao {
 
     @Query("DELETE FROM debts WHERE id IN (:ids)")
     abstract suspend fun deleteDebtsById(ids: List<Long>)
+
+    @Upsert
+    abstract suspend fun upsertCushionMoves(rows: List<CushionMoveEntity>)
+
+    @Query("DELETE FROM cushion_moves WHERE id IN (:ids)")
+    abstract suspend fun deleteCushionMovesById(ids: List<Long>)
 
     /** Когда последний раз что-то вносили или отмечали (миллисекунды); null — ни разу. */
     @Query(
@@ -336,6 +355,8 @@ abstract class BudgetDao {
         // Корректировки ни с чем не связаны — порядок не важен.
         if (rows.removeAdjustments.isNotEmpty()) deleteAdjustmentsById(rows.removeAdjustments)
         if (rows.putAdjustments.isNotEmpty()) upsertAdjustments(rows.putAdjustments)
+        if (rows.removeCushionMoves.isNotEmpty()) deleteCushionMovesById(rows.removeCushionMoves)
+        if (rows.putCushionMoves.isNotEmpty()) upsertCushionMoves(rows.putCushionMoves)
     }
 }
 
@@ -368,4 +389,6 @@ data class ChangeRows(
     val removeCalendar: List<String> = emptyList(),
     val putDebts: List<DebtEntity> = emptyList(),
     val removeDebts: List<Long> = emptyList(),
+    val putCushionMoves: List<CushionMoveEntity> = emptyList(),
+    val removeCushionMoves: List<Long> = emptyList(),
 )

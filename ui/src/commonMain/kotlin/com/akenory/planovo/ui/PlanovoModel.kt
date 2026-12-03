@@ -370,6 +370,7 @@ class PlanovoModel(
     private fun recordKey(ref: OpRef, budget: Budget): String? = when (ref.source) {
         OperationSource.ONE_OFF -> RecordKey.oneOff(ref.sourceId)
         OperationSource.ADJUSTMENT -> RecordKey.adjustment(ref.sourceId)
+        OperationSource.CUSHION -> RecordKey.cushionMove(ref.sourceId)
         OperationSource.RULE -> {
             val date = ref.nominalDate
             if (date != null && budget.edits.any { it.ruleId == ref.sourceId && it.originalDate == date }) {

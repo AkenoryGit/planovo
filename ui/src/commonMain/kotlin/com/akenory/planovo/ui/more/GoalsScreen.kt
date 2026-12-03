@@ -238,6 +238,7 @@ private fun DebtsBlock(forecast: Forecast, goals: Goals, editor: Editor) {
         )
         val groups = listOf(
             DebtKind.LOAN to "Потребкредиты — к уровню 2",
+            DebtKind.CARD to "Кредитки — к уровню 2",
             DebtKind.MORTGAGE to "Ипотеки — к уровню 7",
             DebtKind.FAMILY to "Родным",
         )
@@ -559,13 +560,14 @@ fun DebtEditorContent(draft: DebtDraft, forecast: Forecast, editor: Editor) {
             )
             Text("Что это", style = MaterialTheme.typography.labelLarge, color = n.pencil)
             ChoiceRow(Modifier.fillMaxWidth()) {
-                listOf(DebtKind.LOAN to "Кредит", DebtKind.MORTGAGE to "Ипотека", DebtKind.FAMILY to "Родным").forEach { (kind, title) ->
+                listOf(DebtKind.LOAN to "Кредит", DebtKind.CARD to "Кредитка", DebtKind.MORTGAGE to "Ипотека", DebtKind.FAMILY to "Родным").forEach { (kind, title) ->
                     ChoiceWord(selected = draft.kind == kind, onClick = { edit { it.copy(kind = kind) } }) { Text(title) }
                 }
             }
             Text(
                 when (draft.kind) {
                     DebtKind.LOAN -> "Кредиты и рассрочки: когда закроется последний — уровень 2."
+                    DebtKind.CARD -> "Кредитка: остаток по банку, без графика платежей. Закрыта — шаг к уровню 2."
                     DebtKind.MORTGAGE -> "Ипотека к уровню 2 не относится — платим по графику."
                     DebtKind.FAMILY -> "Долги родным — отдельно, после уровня 2."
                 },

@@ -7,11 +7,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.cushionOn
+import com.akenory.planovo.core.calc.setContract
 import com.akenory.planovo.core.edit.addOneOff
+import com.akenory.planovo.core.edit.reachRank
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
+import com.akenory.planovo.core.edit.takeFromCushion
 import com.akenory.planovo.core.model.Cushion
+import com.akenory.planovo.core.model.CushionReason
 import com.akenory.planovo.core.model.DebtKind
+import com.akenory.planovo.core.model.PathState
 import com.akenory.planovo.core.model.Schedule
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.data.db.MIGRATIONS
@@ -19,16 +25,18 @@ import com.akenory.planovo.data.db.MIGRATION_1_2
 import com.akenory.planovo.data.db.MIGRATION_2_3
 import com.akenory.planovo.data.db.MIGRATION_3_4
 import com.akenory.planovo.data.db.MIGRATION_4_5
+import com.akenory.planovo.data.db.MIGRATION_5_6
 import com.akenory.planovo.data.db.PlanovoDatabase
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.test.assertNotNull
 
 /**
  * Тесты миграций (ТЗ 10: «данные старой версии читаются новой»).
@@ -211,6 +219,55 @@ class MigrationTest {
             val after = assertNotNull(runBlocking { repository.load() })
             assertEquals(Money.rub(317_000), after.debts.single().balance)
             assertEquals(Cushion(Money.rub(100_000), day), after.cushion)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migration5to6AddsPathAndKeepsGoals() {
+        // Версия 0.12 (схема 5): долг и подушка — после перехода ранг 0, движений нет, договор пустой; всё вписывается.
+        helper.createDatabase(dbName, 5).apply {
+            execSQL(
+                "INSERT INTO account (id, startDate, startBalance, creditLimit, horizonMonths, minimum, largeOperation, createdAt, updatedAt, cushion, cushionDate) " +
+                    "VALUES (1, '2026-10-05', 1000000, 0, 24, 2000000, 500000, 1, 1, 10000000, '2026-10-05')",
+            )
+            execSQL("INSERT INTO sections (id, name, kind, sortOrder, createdAt, updatedAt) VALUES (2, 'Кредиты и ипотеки', 'expense', 1, 1, 1)")
+            execSQL(
+                "INSERT INTO categories (id, sectionId, name, parentId, icon, color, sortOrder, archived, createdAt, updatedAt) " +
+                    "VALUES (104, 2, 'Кредит на мебель', NULL, NULL, NULL, 0, 0, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO debts (id, categoryId, balance, date, rate, kind, startBalance, startDate, createdAt, updatedAt) " +
+                    "VALUES (7, 104, 9000000, '2026-10-05', 1990, 'loan', 9000000, '2026-10-05', 1, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 6, true, PlanovoDatabase.MIGRATION_5_6).close()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.databaseBuilder(context, PlanovoDatabase::class.java, dbName)
+            .addMigrations(*PlanovoDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repository = BudgetRepository(db)
+            val budget = assertNotNull(runBlocking { repository.load() })
+            assertEquals(PathState(), budget.path)
+            assertTrue(budget.cushionMoves.isEmpty())
+            assertNull(budget.debts.single().months)
+            assertEquals(Money.rub(100_000), budget.cushion.amount)
+            val day = LocalDate(2026, 10, 21)
+            runBlocking {
+                repository.apply(budget.reachRank(1, day))
+                repository.apply(budget.takeFromCushion(Money.rub(30_000), day, CushionReason.HEALTH))
+                repository.apply(budget.setContract(7, Money.rub(90_000), LocalDate(2026, 10, 5), 12, Money.rub(8_000)))
+            }
+            val after = assertNotNull(runBlocking { repository.load() })
+            assertEquals(PathState(1, day), after.path)
+            assertEquals(CushionReason.HEALTH, after.cushionMoves.single().reason)
+            assertEquals(12, after.debts.single().months)
+            assertEquals(Money.rub(70_000), after.cushionOn(day))
         } finally {
             db.close()
         }

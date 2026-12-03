@@ -60,13 +60,21 @@ private object Migration4To5 : Migration(4, 5) {
     }
 }
 
+/** 5 → 6 («Путь» и «Кредиты»): ранг, движения подушки, договор кредита; SQL общий — [SchemaChanges.TO_6]. */
+private object Migration5To6 : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        SchemaChanges.TO_6.forEach(db::execSQL)
+    }
+}
+
 val PlanovoDatabase.Companion.MIGRATION_1_2: Migration get() = Migration1To2
 val PlanovoDatabase.Companion.MIGRATION_2_3: Migration get() = Migration2To3
 val PlanovoDatabase.Companion.MIGRATION_3_4: Migration get() = Migration3To4
 val PlanovoDatabase.Companion.MIGRATION_4_5: Migration get() = Migration4To5
+val PlanovoDatabase.Companion.MIGRATION_5_6: Migration get() = Migration5To6
 
 /** Переходы между версиями схемы: 1 → 2, 2 → 3… */
-val PlanovoDatabase.Companion.MIGRATIONS: Array<Migration> get() = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+val PlanovoDatabase.Companion.MIGRATIONS: Array<Migration> get() = arrayOf(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
 
 fun PlanovoDatabase.Companion.open(context: Context): PlanovoDatabase =
     Room.databaseBuilder(context.applicationContext, PlanovoDatabase::class.java, NAME)

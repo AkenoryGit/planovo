@@ -8,12 +8,15 @@ import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.CalendarDay
 import com.akenory.planovo.core.model.Category
 import com.akenory.planovo.core.model.Cushion
+import com.akenory.planovo.core.model.CushionMove
+import com.akenory.planovo.core.model.CushionReason
 import com.akenory.planovo.core.model.Debt
 import com.akenory.planovo.core.model.DebtKind
 import com.akenory.planovo.core.model.Earner
 import com.akenory.planovo.core.model.OccurrenceEdit
 import com.akenory.planovo.core.model.OneOff
 import com.akenory.planovo.core.model.OpStatus
+import com.akenory.planovo.core.model.PathState
 import com.akenory.planovo.core.model.Purchase
 import com.akenory.planovo.core.model.PurchaseStatus
 import com.akenory.planovo.core.model.Rule
@@ -91,9 +94,17 @@ fun BudgetRows.toBudget(): Budget {
                 kind = Codes.debtKind(it.kind),
                 startBalance = Money(it.startBalance),
                 startDate = date(it.startDate),
+                amount = it.amount?.let(::Money),
+                issued = it.issued?.let(::date),
+                months = it.months,
+                payment = it.payment?.let(::Money),
             )
         },
         cushion = Cushion(Money(account.cushion), account.cushionDate?.let(::date)),
+        cushionMoves = cushionMoves.map {
+            CushionMove(it.id, date(it.date), Money(it.amount), it.reason?.let(Codes::cushionReason), it.note)
+        },
+        path = PathState(account.rank, account.rankDate?.let(::date), account.coolingDays),
     )
 }
 
@@ -110,6 +121,9 @@ fun Budget.toRows(now: Long): BudgetRows = BudgetRows(
         updatedAt = now,
         cushion = cushion.amount.kopecks,
         cushionDate = cushion.date?.toString(),
+        rank = path.rank,
+        rankDate = path.rankDate?.toString(),
+        coolingDays = path.coolingDays,
     ),
     sections = sections.map { it.toEntity(now) },
     categories = categories.map { it.toEntity(now) },
@@ -127,11 +141,16 @@ fun Budget.toRows(now: Long): BudgetRows = BudgetRows(
     },
     calendar = calendar.map { CalendarDayEntity(it.date.toString(), it.name, it.workday) },
     debts = debts.map { it.toEntity(now) },
+    cushionMoves = cushionMoves.map { it.toEntity(now) },
 )
 
 internal fun Debt.toEntity(now: Long) = DebtEntity(
     id, categoryId, balance.kopecks, date.toString(), rate, Codes.code(kind), startBalance.kopecks, startDate.toString(), now, now,
+    amount?.kopecks, issued?.toString(), months, payment?.kopecks,
 )
+
+internal fun CushionMove.toEntity(now: Long) =
+    CushionMoveEntity(id, date.toString(), amount.kopecks, reason?.let { Codes.code(it) }, note, now, now)
 
 internal fun Adjustment.toEntity(now: Long) =
     AdjustmentEntity(id, date.toString(), actual.kopecks, calculated.kopecks, note, now, now)
@@ -286,13 +305,32 @@ internal object Codes {
         DebtKind.LOAN -> "loan"
         DebtKind.MORTGAGE -> "mortgage"
         DebtKind.FAMILY -> "family"
+        DebtKind.CARD -> "card"
     }
 
     fun debtKind(code: String) = when (code) {
         "loan" -> DebtKind.LOAN
         "mortgage" -> DebtKind.MORTGAGE
         "family" -> DebtKind.FAMILY
+        "card" -> DebtKind.CARD
         else -> throw IllegalStateException("Неизвестный вид долга «$code»")
+    }
+
+    fun code(reason: CushionReason) = when (reason) {
+        CushionReason.HEALTH -> "health"
+        CushionReason.BREAKDOWN -> "breakdown"
+        CushionReason.ESSENTIAL -> "essential"
+        CushionReason.INCOME -> "income"
+        CushionReason.WANT -> "want"
+    }
+
+    fun cushionReason(code: String) = when (code) {
+        "health" -> CushionReason.HEALTH
+        "breakdown" -> CushionReason.BREAKDOWN
+        "essential" -> CushionReason.ESSENTIAL
+        "income" -> CushionReason.INCOME
+        "want" -> CushionReason.WANT
+        else -> throw IllegalStateException("Неизвестная причина «$code»")
     }
 
     /** {Пн, Ср} → «1,3». */
