@@ -1,5 +1,8 @@
 package com.akenory.planovo
 
+import com.akenory.planovo.core.calc.path
+import com.akenory.planovo.core.edit.takeFromCushion
+import com.akenory.planovo.core.edit.reachRank
 import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.sync.snapshot
 import kotlinx.datetime.toInstant
@@ -1375,6 +1378,172 @@ class ScreensTest {
             budget = budget, home = f.home(), wide = false, hideAmounts = false,
             onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f, bankWaiting = 7,
         )
+    }
+
+    // ——— «Путь» и «Кредиты» (этапы 15б и 17) ———
+
+    /** Бюджет «Целей», ранг 1 получен 14.09, 21.10 взяли 30 тыс. из подушки на ремонт машины. */
+    private val pathBudget: Budget by lazy {
+        val b = goalsBudget.apply(goalsBudget.reachRank(1, LocalDate(2026, 9, 14)))
+        b.apply(b.takeFromCushion(Money.rub(30_000), goalsDay, com.akenory.planovo.core.model.CushionReason.BREAKDOWN, "ремонт машины"))
+    }
+    private val pathForecast by lazy { Forecast(pathBudget, today = goalsDay) }
+    private val pathGoals by lazy { pathBudget.goals(goalsDay) }
+    private val pathView by lazy { pathBudget.path(goalsDay, pathGoals) }
+
+    /** Ранг 1, подушка на месте — шаги к «Без долгов». */
+    private val rankOne by lazy {
+        val g = goalsBudget.apply(goalsBudget.reachRank(1, LocalDate(2026, 9, 14)))
+        g.path(goalsDay)
+    }
+
+    @Composable
+    private fun PathPage(view: com.akenory.planovo.core.calc.PathView = rankOne, b: Budget = goalsBudget) =
+        ScrollPage(wide = false, title = "Путь семьи") {
+            com.akenory.planovo.ui.path.PathContent(b, view, goals, com.akenory.planovo.ui.path.PathActions())
+        }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun ranks() = shot("130-ranks") { ScrollPage(wide = false, title = "Ранги", onBack = {}) { com.akenory.planovo.ui.path.RanksContent(1) } }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun ranksDark() = shot("130b-dark-ranks", dark = true) { ScrollPage(wide = false, title = "Ранги", onBack = {}) { com.akenory.planovo.ui.path.RanksContent(10) } }
+
+    /** Все 11 значков крупно, светлая и тёмная бумага рядом, и серые силуэты. */
+    @Test
+    @Config(qualifiers = "w800dp-h1400dp-xxhdpi")
+    fun rankBadges() = shot("130c-badges") {
+        Row {
+            for (dark in listOf(false, true)) {
+                com.akenory.planovo.ui.theme.PlanovoTheme(dark = dark) {
+                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.weight(1f)) {
+                        Column(Modifier.padding(8.dp)) {
+                            for (row in 0..3) Row {
+                                for (k in 0..2) {
+                                    val r = row * 3 + k
+                                    if (r <= 10) com.akenory.planovo.ui.components.RankBadge(r, size = 120.dp)
+                                    else com.akenory.planovo.ui.components.RankBadge(5, size = 120.dp, locked = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2600dp-xxhdpi")
+    fun path() = shot("131-path") { PathPage() }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2600dp-xxhdpi")
+    fun pathDark() = shot("131b-dark-path", dark = true) { PathPage() }
+
+    @Test
+    @Config(qualifiers = "w400dp-h5200dp-xxhdpi")
+    fun pathFont200() = shot("131c-font200-path", fontScale = 2f) { PathPage() }
+
+    /** Взяли из подушки — рост на паузе, «Сначала это». */
+    @Test
+    @Config(qualifiers = "w400dp-h2600dp-xxhdpi")
+    fun pathPaused() = shot("131d-path-paused") { PathPage(pathView, pathBudget) }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1800dp-xxhdpi")
+    fun homeRank() = shot("132-home-rank") {
+        val f = goalsForecast
+        HomeScreen(
+            budget = f.budget, home = f.home(goals = goals), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f, goals = goals,
+            greetingName = "Паша", path = rankOne, onOpenMore = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1800dp-xxhdpi")
+    fun homeRankDark() = shot("132b-dark-home-rank", dark = true) {
+        val f = goalsForecast
+        HomeScreen(
+            budget = f.budget, home = f.home(goals = goals), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f, goals = goals,
+            greetingName = "Паша", path = rankOne, onOpenMore = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
+    fun cushion() = shot("133-cushion") {
+        ScrollPage(wide = false, title = "Подушка", onBack = {}) {
+            com.akenory.planovo.ui.path.CushionContent(pathForecast, pathView, com.akenory.planovo.ui.path.CushionActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h4000dp-xxhdpi")
+    fun cushionFont200() = shot("133b-font200-cushion", fontScale = 2f) {
+        ScrollPage(wide = false, title = "Подушка", onBack = {}) {
+            com.akenory.planovo.ui.path.CushionContent(pathForecast, pathView, com.akenory.planovo.ui.path.CushionActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1800dp-xxhdpi")
+    fun cushionTake() = shot("134-cushion-take") {
+        ScrollPage(wide = false, title = "Взять из подушки", onBack = {}) {
+            com.akenory.planovo.ui.path.CushionTakeContent(goalsForecast, rankOne, com.akenory.planovo.ui.path.TakeActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1800dp-xxhdpi")
+    fun levelUp() = shot("135-level-up") {
+        ScrollPage(wide = false, title = "Новый ранг", onBack = {}) {
+            com.akenory.planovo.ui.path.LevelUpContent(2, Money.rub(50_000), onForward = {}, onShare = {})
+            com.akenory.planovo.ui.path.ShareCard(2, "Паша и Аня")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1800dp-xxhdpi")
+    fun levelUpDark() = shot("135b-dark-level-up", dark = true) {
+        ScrollPage(wide = false, title = "Новый ранг", onBack = {}) {
+            com.akenory.planovo.ui.path.LevelUpContent(9, null, onForward = {}, onShare = {})
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun loans() = shot("136-loans") {
+        ScrollPage(wide = false, title = "Кредиты", onBack = {}) {
+            com.akenory.planovo.ui.path.LoansContent(goalsForecast, goals, com.akenory.planovo.ui.path.LoansActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun loansDark() = shot("136b-dark-loans", dark = true) {
+        ScrollPage(wide = false, title = "Кредиты", onBack = {}) {
+            com.akenory.planovo.ui.path.LoansContent(goalsForecast, goals, com.akenory.planovo.ui.path.LoansActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h6000dp-xxhdpi")
+    fun loansFont200() = shot("136c-font200-loans", fontScale = 2f) {
+        ScrollPage(wide = false, title = "Кредиты", onBack = {}) {
+            com.akenory.planovo.ui.path.LoansContent(goalsForecast, goals, com.akenory.planovo.ui.path.LoansActions())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
+    fun newLoan() = shot("137-new-loan") {
+        ScrollPage(wide = false, title = "Новый кредит", onBack = {}) {
+            com.akenory.planovo.ui.path.NewLoanContent(goalsForecast) {}
+        }
     }
 
     /** Иконка приложения: цветная (как на рабочем столе) и одноцветная (тематические значки Android 13+). */

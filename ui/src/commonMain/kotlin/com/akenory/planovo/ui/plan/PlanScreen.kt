@@ -189,6 +189,8 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
     val category = budget.category(rule.categoryId)
     val title = rule.title.ifBlank { category.name }
     val details = buildList {
+        // Платёж кредита (этап 17): касание карточки кредита — в «Путь» → «Кредиты».
+        if (budget.debts.any { it.categoryId == rule.categoryId && it.kind != com.akenory.planovo.core.model.DebtKind.FAMILY }) add("кредит")
         add(Words.schedule(rule))
         if (r.upcoming) add("с ${Words.date(rule.start)}")
         if (r.finished) rule.lastNominalDate()?.let { add("последний ${Words.date(it)}") }

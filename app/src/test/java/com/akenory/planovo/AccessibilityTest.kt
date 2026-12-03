@@ -1,6 +1,9 @@
 package com.akenory.planovo
 
 import androidx.activity.ComponentActivity
+import com.akenory.planovo.core.calc.looksLikeLoan
+import androidx.compose.ui.test.performTextInput
+import com.akenory.planovo.core.calc.path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -384,4 +387,62 @@ class AccessibilityTest {
         compose.onNode(hasText("7 трат из банка ждут вас", substring = true), useUnmergedTree = true).performClick()
         assertTrue(opened)
     }
+
+    // ——— «Путь» (этап 15б) и «Кредиты» (этап 17) ———
+
+    @Test
+    fun rankCardSpeaksBadgeStepsAndOpensPath() {
+        var opened = false
+        var ranks = false
+        val b = budget.apply(budget.setCushion(Money.rub(60_000), forecast.today))
+        val path = b.path(forecast.today)
+        show { com.akenory.planovo.ui.path.RankCard(path, onOpenPath = { opened = true }, onOpenRanks = { ranks = true }) }
+        // Значок словами, шаги — «пройдено N шагов из M».
+        compose.onNode(hasContentDescription("Значок ранга 0: Новичок"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription("Пройдено", substring = true), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Мой путь") and hasClickAction()).performClick()
+        assertTrue(opened)
+        compose.onNode(SemanticsMatcher("все ранги") { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "все ранги" }).performClick()
+        assertTrue(ranks)
+    }
+
+    @Test
+    fun cushionReasonsAreChoicesAndTakeWorks() {
+        var taken: com.akenory.planovo.core.model.CushionReason? = null
+        val b = budget.apply(budget.setCushion(Money.rub(100_000), forecast.today))
+        val f = Forecast(b, today = forecast.today)
+        show {
+            Column {
+                com.akenory.planovo.ui.path.CushionTakeContent(
+                    f, b.path(f.today),
+                    com.akenory.planovo.ui.path.TakeActions(onTake = { _, r, _ -> taken = r }),
+                )
+            }
+        }
+        val health = compose.onNode(hasText("Здоровье, лечение") , useUnmergedTree = true)
+        health.assertExists()
+        // Причина — выбор (радиокнопка): «выбрано» читается.
+        val radios = compose.onAllNodes(SemanticsMatcher("радиокнопка") { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }).fetchSemanticsNodes()
+        assertTrue("причин не 5: ${radios.size}", radios.size == 5)
+        compose.onNode(hasText("Здоровье, лечение")).performClick()
+        compose.onNode(SemanticsMatcher("радиокнопка") { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton } and hasText("Здоровье, лечение")).assertIsSelected()
+        compose.onNode(hasText("Сколько", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextInput("5000")
+        compose.onNode(hasText("Взять из подушки") and hasClickAction()).performClick()
+        assertTrue(taken == com.akenory.planovo.core.model.CushionReason.HEALTH)
+    }
+
+    @Test
+    fun loansAreHeadingsAndOpenTheBankCheck() {
+        var opened: Long? = null
+        val g = budget.apply(budget.saveDebt(budget.rules.first { budget.looksLikeLoanRule(it) }.categoryId, Money.rub(100_000), forecast.today, 1990, com.akenory.planovo.core.model.DebtKind.LOAN))
+        val f = Forecast(g, today = forecast.today)
+        show {
+            Column { com.akenory.planovo.ui.path.LoansContent(f, g.goals(f.today), com.akenory.planovo.ui.path.LoansActions(onOpen = { opened = it })) }
+        }
+        assertTrue(compose.onAllNodes(isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodes(SemanticsMatcher("сверить") { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "сверить с банком" })[0].performClick()
+        assertTrue(opened != null)
+    }
 }
+
+private fun com.akenory.planovo.core.model.Budget.looksLikeLoanRule(r: com.akenory.planovo.core.model.Rule): Boolean = looksLikeLoan(r)

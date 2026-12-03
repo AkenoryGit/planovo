@@ -4,6 +4,8 @@ import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Goals
 import com.akenory.planovo.core.calc.goals
 import com.akenory.planovo.core.calc.Home
+import com.akenory.planovo.core.calc.PathView
+import com.akenory.planovo.core.calc.path
 import com.akenory.planovo.core.calc.MonthSummary
 import com.akenory.planovo.core.io.CopyReason
 import com.akenory.planovo.core.model.Budget
@@ -28,6 +30,8 @@ sealed interface AppState {
         val feed: Feed,
         /** «Цели»: долги по плану, подушка, лестница — тоже вне главного потока. */
         val goals: Goals = forecast.budget.goals(forecast.today),
+        /** «Путь» (этап 15б): ранг, шаги, задачи, победы. */
+        val path: PathView = forecast.budget.path(forecast.today, goals),
     ) : AppState {
         val today: LocalDate get() = forecast.today
     }

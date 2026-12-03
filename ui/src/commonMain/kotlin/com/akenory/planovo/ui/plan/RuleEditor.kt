@@ -2,6 +2,7 @@
 
 package com.akenory.planovo.ui.plan
 
+import com.akenory.planovo.core.calc.looksLikeLoan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,6 +133,14 @@ fun RuleEditor(draft: RuleDraft, forecast: Forecast, editor: Editor) {
             Modifier.sheetText().padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Этап 17, защита от дублей (п. 2): регулярная похожа на кредит, а кредита у статьи нет — подсказка.
+            if (rule != null && budget.debts.none { it.categoryId == rule.categoryId } && budget.looksLikeLoan(rule)) {
+                Text(
+                    "Это кредит? Заведите его в «Путь» → «Кредиты» — посчитаем переплату и досрочку. Не обязательно: можно оставить просто платежом.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = com.akenory.planovo.ui.theme.LocalNotebook.current.pencil,
+                )
+            }
             ChoiceRow(Modifier.fillMaxWidth()) {
                 ChoiceWord(
                     selected = !draft.income,

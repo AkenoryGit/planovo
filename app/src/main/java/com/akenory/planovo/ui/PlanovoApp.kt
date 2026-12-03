@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.akenory.planovo.BuildConfig
 import com.akenory.planovo.core.wire.InviteInfo
 import com.akenory.planovo.notify.AutoBackup
@@ -40,6 +41,21 @@ private fun shareReport(context: Context, text: String) {
         .putExtra(Intent.EXTRA_SUBJECT, "Planovo: проблема с обменом")
         .putExtra(Intent.EXTRA_TEXT, text)
     runCatching { context.startActivity(Intent.createChooser(send, "Сообщить о проблеме").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** «Поделиться картинкой» нового ранга (этап 15б): PNG в кэш → FileProvider → системное «Поделиться». */
+private fun sharePicture(context: Context, picture: androidx.compose.ui.graphics.ImageBitmap, text: String) {
+    runCatching {
+        val dir = java.io.File(context.cacheDir, "share").apply { mkdirs() }
+        val file = java.io.File(dir, "planovo-rank.png")
+        file.outputStream().use { picture.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".share", file)
+        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TEXT, text)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, "Поделиться").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }
 
 /** Системные настройки уведомлений Planovo. */
@@ -124,6 +140,7 @@ fun PlanovoApp(vm: MainViewModel) {
             backupFolderName = folderName,
             shareInvite = { shareInvite(context, it) },
             shareReport = { shareReport(context, it) },
+            sharePicture = { picture, text -> sharePicture(context, picture, text) },
         ),
     )
 }

@@ -2,7 +2,13 @@
 
 package com.akenory.planovo.ui.ios
 
+import androidx.compose.ui.graphics.asSkiaBitmap
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import platform.Foundation.NSData
+import platform.Foundation.dataWithBytes
+import platform.UIKit.UIImage
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
@@ -29,6 +35,16 @@ internal fun keyWindow(): UIWindow? =
 internal fun topViewController(): UIViewController? {
     var top = keyWindow()?.rootViewController ?: return null
     while (true) top = top.presentedViewController ?: return top
+}
+
+/** «Поделиться картинкой» нового ранга (этап 15б): PNG из Compose → UIImage → системное «Поделиться». */
+internal fun sharePicture(picture: androidx.compose.ui.graphics.ImageBitmap, text: String) {
+    val bitmap = picture.asSkiaBitmap()
+    val png = org.jetbrains.skia.Image.makeFromBitmap(bitmap).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes ?: return
+    val data = png.usePinned { pinned -> NSData.dataWithBytes(pinned.addressOf(0), png.size.toULong()) }
+    val image = UIImage.imageWithData(data) ?: return
+    val sheet = UIActivityViewController(activityItems = listOf(image, text), applicationActivities = null)
+    topViewController()?.presentViewController(sheet, animated = true, completion = null)
 }
 
 /** Системное «Поделиться» с текстом (приглашение в семью, отчёт о проблеме). */

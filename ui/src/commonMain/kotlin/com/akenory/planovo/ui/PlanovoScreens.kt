@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,11 +107,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
-/** Четыре вкладки из ТЗ (раздел 5). */
+/**
+ * Вкладки (этап 15б): Главная · Лента · План · Путь. «Ещё» — меню ☰ в заголовке главной и «Пути»; на развёрнутом
+ * Fold — пятая закладка.
+ */
 enum class Tab(val title: String, val icon: ImageVector) {
-    TODAY("Сегодня", Icons.Filled.Home),
+    TODAY("Главная", Icons.Filled.Home),
     FEED("Лента", Icons.Filled.DateRange),
     PLAN("План", Icons.Filled.Edit),
+    PATH("Путь", Icons.Filled.Star),
     MORE("Ещё", Icons.Filled.Menu),
 }
 
@@ -211,6 +216,8 @@ private fun MainScaffold(
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     // Страница внутри «Ещё»: null — само меню, иначе «Корректировка», «Отчёты» или «Категории».
     var morePage by rememberSaveable { mutableStateOf<MorePage?>(null) }
+    // Страница внутри «Пути»: null — сам путь.
+    var pathPage by rememberSaveable { mutableStateOf<PathPage?>(null) }
     // Месяц, открытый в «Отчётах» («2026-10»); null — список месяцев.
     var reportMonth by rememberSaveable { mutableStateOf<String?>(null) }
     // «План»: открыты «Покупки» (от этого зависит кнопка «+»).
@@ -237,8 +244,16 @@ private fun MainScaffold(
             else -> morePage = null
         }
     }
+    val pathBack: () -> Unit = {
+        pathPage = when (pathPage) {
+            PathPage.TAKE -> PathPage.CUSHION
+            PathPage.NEW_LOAN -> PathPage.LOANS
+            else -> null
+        }
+    }
     BackHandler(enabled = tab == Tab.MORE && morePage != null) { moreBack() }
-    BackHandler(enabled = tab != Tab.TODAY && !(tab == Tab.MORE && morePage != null)) { tab = Tab.TODAY }
+    BackHandler(enabled = tab == Tab.PATH && pathPage != null) { pathBack() }
+    BackHandler(enabled = tab != Tab.TODAY && !(tab == Tab.MORE && morePage != null) && !(tab == Tab.PATH && pathPage != null)) { tab = Tab.TODAY }
 
     val budget = state.forecast.budget
     val editor = model.editor
@@ -289,11 +304,26 @@ private fun MainScaffold(
         morePage = MorePage.ADJUSTMENT
         tab = Tab.MORE
     }
+    // «Цели» подробно — страница «Пути» (этап 15б: «Путь» вместо «Целей» в «Ещё»).
     val openGoals: () -> Unit = {
-        adjustFromHome = tab == Tab.TODAY
-        morePage = MorePage.GOALS
+        pathPage = PathPage.GOALS
+        tab = Tab.PATH
+    }
+    val openPath: () -> Unit = {
+        pathPage = if (state.path.levelUp != null) PathPage.LEVEL_UP else null
+        tab = Tab.PATH
+    }
+    val openRanks: () -> Unit = {
+        pathPage = PathPage.RANKS
+        tab = Tab.PATH
+    }
+    val openMore: () -> Unit = {
+        morePage = null
         tab = Tab.MORE
     }
+    // «Паша и Аня» — для картинки нового ранга; вне семьи — «Мы».
+    val familyNames = homePeople.names.values.map { it.trim() }.filter { it.isNotEmpty() }.distinct().takeIf { it.size in 1..4 }
+        ?.let { if (it.size == 1) it.single() else it.dropLast(1).joinToString(", ") + " и " + it.last() }
     // Недельный разбор и итоги месяца с главной (этап 15а) — «Назад» ведёт обратно на главную.
     val openWeek: () -> Unit = {
         adjustFromHome = tab == Tab.TODAY
@@ -373,11 +403,11 @@ private fun MainScaffold(
         },
         bottomBar = {
             // Вкладки словами (ТЗ дизайна 6); на развёрнутом Fold — столбиком слева.
-            if (!wide) NotebookTabBar(Tab.entries, tab, title = { it.title }, onSelect = { tab = it })
+            if (!wide) NotebookTabBar(Tab.entries - Tab.MORE, tab, title = { it.title }, onSelect = { if (it == Tab.PATH && tab == Tab.PATH) pathPage = null; tab = it })
         },
     ) { padding ->
         Row(Modifier.fillMaxSize().padding(padding)) {
-            if (wide) NotebookTabRail(Tab.entries, tab, title = { it.title }, onSelect = { tab = it })
+            if (wide) NotebookTabRail(Tab.entries, tab, title = { it.title }, onSelect = { if (it == Tab.PATH && tab == Tab.PATH) pathPage = null; tab = it })
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 when (tab) {
                     Tab.TODAY -> HomeScreen(
@@ -405,6 +435,10 @@ private fun MainScaffold(
                         update = update.card,
                         onDownloadUpdate = { update.card?.let(downloadUpdate) },
                         onUpdateLater = model::updateLater,
+                        path = state.path,
+                        onOpenPath = openPath,
+                        onOpenRanks = openRanks,
+                        onOpenMore = if (wide) null else openMore,
                     )
                     Tab.FEED -> FeedScreen(
                         state = state,
@@ -413,6 +447,19 @@ private fun MainScaffold(
                         monthView = monthView,
                         onMonthView = model::setMonthView,
                         editor = editor,
+                    )
+                    Tab.PATH -> PathTab(
+                        state = state,
+                        page = pathPage,
+                        onPage = { pathPage = it },
+                        onBack = pathBack,
+                        wide = wide,
+                        editor = editor,
+                        cushionDraft = cushionDraft,
+                        familyNames = familyNames,
+                        platform = platform,
+                        onOpenMore = if (wide) null else openMore,
+                        onOpenPurchases = { openPurchases(it) },
                     )
                     Tab.PLAN -> PlanScreen(state.forecast, wide, ruleDraft, editor, planPurchases, onPurchases = { planPurchases = it }, purchaseDraft = purchaseDraft)
                     Tab.MORE -> {
@@ -555,8 +602,7 @@ private fun MainScaffold(
                                     onOpenFamily = if (familyUi != null) ({ morePage = MorePage.FAMILY }) else null,
                                     familyHint = familyUi?.hint,
                                     onOpenHistory = { morePage = MorePage.HISTORY },
-                                    onOpenGoals = { adjustFromHome = false; morePage = MorePage.GOALS },
-                                    goalsHint = goalLine(state.goals),
+                                    onOpenGoals = null,
                                     onExport = { exporting = true },
                                     widthDp = widthDp,
                                     version = "${platform.versionName} (${platform.versionCode})",

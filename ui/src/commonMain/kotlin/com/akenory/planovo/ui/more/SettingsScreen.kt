@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.edit.HORIZONS
+import com.akenory.planovo.core.edit.setCoolingDays
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.text.AmountInput
 import com.akenory.planovo.core.text.Words
@@ -192,6 +193,29 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
             InkButton(onClick = editor::saveSettings, enabled = changed && d.isValid, modifier = Modifier.height(48.dp)) { Text("Сохранить") }
             if (draft != null) PenButton(onClick = editor::closeSettings) { Text("Как было") }
         }
+    }
+
+    // ——— Подушка (этап 15б): срок «подумать» перед покупкой из подушки — общий для семьи ———
+    Section("Подушка") {
+        Text("Сколько подумать перед покупкой из подушки", style = MaterialTheme.typography.bodyLarge)
+        ChoiceRow(Modifier.fillMaxWidth()) {
+            COOLING.forEach { days ->
+                ChoiceWord(
+                    selected = budget.path.coolingDays == days,
+                    onClick = {
+                        editor.apply("На подумать — ${coolingText(days)}", null) {
+                            setCoolingDays(days)
+                        }
+                    },
+                ) { Text(coolingText(days)) }
+            }
+        }
+        Text(
+            "«Хочу купить» на деньги подушки — сначала подождать: покупка уходит в «Покупки» с напоминанием. " +
+                "Беда (здоровье, поломка, обязательное, доход) — берёте сразу.",
+            style = MaterialTheme.typography.bodySmall,
+            color = n.pencil,
+        )
     }
 
     // ——— Вид ———
@@ -403,3 +427,9 @@ private fun MoneyInput(label: String, value: String, error: String?, hint: Strin
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** Варианты срока «подумать» (по умолчанию 7 дней). */
+private val COOLING = listOf(0, 3, 7, 14, 30)
+
+private fun coolingText(days: Int): String =
+    if (days == 0) "без ожидания" else "$days ${com.akenory.planovo.core.text.Words.plural(days, "день", "дня", "дней")}"

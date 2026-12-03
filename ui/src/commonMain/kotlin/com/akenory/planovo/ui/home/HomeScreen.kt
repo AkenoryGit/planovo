@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -137,6 +139,12 @@ fun HomeScreen(
     /** «N трат из банка ждут вас» — разбор выписки не внесён (этап 16); 0 — листочка нет. */
     bankWaiting: Int = 0,
     onOpenImport: () -> Unit = {},
+    /** «Путь» (этап 15б): карточка ранга сверху простой главной; null — карточки нет. */
+    path: com.akenory.planovo.core.calc.PathView? = null,
+    onOpenPath: () -> Unit = {},
+    onOpenRanks: () -> Unit = {},
+    /** Меню ☰ «Ещё» в заголовке (вкладки снизу — Главная · Лента · План · Путь); null — кнопки нет. */
+    onOpenMore: (() -> Unit)? = null,
 ) {
     // Левая страница (или верх листа): деньги, листочки, неделя, график.
     val main: @Composable () -> Unit = {
@@ -145,6 +153,7 @@ fun HomeScreen(
             if (detailed) "Сегодня" else "Привет" + (greetingName?.let { ", $it" } ?: "") + "!",
             hideAmounts,
             onToggleHide,
+            onOpenMore,
         )
         Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             update?.let { UpdateNote(it, onDownloadUpdate, onUpdateLater) }
@@ -158,9 +167,10 @@ fun HomeScreen(
             } else {
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
+                path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
-                goals?.let { GoalNote(it, onOpenGoals) }
+                if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
             }
         }
@@ -186,7 +196,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(today: LocalDate, title: String, hideAmounts: Boolean, onToggleHide: () -> Unit) {
+private fun Header(today: LocalDate, title: String, hideAmounts: Boolean, onToggleHide: () -> Unit, onOpenMore: (() -> Unit)?) {
     ScreenTitle(
         title,
         subtitle = "${Words.weekday(today.dayOfWeek)}, ${Words.dayMonth(today)}",
@@ -197,6 +207,14 @@ private fun Header(today: LocalDate, title: String, hideAmounts: Boolean, onTogg
             contentDescription = if (hideAmounts) "Показать суммы" else "Скрыть суммы",
             onClick = onToggleHide,
         )
+        if (onOpenMore != null) {
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            InkIconButton(
+                androidx.compose.material.icons.Icons.Filled.Menu,
+                contentDescription = "Ещё: настройки, отчёты, семья",
+                onClick = onOpenMore,
+            )
+        }
     }
 }
 

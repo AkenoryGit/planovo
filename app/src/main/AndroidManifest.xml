@@ -47,6 +47,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Картинка нового ранга для «Поделиться» (этап 15б): файл из кэша — по временному разрешению. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- Тихие пуши от сервера семьи (шаг 11.2): только данные «есть новое», без сумм. Firebase запускаем сами
              и только у вошедшего в семью — автозапуск и автотокен выключены. -->
         <service

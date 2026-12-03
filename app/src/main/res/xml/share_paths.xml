@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Картинки «Поделиться» нового ранга (этап 15б): только папка share в кэше, без сумм. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

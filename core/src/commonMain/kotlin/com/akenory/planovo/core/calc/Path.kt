@@ -66,8 +66,19 @@ data class Victory(val title: String, val date: LocalDate?)
  * Шаги до следующего ранга: [done] из [total] кубиков по [size]; [left] — сколько осталось деньгами;
  * [nextWin] — ближайшая победа на этом отрезке («через 2 платежа: кредит на ремонт»).
  */
-data class PathSteps(val done: Int, val total: Int, val size: Money, val left: Money, val nextWin: String? = null) {
+data class PathSteps(
+    val done: Int,
+    val total: Int,
+    val size: Money,
+    val left: Money,
+    val nextWin: String? = null,
+    /** Насколько заполнен текущий кубик (0…1). */
+    val partial: Float = 0f,
+) {
     val fraction: Float get() = if (total == 0) 1f else done.toFloat() / total
+
+    /** До следующего кубика осталось. */
+    val toNext: Money get() = if (done >= total) Money.ZERO else Money(maxOf(0L, (size.kopecks * (1f - partial)).toLong()))
 }
 
 /**
@@ -183,8 +194,10 @@ private fun cushionSteps(now: Money, from: Money, to: Money, pace: Money): PathS
     var size = stepSize(pace, Money.rub(50_000)).kopecks
     if (span < size * 2) size = Money.rub(10_000).kopecks
     val total = ((span + size - 1) / size).toInt().coerceAtLeast(1)
-    val done = ((now - from).kopecks.coerceIn(0, span) / size).toInt()
-    return PathSteps(done, total, Money(size), maxOf(Money.ZERO, to - now))
+    val passed = (now - from).kopecks.coerceIn(0, span)
+    val done = (passed / size).toInt()
+    val partial = if (done >= total) 0f else (passed % size).toFloat() / size
+    return PathSteps(done, total, Money(size), maxOf(Money.ZERO, to - now), partial = partial)
 }
 
 private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
@@ -198,10 +211,11 @@ private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
     if (start < size * 2) size = Money.rub(10_000).kopecks
     val total = ((start + size - 1) / size).toInt().coerceAtLeast(1)
     val done = ((start - left) / size).toInt().coerceIn(0, total)
+    val partial = if (done >= total) 0f else ((start - left).coerceAtLeast(0) % size).toFloat() / size
     val soonest = loans.filter { !it.closed && it.payoff != null }.minByOrNull { it.payoff!! }
     val win = soonest?.let { p ->
         val n = p.points.count { it.date > today && it.date <= p.payoff!! }
         if (n <= 0) null else "через ${Words.payments(n)}: ${p.name}"
     }
-    return PathSteps(done, total, Money(size), Money(left), win)
+    return PathSteps(done, total, Money(size), Money(left), win, partial)
 }

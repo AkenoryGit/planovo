@@ -115,6 +115,8 @@ class PlatformUi(
     val shareInvite: (InviteInfo) -> Unit = {},
     /** «Сообщить о проблеме»: журнал обменов без сумм — в мессенджер или почту. */
     val shareReport: (String) -> Unit = {},
+    /** «Поделиться картинкой» нового ранга (этап 15б): картинка и подпись — системным «Поделиться». */
+    val sharePicture: (androidx.compose.ui.graphics.ImageBitmap, String) -> Unit = { _, _ -> },
 )
 
 /** Без отчётов о сбоях (экранные тесты). */
