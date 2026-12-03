@@ -8,8 +8,9 @@ import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.text.Words
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.isoDayNumber
 
-// Пять уведомлений (ТЗ 8): когда напомнить и что написать. Расписание и показ — в приложении.
+// Уведомления (ТЗ 8 и этап 15а): когда напомнить и что написать. Расписание и показ — в приложении.
 
 enum class ReminderKind {
     /** Ежедневно в 21:00, если за день ничего не внесено и не отмечено. */
@@ -26,6 +27,12 @@ enum class ReminderKind {
 
     /** Если корректировки не было 7 дней. */
     CHECK_BANK,
+
+    /** Недельный разбор (этап 15а): в воскресенье в 19:00; день и час — в настройках. */
+    WEEK_REVIEW,
+
+    /** Итоги месяца (этап 15а): 1-го числа в 10:00 — «Ноябрь позади». */
+    MONTH_RESULTS,
 }
 
 /** Уведомление: заголовок, текст и дата, на которую открыть ленту (если нужна). */
@@ -85,8 +92,34 @@ fun Forecast.checkBankReminder(): Reminder? {
     return Reminder(ReminderKind.CHECK_BANK, "Пора сверить остаток с банком", "Последняя сверка — ${Words.daysAgo(days)}")
 }
 
+/**
+ * «Неделя позади» в день разбора [weekDay] (1 — понедельник … 7 — воскресенье): что отметить и проверить.
+ * В другие дни — null (напоминание проверяется каждый день в своё время).
+ */
+fun Forecast.weekReviewReminder(weekDay: Int): Reminder? {
+    if (today.dayOfWeek.isoDayNumber != weekDay) return null
+    val w = weekReview()
+    val parts = listOfNotNull(
+        w.asPlanned.size.takeIf { it > 0 }?.let { "как в плане — ${Words.operations(it)}" },
+        (w.envelopes.size + w.different.size).takeIf { it > 0 }?.let { "проверить — $it" },
+    )
+    val text = if (parts.isEmpty()) "Всё отмечено. Сверьте остаток с банком — и неделя закрыта."
+    else parts.joinToString(", ").replaceFirstChar { it.uppercaseChar() } + ". Пара минут — и прогноз снова точный."
+    return Reminder(ReminderKind.WEEK_REVIEW, "Неделя позади", text)
+}
+
+/** Итоги месяца 1-го числа: «Ноябрь позади» и одна строка; [goals] — для долгов. В другие дни — null. */
+fun Forecast.monthResultsReminder(goals: Goals? = null): Reminder? {
+    if (today.dayOfMonth != 1) return null
+    val r = monthResultsCard(goals, days = 1) ?: return null
+    return Reminder(ReminderKind.MONTH_RESULTS, r.title, r.notificationText)
+}
+
 /** Напоминания по часам; «Угроза» приходит после правок, а не по часам. */
-val TIMED_REMINDERS = listOf(ReminderKind.ENTER_SPENDING, ReminderKind.BIG_DAY, ReminderKind.UNCHECKED, ReminderKind.CHECK_BANK)
+val TIMED_REMINDERS = listOf(
+    ReminderKind.ENTER_SPENDING, ReminderKind.BIG_DAY, ReminderKind.UNCHECKED, ReminderKind.CHECK_BANK,
+    ReminderKind.WEEK_REVIEW, ReminderKind.MONTH_RESULTS,
+)
 
 /** Напоминание по расписанию: когда показать ([at] — время телефона) и что. */
 data class PlannedReminder(val at: LocalDateTime, val reminder: Reminder)
@@ -97,7 +130,7 @@ data class PlannedReminder(val at: LocalDateTime, val reminder: Reminder)
  * и при каждом открытии (шаг 12.3). Каждый день считается так, как Android посчитал бы его в момент
  * напоминания: прогноз на тот день, последняя правка — [lastEdit] (позже правок ещё не было; будет правка —
  * список составят заново). Включённые виды — [enabled], время — [minutes] (минуты от полуночи);
- * сроки не позже [now] пропускаются.
+ * сроки не позже [now] пропускаются. [weekDay] — день недельного разбора (1 — понедельник … 7 — воскресенье).
  */
 fun planReminders(
     budget: Budget,
@@ -106,6 +139,7 @@ fun planReminders(
     minutes: (ReminderKind) -> Int,
     lastEdit: LocalDate?,
     days: Int = 7,
+    weekDay: Int = 7,
 ): List<PlannedReminder> {
     val kinds = TIMED_REMINDERS.filter { it in enabled }
     if (kinds.isEmpty()) return emptyList()
@@ -122,6 +156,8 @@ fun planReminders(
                 ReminderKind.BIG_DAY -> f.bigDayReminder()
                 ReminderKind.UNCHECKED -> f.uncheckedReminder()
                 ReminderKind.CHECK_BANK -> f.checkBankReminder()
+                ReminderKind.WEEK_REVIEW -> f.weekReviewReminder(weekDay)
+                ReminderKind.MONTH_RESULTS -> if (day.dayOfMonth == 1) f.monthResultsReminder(budget.goals(day)) else null
                 ReminderKind.THREAT -> null
             } ?: continue
             out += PlannedReminder(at, reminder)

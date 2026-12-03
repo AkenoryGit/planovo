@@ -118,6 +118,8 @@ class Stage7Test {
             ReminderKind.BIG_DAY to 20 * 60,
             ReminderKind.UNCHECKED to 9 * 60,
             ReminderKind.CHECK_BANK to 10 * 60,
+            ReminderKind.WEEK_REVIEW to 19 * 60,
+            ReminderKind.MONTH_RESULTS to 10 * 60,
         )
         val all = ReminderKind.entries.toSet()
         // 09.10, 12:00, сегодня уже вносили: «Внесите траты» — с завтрашнего вечера, сегодня — нет.
@@ -130,6 +132,9 @@ class Stage7Test {
         assertEquals(listOf("2026-10-11T09:00"), byKind[ReminderKind.UNCHECKED])
         // Сверка: 7 дней со старта 05.10 — 12.10 в 10:00.
         assertEquals(listOf("2026-10-12T10:00"), byKind[ReminderKind.CHECK_BANK])
+        // Недельный разбор — в воскресенье 11.10 в 19:00; итогов месяца нет (1-го числа в эти дни нет).
+        assertEquals(listOf("2026-10-11T19:00"), byKind[ReminderKind.WEEK_REVIEW])
+        assertEquals(null, byKind[ReminderKind.MONTH_RESULTS])
         assertEquals(plan.sortedBy { it.at }, plan, "по времени")
         // Вечером того же дня прошедшие сроки пропускаются; выключенные виды не планируются.
         val evening = planReminders(base, LocalDateTime(2026, 10, 9, 20, 30), setOf(ReminderKind.BIG_DAY), { times.getValue(it) }, null)

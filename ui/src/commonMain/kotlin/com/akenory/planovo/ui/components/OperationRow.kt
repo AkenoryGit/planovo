@@ -73,7 +73,7 @@ import androidx.compose.runtime.remember
 data class OpLabel(val title: String, val subtitle: String?)
 
 fun Budget.labelOf(op: Operation): OpLabel {
-    val categoryId = op.categoryId ?: return OpLabel(op.title.ifBlank { "Корректировка счёта" }, op.note.ifBlank { null })
+    val categoryId = op.categoryId ?: return OpLabel(op.title.ifBlank { "Сверка с банком" }, op.note.ifBlank { null })
     val category = category(categoryId)
     val parent = category.parentId?.let { category(it) }
     val title = op.title.ifBlank { category.name }
@@ -112,7 +112,7 @@ fun StatusMark(op: Operation, size: Dp = 20.dp) {
     val semantic = LocalSemanticColors.current
     val adjustment = op.source == OperationSource.ADJUSTMENT
     val description = when {
-        adjustment -> "корректировка"
+        adjustment -> "сверка с банком"
         op.status == OpStatus.FACT -> "прошло"
         op.status == OpStatus.SKIPPED -> "пропущено"
         op.needsCheck -> "не отмечено"

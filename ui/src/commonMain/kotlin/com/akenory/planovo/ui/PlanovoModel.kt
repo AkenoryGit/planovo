@@ -5,6 +5,7 @@ import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.calc.ReminderKind
+import com.akenory.planovo.core.calc.goals
 import com.akenory.planovo.core.calc.home
 import com.akenory.planovo.core.calc.monthSummary
 import com.akenory.planovo.core.calc.months
@@ -66,6 +67,10 @@ interface PrefsStore {
     fun setPartnerSpends(on: Boolean)
     fun setReminder(kind: ReminderKind, on: Boolean)
     fun setReminderTime(kind: ReminderKind, minutes: Int)
+    fun setDetailedHome(on: Boolean)
+
+    /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
+    fun setWeekDay(day: Int)
 }
 
 /**
@@ -162,6 +167,19 @@ class PlanovoModel(
     override fun setSecure(on: Boolean) {
         prefs.setSecure(on)
         refreshDevice()
+    }
+
+    /** «Подробный вид» главной (этап 15а). */
+    override fun setDetailedHome(on: Boolean) {
+        prefs.setDetailedHome(on)
+        refreshDevice()
+    }
+
+    /** День недельного разбора (этап 15а): напоминание переставляется. */
+    override fun setWeekDay(day: Int) {
+        prefs.setWeekDay(day)
+        refreshDevice()
+        effects.onReminderChanged(ReminderKind.WEEK_REVIEW)
     }
 
     /** «Крупные траты партнёра» — уведомление, когда другой участник семьи вносит крупную трату. */
@@ -382,7 +400,8 @@ class PlanovoModel(
 
     private fun ready(f: Forecast): AppState.Ready {
         val months = f.months().map { f.monthSummary(it) }
-        return AppState.Ready(f, f.home(), months, buildFeed(f, months))
+        val goals = f.budget.goals(f.today)
+        return AppState.Ready(f, f.home(goals = goals), months, buildFeed(f, months), goals)
     }
 
     private suspend fun currentStats(): BudgetStats? = repository.load()?.stats

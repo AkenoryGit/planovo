@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 object Scheduler {
     /** Напоминания по времени; «Угроза» приходит после правок, а не по часам. */
-    val TIMED = listOf(ReminderKind.ENTER_SPENDING, ReminderKind.BIG_DAY, ReminderKind.UNCHECKED, ReminderKind.CHECK_BANK)
+    val TIMED = com.akenory.planovo.core.calc.TIMED_REMINDERS
 
     /** Ежедневная работа — в 00:05, после смены даты. */
     private const val DAILY_MINUTES = 5

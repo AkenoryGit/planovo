@@ -9,6 +9,9 @@ import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.calc.bigDayReminder
 import com.akenory.planovo.core.calc.checkBankReminder
 import com.akenory.planovo.core.calc.enterSpendingReminder
+import com.akenory.planovo.core.calc.goals
+import com.akenory.planovo.core.calc.monthResultsReminder
+import com.akenory.planovo.core.calc.weekReviewReminder
 import com.akenory.planovo.core.calc.threatReminder
 import com.akenory.planovo.core.calc.threatWithin
 import com.akenory.planovo.core.calc.uncheckedReminder
@@ -58,6 +61,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         ReminderKind.BIG_DAY -> f.bigDayReminder()
                         ReminderKind.UNCHECKED -> f.uncheckedReminder()
                         ReminderKind.CHECK_BANK -> f.checkBankReminder()
+                        ReminderKind.WEEK_REVIEW -> f.weekReviewReminder(prefs.weekDay)
+                        ReminderKind.MONTH_RESULTS -> f.monthResultsReminder(budget.goals(day))
                         ReminderKind.THREAT -> null
                     }
                     if (reminder != null) {

@@ -44,6 +44,10 @@ private fun WidgetModel.json(): JsonObject = buildJsonObject {
     put("bottomDate", bottomDate?.let { shortDate(it, today) } ?: "")
     put("bottomDay", bottomDate?.toString() ?: "")
     put("bottomZone", zone(bottomZone))
+    put("bottomWord", bottomWord)
+    put("daily", dailyLine() ?: "")
+    put("dailySpoken", dailySpoken() ?: "")
+    put("dailyWarn", daily?.let { it.overToday || it.overPlan } ?: false)
     put("upcoming", buildJsonArray {
         upcoming.forEach { line ->
             add(buildJsonObject {

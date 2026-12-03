@@ -76,6 +76,7 @@ import com.akenory.planovo.ui.edit.find
 import com.akenory.planovo.ui.feed.FeedScreen
 import com.akenory.planovo.ui.feed.rememberFeedNav
 import com.akenory.planovo.ui.home.HomeScreen
+import com.akenory.planovo.ui.home.WeekContent
 import com.akenory.planovo.ui.more.AdjustmentContent
 import com.akenory.planovo.ui.more.CategoriesContent
 import com.akenory.planovo.ui.more.CategorySheet
@@ -222,12 +223,15 @@ private fun MainScaffold(
 
     val moreBack: () -> Unit = {
         when {
-            morePage == MorePage.REPORTS && reportMonth != null -> reportMonth = null
-            (morePage == MorePage.ADJUSTMENT || morePage == MorePage.GOALS) && adjustFromHome -> {
+            // Открыли с главной (сверка, цели, неделя, итоги месяца) — «Назад» ведёт обратно на главную.
+            (morePage == MorePage.ADJUSTMENT || morePage == MorePage.GOALS || morePage == MorePage.WEEK ||
+                morePage == MorePage.REPORTS) && adjustFromHome -> {
                 morePage = null
+                reportMonth = null
                 adjustFromHome = false
                 tab = Tab.TODAY
             }
+            morePage == MorePage.REPORTS && reportMonth != null -> reportMonth = null
             else -> morePage = null
         }
     }
@@ -285,6 +289,18 @@ private fun MainScaffold(
         morePage = MorePage.GOALS
         tab = Tab.MORE
     }
+    // Недельный разбор и отчёт месяца с главной (этап 15а) — «Назад» ведёт обратно на главную.
+    val openWeek: () -> Unit = {
+        adjustFromHome = tab == Tab.TODAY
+        morePage = MorePage.WEEK
+        tab = Tab.MORE
+    }
+    val openReport: (YearMonth) -> Unit = { month ->
+        adjustFromHome = tab == Tab.TODAY
+        morePage = MorePage.REPORTS
+        reportMonth = month.toString()
+        tab = Tab.MORE
+    }
     // Копилка с «Целей» — покупка в «Плане» → «Покупки».
     val openPurchases: (com.akenory.planovo.core.model.Purchase?) -> Unit = { p ->
         planPurchases = true
@@ -308,6 +324,10 @@ private fun MainScaffold(
             OpenRequest.Adjustment -> {
                 tab = Tab.TODAY
                 openAdjustment()
+            }
+            OpenRequest.Week -> {
+                tab = Tab.TODAY
+                openWeek()
             }
         }
         model.consumeOpen()
@@ -346,6 +366,9 @@ private fun MainScaffold(
                         onOpenOp = { editor.openCard(it) },
                         onMarkOp = markOp,
                         onOpenUnchecked = { editor.openUnchecked() },
+                        detailed = device.detailedHome,
+                        onOpenWeek = openWeek,
+                        onOpenReport = openReport,
                         forecast = state.forecast,
                         chartRange = chartRange,
                         onChartRange = model::setChartRange,
@@ -378,8 +401,21 @@ private fun MainScaffold(
                                         onOpenPurchases = { openPurchases(null) },
                                     )
                                 }
-                                MorePage.ADJUSTMENT -> ScrollPage(wide, "Корректировка счёта", onBack = moreBack, fullWidth = true) {
+                                MorePage.ADJUSTMENT -> ScrollPage(wide, "Сверка с банком", onBack = moreBack, fullWidth = true) {
                                     AdjustmentContent(state.forecast, adjustmentDraft, editor)
+                                }
+                                MorePage.WEEK -> ScrollPage(wide, "Неделя", onBack = moreBack, fullWidth = true) {
+                                    WeekContent(
+                                        state.forecast,
+                                        onMark = markOp,
+                                        onOpen = { editor.openCard(it) },
+                                        onAllAsPlanned = { ops ->
+                                            editor.apply("Отмечено как в плане: ${ops.size}", ops.minOfOrNull { it.date }) {
+                                                editAll(ops) { setStatus(it, OpStatus.FACT) }
+                                            }
+                                        },
+                                        onAdjust = { morePage = MorePage.ADJUSTMENT },
+                                    )
                                 }
                                 MorePage.REPORTS -> {
                                     val month = reportMonth?.let(::parseYearMonth)
@@ -388,7 +424,7 @@ private fun MainScaffold(
                                             ReportsContent(budget, state.months, wide) { reportMonth = it.toString() }
                                         }
                                     } else {
-                                        ScrollPage(wide, Words.month(month), onBack = { reportMonth = null }) {
+                                        ScrollPage(wide, Words.month(month), onBack = moreBack) {
                                             MonthReportContent(state.forecast, month, wide, onOpenRule = openRule, onExport = { report ->
                                                 files.exportCsv("Planovo-отчёт-$month.csv", CsvExport.monthReport(report, budget))
                                             })
@@ -431,6 +467,8 @@ private fun MainScaffold(
                                             inFamily = inFamily,
                                             setPartnerSpends = model::setPartnerSpends,
                                             iPhone = files.iPhone,
+                                            setDetailedHome = model::setDetailedHome,
+                                            setWeekDay = model::setWeekDay,
                                         ),
                                     )
                                 }
@@ -445,7 +483,7 @@ private fun MainScaffold(
                                     files = files,
                                     onRestoreCopy = model::onCopyChosen,
                                     onOpenAdjustment = openAdjustment,
-                                    onOpenReports = { morePage = MorePage.REPORTS; reportMonth = null },
+                                    onOpenReports = { adjustFromHome = false; morePage = MorePage.REPORTS; reportMonth = null },
                                     onOpenCategories = { morePage = MorePage.CATEGORIES },
                                     onOpenSettings = { morePage = MorePage.SETTINGS },
                                     onOpenFamily = if (familyUi != null) ({ morePage = MorePage.FAMILY }) else null,

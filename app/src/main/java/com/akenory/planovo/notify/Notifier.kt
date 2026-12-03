@@ -30,6 +30,8 @@ object Notifier {
         ReminderKind.UNCHECKED -> "Не отмечено"
         ReminderKind.THREAT -> "Угроза"
         ReminderKind.CHECK_BANK -> "Пора сверить"
+        ReminderKind.WEEK_REVIEW -> "Неделя позади"
+        ReminderKind.MONTH_RESULTS -> "Итоги месяца"
     }
 
     fun description(kind: ReminderKind): String = when (kind) {
@@ -37,7 +39,9 @@ object Notifier {
         ReminderKind.BIG_DAY -> "Накануне, если завтра есть крупные операции"
         ReminderKind.UNCHECKED -> "Утром, если вчерашний план не отмечен"
         ReminderKind.THREAT -> "Когда прогноз впервые уходит ниже «минус лимит» в ближайшие 30 дней"
-        ReminderKind.CHECK_BANK -> "Если корректировки не было 7 дней"
+        ReminderKind.CHECK_BANK -> "Если сверки с банком не было 7 дней"
+        ReminderKind.WEEK_REVIEW -> "Раз в неделю: что прошло как в плане, что проверить, сверка с банком"
+        ReminderKind.MONTH_RESULTS -> "1-го числа: как прошёл прошлый месяц"
     }
 
     private fun channelId(kind: ReminderKind) = "reminder_" + kind.name.lowercase()

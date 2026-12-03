@@ -47,10 +47,19 @@ struct Day: Codable {
     var bottomDate: String
     var bottomDay: String
     var bottomZone: String
+    /// «трудный день» (ниже минимума) или «самый низкий»; нет в снимках до этапа 15а.
+    var bottomWord: String?
+    /// Сумма на день: «на день 2 150 · до дохода 11 дн»; пусто — нет раздела повседневных трат.
+    var daily: String?
+    var dailySpoken: String?
+    /// Сегодня потрачено больше суммы на день — строка оранжевым.
+    var dailyWarn: Bool?
     var upcoming: [Line]
     var today: [Op]
     var chart: [Int64?]
     var limit: Int64
+
+    var lowWord: String { bottomWord ?? "самый низкий" }
 
     /// Начало дня [date] по часам телефона.
     var start: Date? {
@@ -300,7 +309,7 @@ struct PlusButton: View {
     }
 }
 
-/// Свободные деньги полностью, с волной в цвете зоны.
+/// На картах — полностью, с волной в цвете зоны.
 struct Balance: View {
     let day: Day
     let size: CGFloat
@@ -309,16 +318,34 @@ struct Balance: View {
     var body: some View {
         let c = Palette.of(scheme)
         VStack(alignment: .leading, spacing: 1) {
-            Text("Свободные деньги").font(.system(size: 11)).foregroundStyle(c.pencil).lineLimit(1)
+            Text("На картах").font(.system(size: 11)).foregroundStyle(c.pencil).lineLimit(1)
             Text(day.balance).font(mono(size)).foregroundStyle(c.zone(day.balanceZone)).lineLimit(1).minimumScaleFactor(0.5)
             Wave().stroke(c.zone(day.balanceZone), style: StrokeStyle(lineWidth: 2, lineCap: .round)).frame(width: 90, height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Свободные деньги: \(day.balanceSpoken)")
+        .accessibilityLabel("На картах: \(day.balanceSpoken)")
     }
 }
 
-/// «дно −12 тыс · 16 окт» и «конец окт −4 тыс».
+/// Сумма на день (этап 15а): «на день 2 150 · до дохода 11 дн»; касание — главная.
+struct DailyLine: View {
+    let day: Day
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let c = Palette.of(scheme)
+        if let text = day.daily, !text.isEmpty {
+            Link(destination: URL(string: "planovo://open?to=home")!) {
+                Text(text).font(.system(size: 12)).lineLimit(1)
+                    .foregroundStyle(day.dailyWarn == true ? c.zone("minimum") : c.text)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(day.dailySpoken ?? text)
+        }
+    }
+}
+
+/// «трудный день −12 тыс · 16 окт» и «конец окт −4 тыс».
 struct Totals: View {
     let day: Day
     let showMonth: Bool
@@ -327,7 +354,7 @@ struct Totals: View {
     var body: some View {
         let c = Palette.of(scheme)
         HStack(spacing: 4) {
-            Text("дно").foregroundStyle(c.pencil)
+            Text(day.lowWord).foregroundStyle(c.pencil)
             Text(day.bottom).font(mono(12)).foregroundStyle(c.zone(day.bottomZone))
             if !day.bottomDate.isEmpty { Text("· \(day.bottomDate)").foregroundStyle(c.pencil) }
             if showMonth {
@@ -340,7 +367,7 @@ struct Totals: View {
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "Дно: \(day.bottomSpoken)\(day.bottomDate.isEmpty ? "" : ", \(day.bottomDate)")" +
+            "\(day.lowWord.capitalized): \(day.bottomSpoken)\(day.bottomDate.isEmpty ? "" : ", \(day.bottomDate)")" +
                 (showMonth ? ". \(day.monthEndLabel.capitalized): \(day.monthEndSpoken)" : "")
         )
     }
@@ -412,13 +439,13 @@ struct SmallView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(day.monthEndLabel.capitalized): \(day.monthEndSpoken)")
             HStack(spacing: 4) {
-                Text("дно").foregroundStyle(c.pencil)
+                Text(day.lowWord).foregroundStyle(c.pencil)
                 Spacer(minLength: 2)
                 Text(day.bottom).font(mono(12)).foregroundStyle(c.zone(day.bottomZone))
             }
             .font(.system(size: 12)).lineLimit(1)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Дно: \(day.bottomSpoken)")
+            .accessibilityLabel("\(day.lowWord.capitalized): \(day.bottomSpoken)")
         }
         .padding(.leading, Margins.small + 8).padding(.trailing, 10).padding(.vertical, 12)
     }
@@ -434,9 +461,11 @@ struct MediumView: View {
                 PlusButton()
             }
             .padding(.leading, Margins.big + 10)
+            DailyLine(day: day).padding(.leading, Margins.big + 10)
             Totals(day: day, showMonth: true).padding(.leading, Margins.big + 10)
             Rule()
-            ForEach(Array(day.upcoming.prefix(2).enumerated()), id: \.offset) { i, line in
+            // Со строкой суммы на день влезает одна ближайшая.
+            ForEach(Array(day.upcoming.prefix(day.daily?.isEmpty == false ? 1 : 2).enumerated()), id: \.offset) { i, line in
                 UpcomingRow(line: line, showDate: i == 0 || day.upcoming[i - 1].day != line.day, margin: Margins.big)
             }
             if day.upcoming.isEmpty { NoUpcoming() }
@@ -456,11 +485,12 @@ struct LargeView: View {
                 PlusButton()
             }
             .padding(.leading, Margins.big + 10)
+            DailyLine(day: day).padding(.leading, Margins.big + 10)
             Totals(day: day, showMonth: true).padding(.leading, Margins.big + 10)
             Link(destination: URL(string: day.bottomDay.isEmpty ? "planovo://open?to=home" : "planovo://open?to=feed:\(day.bottomDay)")!) {
                 Chart(values: day.chart, limit: day.limit).frame(height: 64).padding(.leading, Margins.big + 4).padding(.vertical, 4)
             }
-            .accessibilityLabel("График на полгода; дно: \(day.bottomSpoken)")
+            .accessibilityLabel("График на полгода; самый низкий остаток: \(day.bottomSpoken)")
             Rule()
             ForEach(Array(day.upcoming.prefix(3).enumerated()), id: \.offset) { i, line in
                 UpcomingRow(line: line, showDate: i == 0 || day.upcoming[i - 1].day != line.day, margin: Margins.big)
@@ -476,18 +506,25 @@ struct LargeView: View {
     }
 }
 
-/// На экране блокировки — свободные деньги и дно (одноцветно, как требует iPhone).
+/// На экране блокировки — на картах и сумма на день (нет её — трудный день), одноцветно, как требует iPhone.
 struct LockView: View {
     let day: Day
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Свободные деньги").font(.system(size: 12)).lineLimit(1)
+            Text("На картах").font(.system(size: 12)).lineLimit(1)
             Text(day.balance).font(mono(17)).lineLimit(1).minimumScaleFactor(0.6)
-            Text("дно \(day.bottom)\(day.bottomDate.isEmpty ? "" : " · \(day.bottomDate)")").font(.system(size: 12)).lineLimit(1)
+            if let daily = day.daily, !daily.isEmpty {
+                Text(daily).font(.system(size: 12)).lineLimit(1)
+            } else {
+                Text("\(day.lowWord) \(day.bottom)\(day.bottomDate.isEmpty ? "" : " · \(day.bottomDate)")").font(.system(size: 12)).lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Свободные деньги: \(day.balanceSpoken). Дно: \(day.bottomSpoken)")
+        .accessibilityLabel(
+            "На картах: \(day.balanceSpoken). " +
+                ((day.daily?.isEmpty == false) ? (day.dailySpoken ?? "") : "\(day.lowWord.capitalized): \(day.bottomSpoken)")
+        )
     }
 }
 
@@ -555,7 +592,7 @@ struct PlanovoWidget: Widget {
             PlanovoWidgetView(entry: entry)
         }
         .configurationDisplayName("Planovo")
-        .description("Свободные деньги, дно, конец месяца, ближайшие крупные и сегодняшние операции.")
+        .description("На картах, сумма на день, трудный день, конец месяца, ближайшие крупные и сегодняшние операции.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
         .contentMarginsDisabled()
     }
@@ -576,6 +613,7 @@ extension Day {
         balance: "48 300 ₽", balanceSpoken: "сорок восемь тысяч триста рублей", balanceZone: "ok",
         monthEndLabel: "конец окт", monthEnd: "31 тыс", monthEndSpoken: "тридцать одна тысяча рублей", monthEndZone: "ok",
         bottom: "−12 тыс", bottomSpoken: "минус двенадцать тысяч рублей", bottomDate: "25 окт", bottomDay: "2026-10-25", bottomZone: "minimum",
+        bottomWord: "трудный день", daily: "на день 1 200 · до дохода 5 дн", dailySpoken: "На день — тысяча двести рублей. До дохода 5 дней", dailyWarn: false,
         upcoming: [
             Line(day: "2026-10-16", date: "16.10", title: "Кредит", amount: "−20 тыс ₽", spoken: "минус двадцать тысяч рублей", income: false),
             Line(day: "2026-10-20", date: "20.10", title: "Зарплата", amount: "+50 тыс ₽", spoken: "плюс пятьдесят тысяч рублей", income: true),

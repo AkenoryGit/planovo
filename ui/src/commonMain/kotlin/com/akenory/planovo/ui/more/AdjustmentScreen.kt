@@ -88,7 +88,7 @@ fun AdjustmentContent(forecast: Forecast, draft: AdjustmentDraft?, editor: Edito
     Column(Modifier.sheetText(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             "Сумма на всех картах минус долг по кредиткам (долг = лимит − доступно) на конец выбранного дня. " +
-                "Разница с расчётом станет операцией «Корректировка счёта», остальные операции не меняются; " +
+                "Разница с расчётом станет операцией «Сверка с банком», остальные операции не меняются; " +
                 "с этого дня прогноз совпадает с банком.",
             style = MaterialTheme.typography.bodyMedium,
             color = n.pencil,
@@ -99,7 +99,7 @@ fun AdjustmentContent(forecast: Forecast, draft: AdjustmentDraft?, editor: Edito
             color = n.pencil,
         )
         if (editing) {
-            Text("Правка корректировки от ${Words.date(d.date)}", style = MaterialTheme.typography.titleMedium, color = n.ink)
+            Text("Правка сверки от ${Words.date(d.date)}", style = MaterialTheme.typography.titleMedium, color = n.ink)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +213,7 @@ fun AdjustmentContent(forecast: Forecast, draft: AdjustmentDraft?, editor: Edito
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
-                        Text(adj?.let { "в банке ${moneyText(it.actual)}" } ?: "корректировка", style = MaterialTheme.typography.bodyLarge)
+                        Text(adj?.let { "в банке ${moneyText(it.actual)}" } ?: "сверка с банком", style = MaterialTheme.typography.bodyLarge)
                         val details = listOfNotNull(op.date.year.takeIf { otherYear }?.toString(), op.note.takeIf { it.isNotBlank() })
                         if (details.isNotEmpty()) {
                             Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = n.pencil)
@@ -241,13 +241,13 @@ fun AdjustmentContent(forecast: Forecast, draft: AdjustmentDraft?, editor: Edito
             asking = null
         } else {
             ChoiceDialog(
-                title = "Корректировка ${Words.date(adj.date)}",
+                title = "Сверка ${Words.date(adj.date)}",
                 text = "В банке было ${adj.actual.format()}.",
                 choices = listOf(
                     Choice("Изменить", "сумму, день или заметку") { asking = null; editor.openAdjustment(adj) },
                     Choice("Удалить", "прогноз снова считается от предыдущей сверки", danger = true) {
                         asking = null
-                        editor.apply("Корректировка удалена", adj.date) { deleteAdjustment(id) }
+                        editor.apply("Сверка удалена", adj.date) { deleteAdjustment(id) }
                     },
                 ),
                 onDismiss = { asking = null },

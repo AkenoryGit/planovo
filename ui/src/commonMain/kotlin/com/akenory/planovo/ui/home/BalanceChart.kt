@@ -161,7 +161,7 @@ fun BalanceChart(data: ChartData, onOpenDate: (LocalDate) -> Unit, modifier: Mod
     val bottom = data.bottomIndex
     val description = buildString {
         append("График остатка с ${Words.date(data.first)} по ${Words.date(data.dateAt(data.size - 1))}. ")
-        if (!hide) append("Дно ${Spoken.money(Money(data.balances[bottom]))}, ${Words.date(data.dateAt(bottom))}.")
+        if (!hide) append("Самый низкий остаток ${Spoken.money(Money(data.balances[bottom]))}, ${Words.date(data.dateAt(bottom))}.")
     }
 
     Canvas(
@@ -262,7 +262,7 @@ fun BalanceChart(data: ChartData, onOpenDate: (LocalDate) -> Unit, modifier: Mod
         // Кружок от руки вокруг дна и пометка Caveat «дно 9 фев» (сумма дна — на листочке «Дно» выше).
         handCircle(Offset(bx, by), 7.dp.toPx(), bottomColor, seed = bottom, strokeWidth = 2.dp.toPx())
         val bottomDate = data.dateAt(bottom)
-        val bottomText = "дно ${bottomDate.dayOfMonth} ${Words.monthAxis(bottomDate.monthNumber)}"
+        val bottomText = "самый низкий ${bottomDate.dayOfMonth} ${Words.monthAxis(bottomDate.monthNumber)}"
         val bt = measurer.measure(bottomText, handStyle.copy(color = bottomColor))
         val btw = bt.size.width.toFloat()
         val bth = bt.size.height.toFloat()

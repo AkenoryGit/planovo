@@ -34,6 +34,7 @@ import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.edit.HORIZONS
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.text.AmountInput
+import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.ui.DevicePrefs
 import com.akenory.planovo.ui.Fmt
 import com.akenory.planovo.ui.ThemeMode
@@ -121,6 +122,10 @@ class SettingsActions(
     val setPartnerSpends: (Boolean) -> Unit = {},
     /** Приложение для iPhone: подписи про систему — свои. */
     val iPhone: Boolean = false,
+    /** «Подробный вид» главной (этап 15а). */
+    val setDetailedHome: (Boolean) -> Unit = {},
+    /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
+    val setWeekDay: (Int) -> Unit = {},
 )
 
 /** Заголовок и описание уведомления в настройках (ТЗ 8). */
@@ -128,8 +133,10 @@ private fun reminderTitle(kind: ReminderKind): Pair<String, String> = when (kind
     ReminderKind.ENTER_SPENDING -> "Внести траты" to "если за день ничего не внесено и не отмечено"
     ReminderKind.BIG_DAY -> "Крупный день" to "накануне, если завтра есть операции от порога"
     ReminderKind.UNCHECKED -> "Не отмечено" to "если вчерашний план не отмечен"
-    ReminderKind.THREAT -> "Угроза" to "когда прогноз впервые уходит ниже «минус лимит» в ближайшие 30 дней"
-    ReminderKind.CHECK_BANK -> "Пора сверить" to "если корректировки не было 7 дней"
+    ReminderKind.THREAT -> "Угроза" to "когда впервые видно, что в ближайшие 30 дней не хватит даже кредиток"
+    ReminderKind.CHECK_BANK -> "Пора сверить" to "если сверки с банком не было 7 дней"
+    ReminderKind.WEEK_REVIEW -> "Неделя позади" to "раз в неделю: что прошло как в плане, что проверить"
+    ReminderKind.MONTH_RESULTS -> "Итоги месяца" to "1-го числа: как прошёл прошлый месяц"
 }
 
 private fun time(minutes: Int): String = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
@@ -198,6 +205,12 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
         }
         SwitchRow("Клетка на фоне", "выключите — останется чистая бумага с полями", device.grid, actions.setGrid)
         SwitchRow(
+            "Подробный вид главной",
+            "график остатка, самый низкий остаток, «можно сверх плана» и все цифры — как раньше",
+            device.detailedHome,
+            actions.setDetailedHome,
+        )
+        SwitchRow(
             if (actions.iPhone) "Скрывать экран в переключателе" else "Скрывать экран в недавних",
             if (actions.iPhone) "в переключателе приложений — чистый лист вместо сумм" else "в списке приложений — пустой экран; снимки экрана тоже запрещены",
             device.secure,
@@ -245,6 +258,14 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
                         Text(hint, style = MaterialTheme.typography.bodySmall, color = n.pencil)
                     }
                     controls()
+                }
+            }
+            // Недельный разбор: день — словами (по умолчанию воскресенье, решение 03.12).
+            if (kind == ReminderKind.WEEK_REVIEW && on) {
+                ChoiceRow {
+                    Words.WEEKDAYS_SHORT.forEachIndexed { i, day ->
+                        ChoiceWord(selected = device.weekDay == i + 1, onClick = { actions.setWeekDay(i + 1) }) { Text(day) }
+                    }
                 }
             }
         }

@@ -99,8 +99,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 
 /**
- * Главная (ТЗ 5.1): свободные деньги, дно, «можно сверх плана», график остатка, сегодня по плану,
- * ближайшие 7 дней, заработано. На развёрнутом Fold — карточки в две колонки, график справа шире.
+ * Главная (ТЗ 5.1, этап 15а). Простой вид (по умолчанию): «На картах» и лучше ли, чем месяц назад, сумма на день,
+ * трудный день с действием, итоги месяца 1–3 числа, цель, разбор недели; ниже — сегодня по плану и ближайшие 7 дней.
+ * Подробный вид ([detailed], настройка): прежняя главная — самый низкий остаток, «можно сверх плана», график.
+ * На развёрнутом Fold — разворот: слева деньги, справа дни.
  */
 @Composable
 fun HomeScreen(
@@ -124,17 +126,32 @@ fun HomeScreen(
     update: Release? = null,
     onDownloadUpdate: () -> Unit = {},
     onUpdateLater: () -> Unit = {},
+    /** «Подробный вид» (настройка): прежняя главная с графиком и всеми цифрами. */
+    detailed: Boolean = false,
+    /** Недельный разбор (этап 15а). */
+    onOpenWeek: () -> Unit = onOpenUnchecked,
+    /** Итоги месяца → отчёт месяца. */
+    onOpenReport: (com.akenory.planovo.core.YearMonth) -> Unit = {},
 ) {
-    // Левая страница (или верх листа): деньги, листочки, «не отмечено», график.
+    // Левая страница (или верх листа): деньги, листочки, неделя, график.
     val main: @Composable () -> Unit = {
         Header(home.today, hideAmounts, onToggleHide)
         Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             update?.let { UpdateNote(it, onDownloadUpdate, onUpdateLater) }
-            FreeMoney(budget, home, onAdjust)
-            Stickies(budget, home, onOpenDate)
-            goals?.let { GoalNote(it, onOpenGoals) }
-            if (home.unchecked.isNotEmpty()) UncheckedNote(home.unchecked.size, onOpenUnchecked)
-            forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
+            if (detailed) {
+                FreeMoney(budget, home, onAdjust)
+                Stickies(budget, home, onOpenDate)
+                goals?.let { GoalNote(it, onOpenGoals) }
+                if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
+                forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
+            } else {
+                home.results?.let { ResultsNote(budget, it, onOpenReport) }
+                MoneyBlock(budget, home, onAdjust)
+                home.daily?.let { DailyNote(it) }
+                HardDayNote(budget, home, onOpenDate, onOpenOp)
+                goals?.let { GoalNote(it, onOpenGoals) }
+                if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
+            }
         }
     }
     // Правая страница (или низ листа): сегодня по плану, ближайшие 7 дней.
@@ -177,11 +194,11 @@ private fun Caption(text: String, color: Color = LocalNotebook.current.pencil) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = color)
 }
 
-/** Свободные деньги: сумма 38 sp в цвете зоны с волной под ней (макет C); касание — корректировка счёта. */
+/** «На картах» (подробный вид): сумма 38 sp в цвете зоны с волной под ней (макет C); касание — сверка с банком. */
 @Composable
 private fun FreeMoney(budget: Budget, home: Home, onAdjust: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
-        Text("Свободные деньги", style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
+        Text("На картах", style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
         val balance = home.balance
         if (balance != null) {
             val zone = budget.zoneOf(balance)
@@ -199,7 +216,7 @@ private fun FreeMoney(budget: Budget, home: Home, onAdjust: () -> Unit) {
         }
         val check = home.lastCheck
         Caption(
-            (if (check.isAdjustment) "корректировка " else "сумма на старте ") +
+            (if (check.isAdjustment) "сверка с банком " else "сумма на старте ") +
                 "${Words.short(check.date)} · ${Words.daysAgo(check.daysAgo)}",
         )
     }
@@ -211,7 +228,7 @@ private fun zoneHint(zone: Zone): String? = when (zone) {
     Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
 }
 
-/** «Дно» и «Можно сверх плана» — два листочка с наклоном; при крупном шрифте — друг под другом и ровно. */
+/** «Самый низкий» и «Можно сверх плана» — два листочка с наклоном; при крупном шрифте — друг под другом и ровно. */
 @Composable
 private fun Stickies(budget: Budget, home: Home, onOpenDate: (LocalDate) -> Unit) {
     val bottom = home.bottom
@@ -233,13 +250,13 @@ private fun Stickies(budget: Budget, home: Home, onOpenDate: (LocalDate) -> Unit
     }
 }
 
-/** Листочек «Дно»: рамка по смыслу — красная ниже лимитов, оранжевая ниже минимума; касание — день в ленте. */
+/** Листочек «Самый низкий» (было «Дно»): рамка по смыслу — красная ниже лимитов, оранжевая ниже минимума; касание — день. */
 @Composable
 private fun BottomSticky(budget: Budget, bottom: BottomInfo, today: LocalDate, modifier: Modifier, onOpenDate: (LocalDate) -> Unit) {
     val zone = budget.zoneOf(bottom.point.balance)
     val pen = if (zone == Zone.OK) LocalNotebook.current.ink else zoneColor(zone)
     Sticky(modifier.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(bottom.point.date) }, tilt = -1f, border = pen) {
-        Text("Дно", style = HandText.note.hand(), color = pen)
+        Text("Самый низкий", style = HandText.note.hand(), color = pen)
         Amount(bottom.point.balance, MoneyText.big, color = balanceColor(budget, bottom.point.balance), animate = true)
         Caption("${Words.dayMonth(bottom.point.date, withYear = bottom.point.date.year != today.year)} · ${Words.inDays(bottom.daysUntil)}")
         bottom.belowLimitBy?.let { Caption("ниже лимитов на ${moneyText(it)}", LocalSemanticColors.current.critical) }
@@ -257,7 +274,7 @@ private fun ExtraSticky(extra: ExtraSpending, modifier: Modifier) {
             Caption("и остаток нигде не опустится ниже минимума")
         } else {
             Text("Сверх плана тратить нельзя", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Caption("дно ниже минимума")
+            Caption("самый низкий остаток — ниже минимума")
         }
     }
 }
@@ -292,29 +309,9 @@ private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
     }
 }
 
-/** Плашка «Не отмечено за прошлые дни» — листочек с оранжевой рамкой и светлой заливкой. */
-@Composable
-private fun UncheckedNote(count: Int, onOpen: () -> Unit) {
-    val semantic = LocalSemanticColors.current
-    Sticky(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "отметить", onClick = onOpen),
-        border = semantic.warning,
-        fill = semantic.warningContainer,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Не отмечено за прошлые дни: $count", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(
-                "Отметить",
-                style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
-                color = LocalNotebook.current.ink,
-            )
-        }
-    }
-}
-
 @Composable
 private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit, onMarkOp: (Operation) -> Unit) {
-    SectionTitle("Сегодня по плану")
+    SectionTitle("Сегодня")
     if (home.todayOperations.isEmpty()) {
         Text("На сегодня операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
     } else {

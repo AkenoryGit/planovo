@@ -72,7 +72,7 @@ object CsvExport {
         }
         if (r.adjustments.isNotEmpty()) {
             rows += listOf<String>()
-            rows += listOf("Корректировки счёта")
+            rows += listOf("Сверки с банком")
             r.adjustments.forEach { rows += listOf(Words.date(it.date), number(it.effect)) }
         }
         rows += listOf<String>()

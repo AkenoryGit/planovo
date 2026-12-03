@@ -576,7 +576,7 @@ fun DayDetails(day: FeedDay, budget: Budget, today: LocalDate, actions: OpAction
                 Figure("пришло", day.totals.income, figureColor(day.totals.income, LocalSemanticColors.current.good), Modifier.weight(1f), showPlus = true)
                 Figure("ушло", -day.totals.expense, figureColor(day.totals.expense, n.text), Modifier.weight(1f))
                 if (day.totals.adjustments != com.akenory.planovo.core.Money.ZERO) {
-                    Figure("корректировка", day.totals.adjustments, n.pencil, Modifier.weight(1f), showPlus = true)
+                    Figure("сверка", day.totals.adjustments, n.pencil, Modifier.weight(1f), showPlus = true)
                 }
             }
             Text(

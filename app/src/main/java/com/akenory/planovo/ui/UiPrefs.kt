@@ -42,12 +42,16 @@ class UiPrefs(context: Context) : PrefsStore {
         secure = prefs.getBoolean(SECURE, false),
         grid = prefs.getBoolean(GRID, true),
         partnerSpends = prefs.getBoolean(PARTNER_SPENDS, false),
+        detailedHome = prefs.getBoolean(DETAILED_HOME, false),
+        weekDay = prefs.getInt(WEEK_DAY, 7).coerceIn(1, 7),
     )
 
     override fun setTheme(mode: ThemeMode) = prefs.edit().putString(THEME, mode.name).apply()
     override fun setSecure(on: Boolean) = prefs.edit().putBoolean(SECURE, on).apply()
     override fun setGrid(on: Boolean) = prefs.edit().putBoolean(GRID, on).apply()
     override fun setPartnerSpends(on: Boolean) = prefs.edit().putBoolean(PARTNER_SPENDS, on).apply()
+    override fun setDetailedHome(on: Boolean) = prefs.edit().putBoolean(DETAILED_HOME, on).apply()
+    override fun setWeekDay(day: Int) = prefs.edit().putInt(WEEK_DAY, day.coerceIn(1, 7)).apply()
     override fun setReminder(kind: ReminderKind, on: Boolean) = prefs.edit().putBoolean(REMINDER_ON + kind.name, on).apply()
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = prefs.edit().putInt(REMINDER_TIME + kind.name, minutes).apply()
     fun setBackupFolder(uri: String?) = prefs.edit().putString(BACKUP_FOLDER, uri).apply()
@@ -79,5 +83,7 @@ class UiPrefs(context: Context) : PrefsStore {
         const val SECURE = "secure"
         const val GRID = "paper_grid"
         const val PARTNER_SPENDS = "partner_spends"
+        const val DETAILED_HOME = "detailed_home"
+        const val WEEK_DAY = "week_review_day"
     }
 }

@@ -358,7 +358,10 @@ private class IosEffects(
             val device = prefs.device()
             val last = repository.lastEditedAt()?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date }
             val plan = withContext(Dispatchers.Default) {
-                planReminders(budget, nowLocal(), ReminderKind.entries.filter { device.isOn(it) }.toSet(), { device.timeOf(it) }, last)
+                planReminders(
+                    budget, nowLocal(), ReminderKind.entries.filter { device.isOn(it) }.toSet(), { device.timeOf(it) }, last,
+                    weekDay = device.weekDay,
+                )
             }
             IosNotifications.replace(plan)
         }
@@ -421,6 +424,8 @@ internal class IosPrefs : PrefsStore {
         secure = d.boolForKey(SECURE),
         grid = !d.boolForKey(NO_GRID),
         partnerSpends = d.boolForKey(PARTNER_SPENDS),
+        detailedHome = d.boolForKey(DETAILED_HOME),
+        weekDay = if (d.objectForKey(WEEK_DAY) == null) 7 else d.integerForKey(WEEK_DAY).toInt().coerceIn(1, 7),
     )
 
     /** Папка автокопий — закладка «Файлов» (base64) и её имя для показа. */
@@ -450,6 +455,8 @@ internal class IosPrefs : PrefsStore {
     override fun setSecure(on: Boolean) = d.setBool(on, SECURE)
     override fun setGrid(on: Boolean) = d.setBool(!on, NO_GRID)
     override fun setPartnerSpends(on: Boolean) = d.setBool(on, PARTNER_SPENDS)
+    override fun setDetailedHome(on: Boolean) = d.setBool(on, DETAILED_HOME)
+    override fun setWeekDay(day: Int) = d.setInteger(day.coerceIn(1, 7).toLong(), WEEK_DAY)
     override fun setReminder(kind: ReminderKind, on: Boolean) = d.setBool(on, REMINDER_ON + kind.name)
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = d.setInteger(minutes.toLong(), REMINDER_TIME + kind.name)
 
@@ -463,6 +470,8 @@ internal class IosPrefs : PrefsStore {
         const val NO_GRID = "noGrid"
         const val SECURE = "secure"
         const val PARTNER_SPENDS = "partnerSpends"
+        const val DETAILED_HOME = "detailedHome"
+        const val WEEK_DAY = "weekReviewDay"
         const val REMINDER_ON = "reminderOn_"
         const val REMINDER_TIME = "reminderTime_"
         const val BACKUP_FOLDER = "backupFolder"

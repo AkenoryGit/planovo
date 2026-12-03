@@ -82,9 +82,9 @@ import kotlinx.datetime.daysUntil
 
 // Виджеты на рабочий стол (ТЗ 8, ТЗ дизайна 10) — листки тетради: бумага в клетку с красной линией полей,
 // суммы — системным моноширинным (свои шрифты Glance не подключает), «+» — кружок чернилами.
-// Большой подстраивается под размер: низкий — свободные деньги, «+», дно; 4 × 2 — ещё конец месяца и три
+// Большой подстраивается под размер: низкий — на картах, «+», трудный день; 4 × 2 — ещё сумма на день, конец месяца и три
 // ближайшие крупные с датой на полях; 4 × 3 и выше — ещё график и сегодняшние операции с квадратиком «прошло».
-// Маленький 2 × 1 — свободные деньги с волной и конец месяца. Рукописное (даты на полях, волна, график) —
+// Маленький 2 × 1 — на картах с волной и конец месяца. Рукописное (даты на полях, волна, график) —
 // картинками ([WidgetArt]). Скрытые суммы — точки.
 
 /** Данные виджета — из базы, на сегодня; null — данных ещё нет. */
@@ -162,7 +162,7 @@ private fun shortDate(d: LocalDate, today: LocalDate): String = when (val days =
     else -> "${d.dayOfMonth} ${MONTHS_SHORT_GEN[d.monthNumber - 1]}" + if (d.year != today.year && days > 300) " ${d.year}" else ""
 }
 
-/** Сумма без «₽» — в строке «дно … · конец …» им тесно. */
+/** Сумма без «₽» — в строке «трудный день … · конец …» им тесно. */
 private fun String.noRub(): String = removeSuffix("${Money.NBSP}₽").removeSuffix(" ₽")
 
 /** Дата на полях: «9.10». */
@@ -278,17 +278,19 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
         val low = size.height < 120.dp
         val tall = size.height >= 260.dp
         val chartHeight = 72.dp
-        // Сколько строк влезает: шапка с «дном» ≈ 92 dp, черта — 9, строка «ближайших» — 26, график с подписью дна — 80, сегодняшняя — 30.
-        val header = 92f
+        // Сколько строк влезает: шапка с трудным днём ≈ 92 dp (+ 20 — строка суммы на день), черта — 9,
+        // строка «ближайших» — 26, график с подписью — 80, сегодняшняя — 30.
+        val dailyLine = if (low) null else m.dailyLine()
+        val header = 92f + if (dailyLine != null) 20f else 0f
         val chartBlock = if (tall) chartHeight.value + 8f else 0f
         val lineRows = if (low) 0 else ((size.height.value - header - 9f - chartBlock) / 26f).toInt().coerceIn(0, minOf(3, m.upcoming.size))
         val todayRows = if (!tall) 0 else ((size.height.value - header - 9f - lineRows * 26f - chartBlock - 5f) / 30f).toInt().coerceIn(0, m.todayOps.size)
 
         Column(GlanceModifier.fillMaxSize().padding(top = 10.dp, end = 12.dp)) {
-            // Шапка: свободные деньги полностью, волна в цвете зоны, «+» справа.
+            // Шапка: на картах полностью, волна в цвете зоны, «+» справа.
             Row(GlanceModifier.fillMaxWidth()) {
                 Column(GlanceModifier.defaultWeight().padding(start = TextX)) {
-                    Text("Свободные деньги", style = plain(12, Pencil), maxLines = 1)
+                    Text("На картах", style = plain(12, Pencil), maxLines = 1)
                     val sum = m.full(m.balance)
                     Text(sum, style = mono(24, zoneColor(m.balanceZone)), maxLines = 1)
                     val waveWidth = minOf(monoWidth(sum, 24, fontScale), size.width - TextX - 72.dp).coerceAtLeast(40.dp)
@@ -296,16 +298,26 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
                 }
                 Plus()
             }
-            // Дно и конец месяца.
+            // Сумма на день (этап 15а): «на день 2 150 · до дохода 11 дн»; касание — главная.
+            if (dailyLine != null) {
+                val warn = m.daily?.let { it.overToday || it.overPlan } == true
+                Text(
+                    dailyLine,
+                    style = plain(13, if (warn) zoneColor(Zone.BELOW_MINIMUM) else TextColor),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(start = TextX, top = 4.dp).clickable(open(OpenRequest.Home)),
+                )
+            }
+            // Трудный день (самый низкий остаток) и конец месяца.
             Row(
                 GlanceModifier.fillMaxWidth().padding(start = TextX, top = 6.dp)
                     .clickable(m.bottomDate?.let { open(OpenRequest.Feed(it)) } ?: open(OpenRequest.Home)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("дно ", style = plain(13, Pencil), maxLines = 1)
+                Text("${m.bottomWord} ", style = plain(13, Pencil), maxLines = 1)
                 Text(m.money(m.bottom).noRub(), style = mono(13, zoneColor(m.bottomZone)), maxLines = 1)
                 m.bottomDate?.let { Text(" · ${shortDate(it, m.today)}", style = plain(13, Pencil), maxLines = 1) }
-                if (!low) {
+                if (!low && size.width >= 300.dp) {
                     Spacer(GlanceModifier.defaultWeight().width(8.dp))
                     Text("конец ${MONTHS_SHORT[m.today.monthNumber - 1]} ", style = plain(13, Pencil), maxLines = 1)
                     Text(m.money(m.monthEnd).noRub(), style = mono(13, zoneColor(m.monthEndZone)), maxLines = 1)
@@ -317,7 +329,7 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
                 // График — одной картинкой в цветах текущей темы (ТЗ дизайна 10); касание — к дну в ленте.
                 Image(
                     provider = ImageProvider(WidgetArt.chart(context, m, chartWidth, chartHeight, MarginX, TextX)),
-                    contentDescription = m.bottomDate?.let { "график на полгода; дно ${m.money(m.bottom)}, ${shortDate(it, m.today)}" },
+                    contentDescription = m.bottomDate?.let { "график на полгода; самый низкий остаток ${m.money(m.bottom)}, ${shortDate(it, m.today)}" },
                     contentScale = ContentScale.FillBounds,
                     modifier = GlanceModifier.size(chartWidth, chartHeight)
                         .clickable(m.bottomDate?.let { open(OpenRequest.Feed(it)) } ?: open(OpenRequest.Home)),

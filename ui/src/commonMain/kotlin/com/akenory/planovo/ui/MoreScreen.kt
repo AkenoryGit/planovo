@@ -80,8 +80,8 @@ fun MoreScreen(
             TocItem("Цели", goalsHint ?: "Когда закроются кредиты, подушка, копилки и лестница уровней", selected == MorePage.GOALS, onOpenGoals)
         }
         TocItem(
-            "Корректировка счёта",
-            "Сверить остаток с банком: разница станет одной операцией" +
+            "Сверка с банком",
+            "Вписать остаток из банка: разница станет одной операцией" +
                 (s.lastAdjustment?.let { ". Последняя — ${Fmt.date(it)}" } ?: ""),
             selected == MorePage.ADJUSTMENT,
             onOpenAdjustment,

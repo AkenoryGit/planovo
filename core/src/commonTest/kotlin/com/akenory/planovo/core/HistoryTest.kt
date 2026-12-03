@@ -53,7 +53,7 @@ class HistoryTest {
     @Test
     fun otherRecords() {
         assertEquals(
-            listOf("Покупка «Диван» 45 000 ₽ — в плане", "Корректировка на 12.10: −232 594 ₽", "Подкатегория «Кофе»", "Настройки расчёта"),
+            listOf("Покупка «Диван» 45 000 ₽ — в плане", "Сверка с банком на 12.10: −232 594 ₽", "Подкатегория «Кофе»", "Настройки расчёта"),
             text(
                 Change(
                     purchases = mapOf(1L to Purchase(1, "Диван", rub(45_000), TestData.FOOD, status = PurchaseStatus.PLANNED)),

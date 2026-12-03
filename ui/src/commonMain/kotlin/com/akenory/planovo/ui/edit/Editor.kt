@@ -365,7 +365,7 @@ class Editor(
         val day = today() ?: return
         _adjustment.value = null
         val id = d.id
-        apply("Корректировка сохранена", d.date, { _adjustment.compareAndSet(null, d) }) {
+        apply("Сверка сохранена", d.date, { _adjustment.compareAndSet(null, d) }) {
             val f = Forecast(this, day)
             if (id == null) f.adjust(d.date, actual, d.note) else f.updateAdjustment(id, d.date, actual, d.note)
         }

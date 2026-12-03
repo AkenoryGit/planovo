@@ -10,6 +10,8 @@ import com.akenory.planovo.core.calc.monthAgo
 import com.akenory.planovo.core.calc.monthChange
 import com.akenory.planovo.core.calc.monthResults
 import com.akenory.planovo.core.calc.monthResultsCard
+import com.akenory.planovo.core.calc.monthResultsReminder
+import com.akenory.planovo.core.calc.weekReviewReminder
 import com.akenory.planovo.core.calc.search
 import com.akenory.planovo.core.calc.weekReview
 import com.akenory.planovo.core.calc.goals
@@ -241,6 +243,20 @@ class NewHomeTest {
         assertEquals(YearMonth(2026, 10), f.monthResultsCard()?.month)
         assertNull(Forecast(b, d("2026-11-04")).monthResultsCard())
         assertNull(Forecast(b, d("2026-10-02")).monthResultsCard(), "сентябрь — раньше старта")
+    }
+
+    @Test
+    fun weekAndMonthReminders() {
+        // 18.10.2026 — воскресенье: «Неделя позади»; в субботу — нет.
+        val sunday = Forecast(everyday, d("2026-10-18")).weekReviewReminder(7)!!
+        assertEquals("Неделя позади", sunday.title)
+        assertTrue(sunday.text.startsWith("Как в плане — 1 операция, проверить"), sunday.text)
+        assertNull(Forecast(everyday, d("2026-10-17")).weekReviewReminder(7))
+        assertTrue(Forecast(everyday, d("2026-10-17")).weekReviewReminder(6) != null, "день — из настроек")
+        // 1 ноября — итоги октября; 2-го уведомления нет (карточка на главной ещё видна).
+        val month = Forecast(everyday, d("2026-11-01")).monthResultsReminder()!!
+        assertEquals("Октябрь позади", month.title)
+        assertNull(Forecast(everyday, d("2026-11-02")).monthResultsReminder())
     }
 
     @Test

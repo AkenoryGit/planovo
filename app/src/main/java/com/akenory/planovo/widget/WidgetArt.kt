@@ -74,8 +74,8 @@ internal object WidgetArt {
 
     /**
      * График на полгода по клетке (как на главной, ТЗ дизайна 4): линия остатка чернилами, «0» — пунктир
-     * карандашом, «минус лимит» — красный пунктир и штриховка ниже, дно — кружок от руки и подпись
-     * «дно −289 тыс · 9 фев →» Caveat; на полях — «6 мес». Цвета — текущей темы виджета.
+     * карандашом, «минус лимит» — красный пунктир и штриховка ниже, самая низкая точка — кружок от руки и подпись
+     * «трудный день −289 тыс · 9 фев →» Caveat; на полях — «6 мес». Цвета — текущей темы виджета.
      */
     fun chart(context: Context, m: WidgetModel, width: Dp, height: Dp, marginX: Dp, textX: Dp): Bitmap {
         val night = context.isNight()
@@ -91,7 +91,7 @@ internal object WidgetArt {
         val bottomIndex = known.indices.minByOrNull { known[it] }?.let { k -> values.indexOfFirst { it != null } + k }
         var bottomPoint: Offset? = null
         var labelLeft = 0f
-        // Подпись «дно … →» — своей полосой внизу: на линии она закрыла бы самое дно.
+        // Подпись «трудный день … →» — своей полосой внизу: на линии она закрыла бы самую низкую точку.
         val labelBand = if (m.bottom != null && m.bottomDate != null) 20.dp else 0.dp
 
         val bmp = bitmap(width, height, scale) {
@@ -131,7 +131,7 @@ internal object WidgetArt {
             labelLeft = left
         }
 
-        // Подписи — Caveat поверх: «6 мес» на полях и «дно … →» в нижней полосе, на чистой бумаге.
+        // Подписи — Caveat поверх: «6 мес» на полях и «трудный день … →» в нижней полосе, на чистой бумаге.
         val canvas = android.graphics.Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = s.critical.toArgb()
@@ -145,7 +145,7 @@ internal object WidgetArt {
         val bottomMoney = m.bottom
         val bottomDate = m.bottomDate
         if (bottomMoney != null && bottomDate != null) {
-            val label = "дно ${m.money(bottomMoney)} · ${shortDay(bottomDate)} →"
+            val label = "${m.bottomWord} ${m.money(bottomMoney)} · ${shortDay(bottomDate)} →"
             paint.textAlign = Paint.Align.LEFT
             val w = paint.measureText(label)
             val pad = 3f * scale

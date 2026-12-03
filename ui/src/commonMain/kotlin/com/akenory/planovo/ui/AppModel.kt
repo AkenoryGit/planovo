@@ -87,6 +87,12 @@ interface AppModel {
     fun setReminderTime(kind: ReminderKind, minutes: Int)
     fun backupNow()
     fun setPartnerSpends(on: Boolean)
+
+    /** «Подробный вид» главной (этап 15а). */
+    fun setDetailedHome(on: Boolean)
+
+    /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
+    fun setWeekDay(day: Int)
 }
 
 /** Что даёт общим экранам оболочка платформы: системные окна, «Поделиться», ширина окна, версия. */

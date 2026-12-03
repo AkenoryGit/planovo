@@ -653,7 +653,7 @@ class ScreensTest {
             Spread(
                 left = { ScrollPage(wide = true, title = "Ещё") { More(selected = com.akenory.planovo.ui.MorePage.ADJUSTMENT) } },
                 right = {
-                    ScrollPage(wide = true, title = "Корректировка счёта", onBack = {}, fullWidth = true) {
+                    ScrollPage(wide = true, title = "Сверка с банком", onBack = {}, fullWidth = true) {
                         AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 8), negative = true, amount = "172 450"), editor)
                     }
                 },

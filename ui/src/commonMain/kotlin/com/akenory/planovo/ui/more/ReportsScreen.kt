@@ -145,7 +145,7 @@ private fun LedgerRow(m: MonthSummary, budget: Budget, large: Boolean, onClick: 
     val notes = buildList {
         if (large) add("пришло ${moneyText(m.income, showPlus = true)} · ушло ${moneyText(-m.expense)}")
         m.minBalance?.let { add("самый низкий ${moneyText(it.balance)}, ${Words.short(it.date)}") }
-        if (m.adjustments != Money.ZERO) add("корректировки ${moneyText(m.adjustments, showPlus = true)}")
+        if (m.adjustments != Money.ZERO) add("сверки ${moneyText(m.adjustments, showPlus = true)}")
     }
     Column(
         Modifier
@@ -223,7 +223,7 @@ private fun MonthTotals(m: MonthSummary, budget: Budget) {
                 low?.let { balanceColor(budget, it.balance) } ?: n.text,
             )
         }
-        if (m.adjustments != Money.ZERO) FigureLine("Корректировки", m.adjustments, n.pencil, showPlus = true)
+        if (m.adjustments != Money.ZERO) FigureLine("Сверки с банком", m.adjustments, n.pencil, showPlus = true)
     }
 }
 
@@ -290,7 +290,7 @@ fun MonthReportContent(
 
     if (report.adjustments.isNotEmpty()) {
         Column {
-            SectionTitle("Корректировки счёта")
+            SectionTitle("Сверки с банком")
             report.adjustments.forEach { op ->
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Words.dayMonth(op.date), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

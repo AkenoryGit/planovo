@@ -17,7 +17,8 @@ class FileActions(
 )
 
 /** Страницы внутри «Ещё». */
-enum class MorePage { GOALS, ADJUSTMENT, REPORTS, CATEGORIES, SETTINGS, FAMILY, HISTORY }
+/** Страница внутри «Ещё»; [WEEK] — недельный разбор (этап 15а), открывается с главной и из уведомления. */
+enum class MorePage { GOALS, ADJUSTMENT, REPORTS, CATEGORIES, SETTINGS, FAMILY, HISTORY, WEEK }
 
 /**
  * Копия данных, сделанная перед их заменой, — как её показывает «Ещё» (ТЗ 9): когда и почему.

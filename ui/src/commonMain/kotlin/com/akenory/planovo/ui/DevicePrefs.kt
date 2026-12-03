@@ -26,17 +26,26 @@ data class DevicePrefs(
     val grid: Boolean = true,
     /** Уведомлять о крупных тратах других участников семьи (ТЗ «для двоих»): по умолчанию выключено. */
     val partnerSpends: Boolean = false,
+    /** «Подробный вид» главной (этап 15а): нынешняя главная с графиком и всеми цифрами; по умолчанию — простой. */
+    val detailedHome: Boolean = false,
+    /** День недельного разбора (этап 15а): 1 — понедельник … 7 — воскресенье (по умолчанию). */
+    val weekDay: Int = 7,
 ) {
     fun isOn(kind: ReminderKind): Boolean = reminders[kind] ?: true
     fun timeOf(kind: ReminderKind): Int = reminderTimes[kind] ?: DEFAULT_TIMES[kind] ?: 9 * 60
 
     companion object {
-        /** Время по ТЗ 8: траты — 21:00, крупный день — 20:00, не отмечено — 9:00, сверка — 10:00. */
+        /**
+         * Время по ТЗ 8: траты — 21:00, крупный день — 20:00, не отмечено — 9:00, сверка — 10:00; недельный
+         * разбор — 19:00, итоги месяца — 10:00 (этап 15а).
+         */
         val DEFAULT_TIMES: Map<ReminderKind, Int> = mapOf(
             ReminderKind.ENTER_SPENDING to 21 * 60,
             ReminderKind.BIG_DAY to 20 * 60,
             ReminderKind.UNCHECKED to 9 * 60,
             ReminderKind.CHECK_BANK to 10 * 60,
+            ReminderKind.WEEK_REVIEW to 19 * 60,
+            ReminderKind.MONTH_RESULTS to 10 * 60,
         )
     }
 }

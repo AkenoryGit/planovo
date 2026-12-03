@@ -271,7 +271,7 @@ fun OperationCardContent(
                 { m -> OutlineButton(onClick = { onOpenAdjustment(adjustment) }, contentPadding = TightButton, modifier = m) { Text("Изменить") } },
                 { m ->
                     OutlineButton(
-                        onClick = { done("Корректировка удалена", op.date) { deleteAdjustment(adjustment.id) } },
+                        onClick = { done("Сверка удалена", op.date) { deleteAdjustment(adjustment.id) } },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = semantic.critical),
                         contentPadding = TightButton, modifier = m,
                     ) { Text("Удалить") }

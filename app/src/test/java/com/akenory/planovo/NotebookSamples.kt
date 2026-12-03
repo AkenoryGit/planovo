@@ -81,7 +81,7 @@ internal fun NotebookSamples() {
         }
         Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
-                Text("Свободные деньги", style = MaterialTheme.typography.bodyMedium, color = notebook.pencil)
+                Text("На картах", style = MaterialTheme.typography.bodyMedium, color = notebook.pencil)
                 Text(
                     "−171 593 ₽",
                     style = MoneyText.hero,
@@ -92,14 +92,14 @@ internal fun NotebookSamples() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 Sticky(Modifier.weight(1f), tilt = -1f, border = semantic.critical) {
-                    Text("Дно", style = HandText.note.hand(), color = semantic.critical)
+                    Text("Трудный день", style = HandText.note.hand(), color = semantic.critical)
                     Text("−213 783 ₽", style = MoneyText.big, color = semantic.critical)
                     Text("9 дек 2026 · через 62 дня", style = MaterialTheme.typography.bodySmall, color = notebook.pencil)
                 }
                 Sticky(Modifier.weight(1f), tilt = 1f) {
                     Text("Сверх плана", style = HandText.note.hand(), color = notebook.ink)
                     Text("нельзя", style = MoneyText.big, color = notebook.text)
-                    Text("дно ниже минимума", style = MaterialTheme.typography.bodySmall, color = notebook.pencil)
+                    Text("не хватит до минимума", style = MaterialTheme.typography.bodySmall, color = notebook.pencil)
                 }
             }
 
@@ -131,7 +131,7 @@ internal fun NotebookSamples() {
                 Mark("прошло", notebook.ink) { handCheck(it, notebook.ink, seed = 5) }
                 Mark("пропущено", notebook.pencil) { handCross(it, notebook.pencil, seed = 7) }
                 Mark("не отмечено", semantic.warning, text = "!")
-                Mark("корректировка", notebook.ink, text = "≈")
+                Mark("сверка с банком", notebook.ink, text = "≈")
             }
 
             SectionTitle("Ближайшие 7 дней", trailing = {

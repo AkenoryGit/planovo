@@ -77,7 +77,7 @@ object History {
             out += "Покупка «${p.title}» ${money(p.amount)}$status"
         }
         for ((_, a) in change.adjustments) {
-            out += if (a == null) "Удалена корректировка счёта" else "Корректировка на ${Words.short(a.date)}: ${money(a.actual)}"
+            out += if (a == null) "Удалена сверка с банком" else "Сверка с банком на ${Words.short(a.date)}: ${money(a.actual)}"
         }
         for ((_, d) in change.debts) {
             out += if (d == null) "Удалён долг" else "Долг «${category(d.categoryId)?.name ?: "долг"}»: ${money(d.balance)} на ${Words.short(d.date)}"
