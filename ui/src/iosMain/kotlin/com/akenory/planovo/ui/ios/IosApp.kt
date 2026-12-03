@@ -57,6 +57,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSUserDefaults
@@ -228,6 +229,14 @@ internal object IosApp {
 
     /** Ссылка из виджета (`planovo://open?to=feed:2026-10-16`) — открыть нужный экран. */
     fun openUrl(url: String) {
+        // «Открыть в» / «Поделиться» → Planovo: файл выписки банка (этап 16).
+        if (url.startsWith("file:")) {
+            val file = NSURL.URLWithString(url) ?: return
+            val name = file.lastPathComponent ?: "выписка"
+            val bytes = IosFiles.readBytes(file)
+            if (bytes == null) model.statements.failed(name, "не удалось прочитать файл") else model.statements.add(name, bytes)
+            return
+        }
         val to = url.substringAfter("to=", "").substringBefore('&')
         OpenRequest.parse(to.ifEmpty { null })?.let { model.open(it) }
     }
@@ -240,6 +249,12 @@ internal object IosApp {
         pickFile = {
             IosFiles.pickFile(
                 onPicked = { name, text -> model.work { model.offerLoad(name, PlanovoFile.read(text), CopyReason.LOAD_FILE) } },
+                onError = model::notice,
+            )
+        },
+        pickStatement = {
+            IosFiles.pickStatement(
+                onPicked = { name, bytes -> model.statements.add(name, bytes) },
                 onError = model::notice,
             )
         },
@@ -427,6 +442,7 @@ internal class IosPrefs : PrefsStore {
         detailedHome = d.boolForKey(DETAILED_HOME),
         weekDay = if (d.objectForKey(WEEK_DAY) == null) 7 else d.integerForKey(WEEK_DAY).toInt().coerceIn(1, 7),
         resultsSeen = d.stringForKey(RESULTS_SEEN) ?: "",
+        ownAccounts = d.stringForKey(OWN_ACCOUNTS)?.split('\n')?.filter { it.isNotEmpty() }?.toSet().orEmpty(),
     )
 
     /** Папка автокопий — закладка «Файлов» (base64) и её имя для показа. */
@@ -459,6 +475,7 @@ internal class IosPrefs : PrefsStore {
     override fun setDetailedHome(on: Boolean) = d.setBool(on, DETAILED_HOME)
     override fun setWeekDay(day: Int) = d.setInteger(day.coerceIn(1, 7).toLong(), WEEK_DAY)
     override fun setResultsSeen(month: String) = d.setObject(month, RESULTS_SEEN)
+    override fun setOwnAccounts(keys: Set<String>) = d.setObject(keys.joinToString("\n"), OWN_ACCOUNTS)
     override fun setReminder(kind: ReminderKind, on: Boolean) = d.setBool(on, REMINDER_ON + kind.name)
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = d.setInteger(minutes.toLong(), REMINDER_TIME + kind.name)
 
@@ -475,6 +492,7 @@ internal class IosPrefs : PrefsStore {
         const val DETAILED_HOME = "detailedHome"
         const val WEEK_DAY = "weekReviewDay"
         const val RESULTS_SEEN = "monthResultsSeen"
+        const val OWN_ACCOUNTS = "statementOwnAccounts"
         const val REMINDER_ON = "reminderOn_"
         const val REMINDER_TIME = "reminderTime_"
         const val BACKUP_FOLDER = "backupFolder"

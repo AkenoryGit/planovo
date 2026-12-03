@@ -349,4 +349,39 @@ class AccessibilityTest {
         compose.waitForIdle()
         assertTrue(compose.onAllNodes(hasContentDescription("Закрыть поиск")).fetchSemanticsNodes().isNotEmpty())
     }
+
+    @Test
+    fun statementImportIsSpokenAndAnswersAreButtons() {
+        var own: Int? = null
+        val ui = ImportSamples.ui(budget)
+        show {
+            Column {
+                com.akenory.planovo.ui.statement.ImportContent(
+                    ui, budget, onPickFile = {}, onAnswer = { _, _ -> }, onOwn = { own = it }, onCommit = {}, onDrop = {},
+                )
+            }
+        }
+        assertTrue(compose.onAllNodes(hasText("Нужен ваш ответ", substring = true) and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // Строка новой траты — описание, сумма словами и статья; касание — выбор статьи.
+        val rows = compose.onAllNodes(hasContentDescription("статья", substring = true) and hasClickAction()).fetchSemanticsNodes()
+        assertTrue("строк новых трат нет", rows.isNotEmpty())
+        assertTrue(rows.all { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.contains("рубл") == true })
+        compose.onNode(hasText("Мой счёт") and hasClickAction()).performClick()
+        assertTrue("«Мой счёт» не дошёл", own != null)
+        assertTrue(compose.onAllNodes(hasText("Внести", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun bankWaitingNoteOpensImport() {
+        var opened = false
+        val f = Forecast(budget, today = ImportSamples.day)
+        show {
+            com.akenory.planovo.ui.home.HomeScreen(
+                budget = budget, home = f.home(), wide = false, hideAmounts = false,
+                onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f, bankWaiting = 7, onOpenImport = { opened = true },
+            )
+        }
+        compose.onNode(hasText("7 трат из банка ждут вас", substring = true), useUnmergedTree = true).performClick()
+        assertTrue(opened)
+    }
 }

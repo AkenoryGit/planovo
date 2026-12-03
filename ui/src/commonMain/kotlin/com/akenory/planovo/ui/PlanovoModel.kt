@@ -22,6 +22,7 @@ import com.akenory.planovo.core.sync.RecordKey
 import com.akenory.planovo.data.BudgetRepository
 import com.akenory.planovo.ui.edit.EditStore
 import com.akenory.planovo.ui.edit.Editor
+import com.akenory.planovo.ui.statement.StatementImport
 import com.akenory.planovo.ui.edit.OpRef
 import com.akenory.planovo.ui.feed.buildFeed
 import com.akenory.planovo.ui.home.ChartRange
@@ -72,6 +73,7 @@ interface PrefsStore {
     /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
     fun setWeekDay(day: Int)
     fun setResultsSeen(month: String)
+    fun setOwnAccounts(keys: Set<String>)
 }
 
 /**
@@ -217,6 +219,19 @@ class PlanovoModel(
         },
         today = { (state.value as? AppState.Ready)?.today },
         onError = { message(it) },
+    )
+
+    /** Разбор выписок банков (этап 16): «мой счёт» помнит этот телефон. */
+    override val statements = StatementImport(
+        scope = scope,
+        load = { repository.load() },
+        today = { (state.value as? AppState.Ready)?.today },
+        ownAccounts = { prefs.device().ownAccounts },
+        setOwnAccounts = { keys ->
+            prefs.setOwnAccounts(keys)
+            refreshDevice()
+        },
+        editor = editor,
     )
 
     private val _hideAmounts = MutableStateFlow(prefs.hideAmounts)

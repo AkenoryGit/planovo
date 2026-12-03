@@ -285,6 +285,23 @@ internal fun expenseVsPlan(results: MonthResults, prefix: String = "Траты "
     }
 }
 
+/** «12 трат из банка ждут вас» — разбор выписки начат, но не внесён (этап 16); касание — экран разбора. */
+@Composable
+internal fun BankNote(waiting: Int, onOpen: () -> Unit) {
+    val n = LocalNotebook.current
+    val semantic = LocalSemanticColors.current
+    Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = "разобрать выписку", onClick = onOpen), border = semantic.warning) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "$waiting ${Words.plural(waiting, "трата", "траты", "трат")} из банка ${Words.plural(waiting, "ждёт", "ждут", "ждут")} вас",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Text("Разобрать", style = MaterialTheme.typography.labelLarge, color = n.ink)
+        }
+    }
+}
+
 /** «Разобрать неделю»: сколько прошлого плана без отметки — касание открывает недельный разбор. */
 @Composable
 internal fun WeekNote(unchecked: Int, onOpen: () -> Unit) {

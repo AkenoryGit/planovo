@@ -56,6 +56,7 @@ import com.akenory.planovo.ui.components.ChoiceRow
 import com.akenory.planovo.ui.components.ChoiceWord
 import com.akenory.planovo.ui.components.InkButton
 import com.akenory.planovo.ui.components.NoteChip
+import com.akenory.planovo.ui.components.PenButton
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.PaperSheet
 import com.akenory.planovo.ui.components.paper
@@ -90,10 +91,12 @@ fun QuickAddSheet(
     onChange: ((QuickAddDraft) -> QuickAddDraft) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    /** «Выписка банка» — разбор выписки вместо ручного ввода (этап 16); null — кнопки нет. */
+    onStatement: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     PaperSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        QuickAddContent(draft, forecast, onChange, onSave)
+        QuickAddContent(draft, forecast, onChange, onSave, onStatement)
     }
 }
 
@@ -104,6 +107,7 @@ fun QuickAddContent(
     forecast: Forecast,
     onChange: ((QuickAddDraft) -> QuickAddDraft) -> Unit,
     onSave: () -> Unit,
+    onStatement: (() -> Unit)? = null,
 ) {
     val budget = forecast.budget
     val today = forecast.today
@@ -149,6 +153,9 @@ fun QuickAddContent(
                         selected = draft.income,
                         onClick = { onChange { it.copy(income = true, categoryId = null, subcategoryId = null) } },
                     ) { Text("Доход") }
+                }
+                if (onStatement != null) {
+                    PenButton(onClick = onStatement) { Text("Много трат? Загрузите выписку банка →") }
                 }
 
                 // Статьи: 7 частых за 30 дней и «Все».

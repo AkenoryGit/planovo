@@ -7,7 +7,10 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.usePinned
+import platform.posix.memcpy
 import kotlinx.cinterop.value
 import platform.Foundation.NSData
 import platform.Foundation.NSError
@@ -23,7 +26,10 @@ import platform.Foundation.writeToFile
 import platform.Foundation.writeToURL
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
+import platform.UniformTypeIdentifiers.UTTypeCommaSeparatedText
 import platform.UniformTypeIdentifiers.UTTypeFolder
+import platform.UniformTypeIdentifiers.UTTypePDF
+import platform.UniformTypeIdentifiers.UTTypeSpreadsheet
 import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.darwin.NSObject
 
@@ -44,6 +50,30 @@ internal object IosFiles {
         present(picker) { url ->
             val text = readText(url)
             if (text == null) onError("Не удалось прочитать файл") else onPicked(url.lastPathComponent ?: "выбранный файл", text)
+        }
+    }
+
+    /** Файл выписки банка (этап 16): имя и байты; не прочитался — [onError]. */
+    fun pickStatement(onPicked: (name: String, bytes: ByteArray) -> Unit, onError: (String) -> Unit) {
+        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypePDF, UTTypeSpreadsheet, UTTypeCommaSeparatedText, UTTypeItem), asCopy = true)
+        present(picker) { url ->
+            val bytes = readBytes(url)
+            if (bytes == null) onError("Не удалось прочитать файл") else onPicked(url.lastPathComponent ?: "выписка", bytes)
+        }
+    }
+
+    /** Байты файла по ссылке (выписка из «Открыть в» или из окна «Файлы»); больше [MAX_BYTES] — null. */
+    fun readBytes(url: NSURL): ByteArray? {
+        val access = url.startAccessingSecurityScopedResource()
+        try {
+            val data = NSData.dataWithContentsOfURL(url) ?: return null
+            val size = data.length.toInt()
+            if (size > MAX_BYTES) return null
+            val out = ByteArray(size)
+            if (size > 0) out.usePinned { pinned -> memcpy(pinned.addressOf(0), data.bytes, data.length) }
+            return out
+        } finally {
+            if (access) url.stopAccessingSecurityScopedResource()
         }
     }
 

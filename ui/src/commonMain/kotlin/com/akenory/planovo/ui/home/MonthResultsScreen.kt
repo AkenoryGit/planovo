@@ -80,7 +80,11 @@ fun MonthResultsContent(
         Sticky(Modifier.weight(1f)) {
             Text("Внесли трат", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
             Text(results.entered.toString(), style = MoneyText.list, color = n.text)
-            Text("отмечено «прошло»", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+            Text(
+                if (results.fromStatements > 0) "из них ${results.fromStatements} — из выписок" else "отмечено «прошло»",
+                style = MaterialTheme.typography.bodySmall,
+                color = n.pencil,
+            )
         }
     }
 

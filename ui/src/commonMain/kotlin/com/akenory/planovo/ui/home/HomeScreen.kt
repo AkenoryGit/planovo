@@ -134,6 +134,9 @@ fun HomeScreen(
     onOpenResults: (() -> Unit)? = {},
     /** Своё имя в семье — «Привет, Паша!»; null — просто «Привет!». */
     greetingName: String? = null,
+    /** «N трат из банка ждут вас» — разбор выписки не внесён (этап 16); 0 — листочка нет. */
+    bankWaiting: Int = 0,
+    onOpenImport: () -> Unit = {},
 ) {
     // Левая страница (или верх листа): деньги, листочки, неделя, график.
     val main: @Composable () -> Unit = {
@@ -150,10 +153,12 @@ fun HomeScreen(
                 Stickies(budget, home, onOpenDate)
                 goals?.let { GoalNote(it, onOpenGoals) }
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
+                if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
             } else {
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
+                if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
                 goals?.let { GoalNote(it, onOpenGoals) }
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)

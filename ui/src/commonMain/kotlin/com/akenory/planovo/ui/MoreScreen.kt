@@ -71,6 +71,8 @@ fun MoreScreen(
     update: UpdateUi = UpdateUi(),
     onCheckUpdate: () -> Unit = {},
     onDownloadUpdate: (Release) -> Unit = {},
+    /** «Выписки банков» (этап 16); null — пункта нет. */
+    onOpenImport: (() -> Unit)? = null,
 ) {
     val s = budget.stats
     val n = LocalNotebook.current
@@ -86,6 +88,9 @@ fun MoreScreen(
             selected == MorePage.ADJUSTMENT,
             onOpenAdjustment,
         )
+        if (onOpenImport != null) {
+            TocItem("Выписки банков", "PDF, Excel или CSV: траты — по статьям, переводы между своими — мимо", selected == MorePage.IMPORT, onOpenImport)
+        }
         TocItem("Отчёты", "Итоги по месяцам и месяц подробно: план, факт и разница по статьям", selected == MorePage.REPORTS, onOpenReports)
         TocItem("Категории", "Разделы, статьи и подкатегории: значки, цвета, порядок, архив", selected == MorePage.CATEGORIES, onOpenCategories)
         TocItem("Настройки", "Горизонт, минимум, лимиты, тема, уведомления, автокопия", selected == MorePage.SETTINGS, onOpenSettings)

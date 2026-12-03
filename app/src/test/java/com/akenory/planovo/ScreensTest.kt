@@ -1349,6 +1349,34 @@ class ScreensTest {
         }
     }
 
+    @Composable
+    private fun Import(ui: com.akenory.planovo.ui.statement.ImportUi = ImportSamples.ui(budget)) =
+        com.akenory.planovo.ui.statement.ImportContent(ui, budget, onPickFile = {}, onAnswer = { _, _ -> }, onOwn = {}, onCommit = {}, onDrop = {})
+
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun statementImport() = shot("123-import") { Page { Import() } }
+
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun statementImportDark() = shot("123b-dark-import", dark = true) { Page { Import() } }
+
+    @Test
+    @Config(qualifiers = "w400dp-h5200dp-xxhdpi")
+    fun statementImportFont200() = shot("123c-font200-import", fontScale = 2f) { Page { Import() } }
+
+    @Test
+    fun statementImportEmpty() = shot("123d-import-empty") { Page { Import(com.akenory.planovo.ui.statement.ImportUi()) } }
+
+    @Test
+    fun homeBankWaiting() = shot("124-home-bank") {
+        val f = Forecast(budget, today = ImportSamples.day)
+        HomeScreen(
+            budget = budget, home = f.home(), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f, bankWaiting = 7,
+        )
+    }
+
     /** Иконка приложения: цветная (как на рабочем столе) и одноцветная (тематические значки Android 13+). */
     @Test
     fun launcherIcon() {

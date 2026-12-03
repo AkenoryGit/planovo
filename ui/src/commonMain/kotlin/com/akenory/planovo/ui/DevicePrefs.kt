@@ -32,6 +32,8 @@ data class DevicePrefs(
     val weekDay: Int = 7,
     /** Итоги какого месяца уже посмотрели («2026-11»): карточка на главной больше не показывается. */
     val resultsSeen: String = "",
+    /** Переводы, которые человек назвал «мой счёт» при разборе выписки (ключи описаний), — только этот телефон. */
+    val ownAccounts: Set<String> = emptySet(),
 ) {
     fun isOn(kind: ReminderKind): Boolean = reminders[kind] ?: true
     fun timeOf(kind: ReminderKind): Int = reminderTimes[kind] ?: DEFAULT_TIMES[kind] ?: 9 * 60

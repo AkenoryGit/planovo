@@ -34,6 +34,9 @@ interface AppModel {
     /** Все правки из экранов и черновики шторок. */
     val editor: Editor
 
+    /** Разбор выписок банков (этап 16); null — нет (экранные тесты без него). */
+    val statements: com.akenory.planovo.ui.statement.StatementImport? get() = null
+
     /** «Ещё» → «Семья»; null — без сервера. */
     val family: FamilyModel?
 

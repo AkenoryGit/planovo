@@ -1,6 +1,10 @@
 package com.akenory.planovo.ui
 
+import android.content.ContentResolver
 import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akenory.planovo.core.io.CopyReason
@@ -73,6 +77,39 @@ class MainViewModel(
         model.offerLoad(picked.name ?: "выбранный файл", picked.document, CopyReason.LOAD_FILE)
     }
 
+    /**
+     * Файл выписки банка (этап 16): из «Поделиться», «Открыть с помощью» или системного выбора файла.
+     * Читаем байты (не больше 20 МБ) вне главного потока и отдаём разбору.
+     */
+    fun onStatementPicked(resolver: ContentResolver, uri: Uri) {
+        val statements = model.statements
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    } ?: uri.lastPathSegment ?: "выписка"
+                    val bytes = resolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            out.write(buf, 0, read)
+                            if (out.size() > MAX_STATEMENT) throw IllegalStateException("файл больше 20 МБ — это не похоже на выписку")
+                        }
+                        out.toByteArray()
+                    } ?: throw IllegalStateException("файл не открылся")
+                    name to bytes
+                }
+            }
+            result.fold(
+                onSuccess = { (name, bytes) -> statements.add(name, bytes) },
+                onFailure = { statements.failed(uri.lastPathSegment ?: "выписка", it.message ?: "не удалось прочитать файл") },
+            )
+        }
+    }
+
     /** «Сохранить копию» в файл, который выбрал человек. */
     fun saveCopy(uri: Uri) = model.work {
         data.backups.saveCopy(uri)
@@ -80,6 +117,10 @@ class MainViewModel(
     }
 
     fun suggestedCopyName(): String = data.backups.suggestedName()
+
+    private companion object {
+        const val MAX_STATEMENT = 20 * 1024 * 1024
+    }
 }
 
 /** Копии перед заменой данных — файлы во внутренней памяти ([Backups]); ключ копии — путь к файлу. */

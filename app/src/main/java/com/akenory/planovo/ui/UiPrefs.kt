@@ -45,6 +45,7 @@ class UiPrefs(context: Context) : PrefsStore {
         detailedHome = prefs.getBoolean(DETAILED_HOME, false),
         weekDay = prefs.getInt(WEEK_DAY, 7).coerceIn(1, 7),
         resultsSeen = prefs.getString(RESULTS_SEEN, "") ?: "",
+        ownAccounts = prefs.getStringSet(OWN_ACCOUNTS, null).orEmpty().toSet(),
     )
 
     override fun setTheme(mode: ThemeMode) = prefs.edit().putString(THEME, mode.name).apply()
@@ -54,6 +55,7 @@ class UiPrefs(context: Context) : PrefsStore {
     override fun setDetailedHome(on: Boolean) = prefs.edit().putBoolean(DETAILED_HOME, on).apply()
     override fun setWeekDay(day: Int) = prefs.edit().putInt(WEEK_DAY, day.coerceIn(1, 7)).apply()
     override fun setResultsSeen(month: String) = prefs.edit().putString(RESULTS_SEEN, month).apply()
+    override fun setOwnAccounts(keys: Set<String>) = prefs.edit().putStringSet(OWN_ACCOUNTS, keys).apply()
     override fun setReminder(kind: ReminderKind, on: Boolean) = prefs.edit().putBoolean(REMINDER_ON + kind.name, on).apply()
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = prefs.edit().putInt(REMINDER_TIME + kind.name, minutes).apply()
     fun setBackupFolder(uri: String?) = prefs.edit().putString(BACKUP_FOLDER, uri).apply()
@@ -88,5 +90,6 @@ class UiPrefs(context: Context) : PrefsStore {
         const val DETAILED_HOME = "detailed_home"
         const val WEEK_DAY = "week_review_day"
         const val RESULTS_SEEN = "month_results_seen"
+        const val OWN_ACCOUNTS = "statement_own_accounts"
     }
 }

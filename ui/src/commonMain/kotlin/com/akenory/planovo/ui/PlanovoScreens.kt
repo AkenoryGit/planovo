@@ -78,6 +78,7 @@ import com.akenory.planovo.ui.feed.rememberFeedNav
 import com.akenory.planovo.ui.home.HomeScreen
 import com.akenory.planovo.ui.home.MonthResultsContent
 import com.akenory.planovo.ui.home.WeekContent
+import com.akenory.planovo.ui.statement.ImportContent
 import com.akenory.planovo.ui.more.AdjustmentContent
 import com.akenory.planovo.ui.more.CategoriesContent
 import com.akenory.planovo.ui.more.CategorySheet
@@ -226,7 +227,7 @@ private fun MainScaffold(
         when {
             // Открыли с главной (сверка, цели, неделя, итоги месяца) — «Назад» ведёт обратно на главную.
             (morePage == MorePage.ADJUSTMENT || morePage == MorePage.GOALS || morePage == MorePage.WEEK ||
-                morePage == MorePage.REPORTS || morePage == MorePage.RESULTS) && adjustFromHome -> {
+                morePage == MorePage.REPORTS || morePage == MorePage.RESULTS || morePage == MorePage.IMPORT) && adjustFromHome -> {
                 morePage = null
                 reportMonth = null
                 adjustFromHome = false
@@ -304,6 +305,23 @@ private fun MainScaffold(
         morePage = MorePage.RESULTS
         tab = Tab.MORE
     }
+    // Разбор выписок (этап 16): «+» → «Выписка», «Ещё» → «Выписки банков», файл из «Поделиться» / «Открыть в».
+    val importModel = model.statements
+    val importUi = importModel?.state?.collectAsStateWithLifecycle()?.value
+    val openImport: () -> Unit = {
+        importModel?.start()
+        adjustFromHome = tab == Tab.TODAY
+        morePage = MorePage.IMPORT
+        tab = Tab.MORE
+    }
+    val importOpens = importModel?.openRequests?.collectAsStateWithLifecycle()?.value ?: 0
+    var importOpensSeen by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(importOpens) {
+        if (importOpens > importOpensSeen) {
+            importOpensSeen = importOpens
+            if (morePage != MorePage.IMPORT || tab != Tab.MORE) openImport()
+        }
+    }
     // Копилка с «Целей» — покупка в «Плане» → «Покупки».
     val openPurchases: (com.akenory.planovo.core.model.Purchase?) -> Unit = { p ->
         planPurchases = true
@@ -377,6 +395,8 @@ private fun MainScaffold(
                         onOpenWeek = openWeek,
                         onOpenResults = state.home.results?.takeIf { it.month.toString() != device.resultsSeen }?.let { openResults },
                         greetingName = myName,
+                        bankWaiting = importUi?.waiting ?: 0,
+                        onOpenImport = openImport,
                         forecast = state.forecast,
                         chartRange = chartRange,
                         onChartRange = model::setChartRange,
@@ -424,6 +444,23 @@ private fun MainScaffold(
                                         },
                                         onAdjust = { morePage = MorePage.ADJUSTMENT },
                                     )
+                                }
+                                MorePage.IMPORT -> {
+                                    if (importModel == null || importUi == null) {
+                                        LaunchedEffect(Unit) { moreBack() }
+                                    } else {
+                                        ScrollPage(wide, "Разбор выписки", onBack = moreBack) {
+                                            ImportContent(
+                                                importUi,
+                                                budget,
+                                                onPickFile = files.pickStatement,
+                                                onAnswer = importModel::answer,
+                                                onOwn = importModel::ownAccount,
+                                                onCommit = importModel::commit,
+                                                onDrop = importModel::close,
+                                            )
+                                        }
+                                    }
                                 }
                                 MorePage.RESULTS -> {
                                     val results = state.home.results
@@ -527,6 +564,7 @@ private fun MainScaffold(
                                     update = update,
                                     onCheckUpdate = model::checkUpdate,
                                     onDownloadUpdate = downloadUpdate,
+                                    onOpenImport = if (importModel != null) openImport else null,
                                 )
                             }
                         }
@@ -550,6 +588,10 @@ private fun MainScaffold(
             onChange = editor::updateQuickAdd,
             onSave = editor::saveQuickAdd,
             onDismiss = editor::closeQuickAdd,
+            onStatement = if (importModel != null) ({
+                editor.closeQuickAdd()
+                openImport()
+            }) else null,
         )
     }
     card?.let { draft ->

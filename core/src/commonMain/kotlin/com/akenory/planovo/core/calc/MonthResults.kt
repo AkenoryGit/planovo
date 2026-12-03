@@ -48,6 +48,8 @@ data class MonthResults(
     val debtsPaid: Money?,
     val top: List<CategoryTotal>,
     val entered: Int,
+    /** Из них внесено из выписок банков (этап 16). */
+    val fromStatements: Int = 0,
     val over: List<Deviation>,
     val under: List<Deviation>,
     val thought: String,
@@ -109,6 +111,10 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         entered = operations.count {
             it.date.yearMonth == month && it.status == com.akenory.planovo.core.model.OpStatus.FACT &&
                 it.kind == SectionKind.EXPENSE && it.categoryId != null && it.source != OperationSource.ADJUSTMENT
+        },
+        fromStatements = operations.count {
+            it.date.yearMonth == month && it.status == com.akenory.planovo.core.model.OpStatus.FACT &&
+                it.source == OperationSource.ONE_OFF && it.note.startsWith(com.akenory.planovo.core.statement.Reconcile.NOTE_PREFIX)
         },
         over = over,
         under = under,

@@ -69,6 +69,10 @@ fun PlanovoApp(vm: MainViewModel) {
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.onFilePicked(uri)
     }
+    // Выписка банка (этап 16): PDF, Excel и CSV; банки и облака иногда отдают их как «любой файл».
+    val statementLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.onStatementPicked(context.contentResolver, uri)
+    }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.saveCopy(uri)
     }
@@ -95,6 +99,7 @@ fun PlanovoApp(vm: MainViewModel) {
             exportLauncher.launch(name)
         },
         pickFile = { openLauncher.launch(arrayOf("*/*")) },
+        pickStatement = { statementLauncher.launch(StatementFiles.MIME_TYPES) },
         saveCopy = { saveLauncher.launch(vm.suggestedCopyName()) },
         pickFolder = { folderLauncher.launch(null) },
         askNotifications = {

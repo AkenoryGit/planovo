@@ -43,7 +43,10 @@ class MainActivity : ComponentActivity() {
         // Открыли из уведомления или виджета — сразу нужный экран (ТЗ 8). После поворота — уже открыт.
         // Запуск из «Недавних» повторяет старый интент — его экран уже открывали, второй раз не надо.
         val fromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromHistory) vm.model.open(OpenRequest.parse(intent?.getStringExtra(OpenRequest.EXTRA)))
+        if (savedInstanceState == null && !fromHistory) {
+            vm.model.open(OpenRequest.parse(intent?.getStringExtra(OpenRequest.EXTRA)))
+            receiveStatement(intent)
+        }
         askNotificationsOnce()
         setContent {
             val device by vm.model.device.collectAsStateWithLifecycle()
@@ -87,6 +90,22 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         vm.model.open(OpenRequest.parse(intent.getStringExtra(OpenRequest.EXTRA)))
+        receiveStatement(intent)
+    }
+
+    /** Выписку прислали из банка или браузера («Поделиться», «Открыть с помощью») — в разбор (этап 16). */
+    private fun receiveStatement(intent: Intent?) {
+        val uri = when (intent?.action) {
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        } ?: return
+        vm.onStatementPicked(contentResolver, uri)
     }
 
     /** Android 13+: уведомлениям нужно разрешение — спрашиваем один раз, дальше — из настроек. */
