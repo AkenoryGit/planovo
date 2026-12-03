@@ -50,5 +50,8 @@ object PlanovoIcons {
     }
 
     /** Ручка для перетаскивания (порядок статей). */
+    /** Флажок — трудный день впереди (новая главная, этап 15а). */
+    val Flag: ImageVector by lazy { icon("Flag", "M14.4,6L14,4H5v17h2v-7h5.6l0.4,2h7V6z") }
+
     val DragHandle: ImageVector by lazy { icon("DragHandle", "M20,9H4v2h16V9zM4,15h16v-2H4V15z") }
 }

@@ -53,14 +53,14 @@ class HomeGoldenTest {
 
     @Test
     fun hardDayInsteadOfBottom() {
-        // Этап 15а: вместо «дна» — трудный день 9 декабря: не хватит даже кредиток на 33 783 ₽; до него
-        // 9 поступлений — откладывать с каждого по 3 800 ₽ (33 783 / 9, вверх до 100 ₽).
+        // Этап 15а: вместо «дна» — трудный день 9 декабря: не хватит даже кредиток на 33 783 ₽; откладывать
+        // в октябре и ноябре по 16 900 ₽ (33 783 / 2, вверх до 100 ₽).
         val h = home.hardDay!!
         assertEquals(d("2026-12-09"), h.date)
         assertTrue(h.critical)
         assertEquals(Money(3_378_316), h.belowLimitBy)
-        assertEquals(9, h.incomes)
-        assertEquals(Money.rub(3_800), h.setAside)
+        assertEquals(listOf(YearMonth(2026, 10), YearMonth(2026, 11)), h.months)
+        assertEquals(Money.rub(16_900), h.setAside)
     }
 
     @Test

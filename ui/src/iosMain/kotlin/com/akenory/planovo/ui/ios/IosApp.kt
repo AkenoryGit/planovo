@@ -426,6 +426,7 @@ internal class IosPrefs : PrefsStore {
         partnerSpends = d.boolForKey(PARTNER_SPENDS),
         detailedHome = d.boolForKey(DETAILED_HOME),
         weekDay = if (d.objectForKey(WEEK_DAY) == null) 7 else d.integerForKey(WEEK_DAY).toInt().coerceIn(1, 7),
+        resultsSeen = d.stringForKey(RESULTS_SEEN) ?: "",
     )
 
     /** Папка автокопий — закладка «Файлов» (base64) и её имя для показа. */
@@ -457,6 +458,7 @@ internal class IosPrefs : PrefsStore {
     override fun setPartnerSpends(on: Boolean) = d.setBool(on, PARTNER_SPENDS)
     override fun setDetailedHome(on: Boolean) = d.setBool(on, DETAILED_HOME)
     override fun setWeekDay(day: Int) = d.setInteger(day.coerceIn(1, 7).toLong(), WEEK_DAY)
+    override fun setResultsSeen(month: String) = d.setObject(month, RESULTS_SEEN)
     override fun setReminder(kind: ReminderKind, on: Boolean) = d.setBool(on, REMINDER_ON + kind.name)
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = d.setInteger(minutes.toLong(), REMINDER_TIME + kind.name)
 
@@ -472,6 +474,7 @@ internal class IosPrefs : PrefsStore {
         const val PARTNER_SPENDS = "partnerSpends"
         const val DETAILED_HOME = "detailedHome"
         const val WEEK_DAY = "weekReviewDay"
+        const val RESULTS_SEEN = "monthResultsSeen"
         const val REMINDER_ON = "reminderOn_"
         const val REMINDER_TIME = "reminderTime_"
         const val BACKUP_FOLDER = "backupFolder"

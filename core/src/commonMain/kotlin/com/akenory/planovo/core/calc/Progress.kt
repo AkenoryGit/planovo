@@ -1,6 +1,7 @@
 package com.akenory.planovo.core.calc
 
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.YearMonth
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.yearMonth
@@ -46,9 +47,9 @@ fun DebtPlan.remainingOn(date: LocalDate): Money =
 /**
  * Трудный день вместо «дна» (принцип 3): день с самым низким остатком впереди, если там меньше минимума.
  * [shortfall] — сколько не хватает до минимума; [belowLimitBy] — не хватит даже кредиток (null — в пределах их).
- * [incomes] — доходов до трудного дня (после сегодня); [setAside] — сколько откладывать с каждого, чтобы трудный день
- * прошёл без нехватки (до лимитов кредиток, если не хватит даже их, иначе до минимума); без доходов — урезать сразу
- * всю сумму. [movable] — самая крупная запланированная покупка или разовая трата до трудного дня: её можно перенести;
+ * [months] — месяцы, в которые откладывать (с текущего по месяц перед трудным днём; трудный день в этом месяце — только
+ * этот); [setAside] — сколько откладывать в каждый из них, чтобы трудный день прошёл без нехватки (до лимитов
+ * кредиток, если не хватит даже их, иначе до минимума), вверх до 100 ₽: «отложите по 30 000 ₽ в декабре и январе». [movable] — самая крупная запланированная покупка или разовая трата до трудного дня: её можно перенести;
  * [movingFixes] — перенос на после трудного дня снимает нехватку.
  */
 data class HardDay(
@@ -58,7 +59,7 @@ data class HardDay(
     val daysUntil: Int,
     val shortfall: Money,
     val belowLimitBy: Money?,
-    val incomes: Int,
+    val months: List<YearMonth>,
     val setAside: Money,
     val movable: Operation?,
     val movingFixes: Boolean,
@@ -81,8 +82,14 @@ fun Forecast.hardDay(): HardDay? {
     val limit = -budget.account.creditLimit
     val belowLimit = if (bottom.balance < limit) limit - bottom.balance else null
     val need = belowLimit ?: (minimum - bottom.balance)
-    val incomes = operations.count { it.date > today && it.date <= bottom.date && isPayday(it) }
-    val setAside = ceilHundred(if (incomes == 0) need else need.dividedBy(incomes))
+    val months = ArrayList<YearMonth>()
+    var month = today.yearMonth
+    while (month < bottom.date.yearMonth) {
+        months += month
+        month = month.plusMonths(1)
+    }
+    if (months.isEmpty()) months += today.yearMonth
+    val setAside = ceilHundred(need.dividedBy(months.size))
     val movable = operations
         .filter {
             it.date > today && it.date <= bottom.date && it.source == OperationSource.ONE_OFF &&
@@ -96,7 +103,7 @@ fun Forecast.hardDay(): HardDay? {
         daysUntil = today.daysUntil(bottom.date),
         shortfall = minimum - bottom.balance,
         belowLimitBy = belowLimit,
-        incomes = incomes,
+        months = months,
         setAside = setAside,
         movable = movable,
         movingFixes = movable != null && movable.amount >= need,

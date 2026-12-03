@@ -130,12 +130,19 @@ fun HomeScreen(
     detailed: Boolean = false,
     /** Недельный разбор (этап 15а). */
     onOpenWeek: () -> Unit = onOpenUnchecked,
-    /** Итоги месяца → отчёт месяца. */
-    onOpenReport: (com.akenory.planovo.core.YearMonth) -> Unit = {},
+    /** Итоги месяца → экран итогов (доска «Итоги месяца»); null — карточки нет (уже посмотрели). */
+    onOpenResults: (() -> Unit)? = {},
+    /** Своё имя в семье — «Привет, Паша!»; null — просто «Привет!». */
+    greetingName: String? = null,
 ) {
     // Левая страница (или верх листа): деньги, листочки, неделя, график.
     val main: @Composable () -> Unit = {
-        Header(home.today, hideAmounts, onToggleHide)
+        Header(
+            home.today,
+            if (detailed) "Сегодня" else "Привет" + (greetingName?.let { ", $it" } ?: "") + "!",
+            hideAmounts,
+            onToggleHide,
+        )
         Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             update?.let { UpdateNote(it, onDownloadUpdate, onUpdateLater) }
             if (detailed) {
@@ -145,10 +152,9 @@ fun HomeScreen(
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
                 forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
             } else {
-                home.results?.let { ResultsNote(budget, it, onOpenReport) }
-                MoneyBlock(budget, home, onAdjust)
-                home.daily?.let { DailyNote(it) }
-                HardDayNote(budget, home, onOpenDate, onOpenOp)
+                val results = home.results
+                if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
+                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
                 goals?.let { GoalNote(it, onOpenGoals) }
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
             }
@@ -175,9 +181,9 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(today: LocalDate, hideAmounts: Boolean, onToggleHide: () -> Unit) {
+private fun Header(today: LocalDate, title: String, hideAmounts: Boolean, onToggleHide: () -> Unit) {
     ScreenTitle(
-        "Сегодня",
+        title,
         subtitle = "${Words.weekday(today.dayOfWeek)}, ${Words.dayMonth(today)}",
         note = marginDate(today),
     ) {
@@ -311,7 +317,7 @@ private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
 
 @Composable
 private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit, onMarkOp: (Operation) -> Unit) {
-    SectionTitle("Сегодня")
+    SectionTitle("Сегодня по плану")
     if (home.todayOperations.isEmpty()) {
         Text("На сегодня операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
     } else {

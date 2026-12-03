@@ -71,6 +71,7 @@ interface PrefsStore {
 
     /** День недельного разбора: 1 — понедельник … 7 — воскресенье. */
     fun setWeekDay(day: Int)
+    fun setResultsSeen(month: String)
 }
 
 /**
@@ -180,6 +181,12 @@ class PlanovoModel(
         prefs.setWeekDay(day)
         refreshDevice()
         effects.onReminderChanged(ReminderKind.WEEK_REVIEW)
+    }
+
+    /** Итоги месяца посмотрели («Отлично, дальше»): карточка на главной скрывается. */
+    override fun setResultsSeen(month: String) {
+        prefs.setResultsSeen(month)
+        refreshDevice()
     }
 
     /** «Крупные траты партнёра» — уведомление, когда другой участник семьи вносит крупную трату. */

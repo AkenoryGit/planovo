@@ -40,6 +40,12 @@ object Words {
     /** «ноябрь» — название месяца [month] (1–12) строчными, без года. */
     fun monthName(month: Int): String = MONTHS[month - 1]
 
+    /** «в декабре», «в декабре и январе», «в октябре, ноябре и декабре» — без года. */
+    fun inMonths(months: List<YearMonth>): String {
+        val names = months.map { MONTHS_PREPOSITIONAL[it.month - 1] }
+        return "в " + if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString(", ") + " и " + names.last()
+    }
+
     /** «в декабре 2027». */
     fun inMonth(m: YearMonth): String = "в ${MONTHS_PREPOSITIONAL[m.month - 1]} ${m.year}"
 

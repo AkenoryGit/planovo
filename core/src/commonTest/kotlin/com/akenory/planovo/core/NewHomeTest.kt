@@ -1,6 +1,7 @@
 package com.akenory.planovo.core
 
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.calc.Zone
 import com.akenory.planovo.core.calc.dailyAllowance
@@ -165,7 +166,7 @@ class NewHomeTest {
         assertTrue(h.critical)
         assertEquals(rub(5_000), h.belowLimitBy)
         assertEquals(rub(25_000), h.shortfall)
-        assertEquals(0, h.incomes)
+        assertEquals(listOf(YearMonth(2026, 10)), h.months)
         assertEquals(rub(5_000), h.setAside)
         assertEquals(21L, h.movable?.sourceId)
         assertTrue(h.movingFixes)
@@ -173,7 +174,7 @@ class NewHomeTest {
     }
 
     @Test
-    fun hardDayWithinCreditLimitSplitsByIncomes() {
+    fun hardDayWithinCreditLimitSplitsByMonths() {
         val b = budget(
             balance = 10_000,
             creditLimit = 50_000,
@@ -185,8 +186,12 @@ class NewHomeTest {
         assertEquals(rub(-30_000), h.balance)
         assertFalse(h.critical)
         assertEquals(Zone.BELOW_MINIMUM, h.zone)
-        assertEquals(1, h.incomes)
+        // Трудный день в ноябре — откладывать в октябре: все 30 000 ₽.
+        assertEquals(listOf(YearMonth(2026, 10)), h.months)
         assertEquals(rub(30_000), h.setAside)
+        assertEquals("в октябре", Words.inMonths(h.months))
+        assertEquals("в декабре и январе", Words.inMonths(listOf(YearMonth(2026, 12), YearMonth(2027, 1))))
+        assertEquals("в октябре, ноябре и декабре", Words.inMonths(listOf(YearMonth(2026, 10), YearMonth(2026, 11), YearMonth(2026, 12))))
         // Повседневная разовая — не покупка: переносить не предлагаем.
         assertNull(h.movable)
     }
@@ -235,6 +240,7 @@ class NewHomeTest {
         // Главные траты — без кредита: еда (8 000 + 4 неотмеченных по 7 000), кафе (1 000 + 3 000 + 1 500 + 5 000), вещи.
         assertEquals(listOf(FOOD, CAFE, THINGS), r.top.map { it.categoryId })
         assertEquals(rub(36_000), r.top.first().amount)
+        assertTrue(r.entered > 0, "внесённые траты")
         // Кафе: план — день рождения и разовая (8 000), прошло 10 500 → больше на 2 500; вещи без плана — 2 000.
         assertEquals(listOf(CAFE, THINGS), r.over.map { it.categoryId })
         assertTrue(r.thought.contains("Кафе"), r.thought)

@@ -37,7 +37,7 @@ data class Deviation(val categoryId: Long, val plan: Money, val actual: Money) {
 /**
  * Итоги месяца [month]. [income], [expense] — пришло и ушло (отмеченное и неотмеченный план, как в прогнозе);
  * [expensePlan] — расходы по плану; [debtsPaid] — насколько уменьшились долги «Целей» за месяц (null — долги
- * не вписаны); [top] — главные статьи трат (до трёх, без кредитов); [over] и [under] — статьи расходов, заметно
+ * не вписаны); [top] — главные статьи трат (до четырёх, без кредитов); [entered] — сколько трат внесено «прошло»; [over] и [under] — статьи расходов, заметно
  * больше и меньше плана (самые большие отклонения первыми); [thought] — одна мысль на следующий месяц.
  */
 data class MonthResults(
@@ -47,6 +47,7 @@ data class MonthResults(
     val expensePlan: Money,
     val debtsPaid: Money?,
     val top: List<CategoryTotal>,
+    val entered: Int,
     val over: List<Deviation>,
     val under: List<Deviation>,
     val thought: String,
@@ -85,7 +86,7 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         .map { CategoryTotal(it.categoryId, it.fact + it.unchecked) }
         .filter { it.amount > Money.ZERO }
         .sortedByDescending { it.amount }
-        .take(3)
+        .take(4)
     val deviations = lines
         .map { Deviation(it.categoryId, it.planToDate, it.fact + it.unchecked) }
         .filter { isNotable(it.difference, it.plan) }
@@ -105,6 +106,10 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         expensePlan = expensePlan,
         debtsPaid = debtsPaid,
         top = top,
+        entered = operations.count {
+            it.date.yearMonth == month && it.status == com.akenory.planovo.core.model.OpStatus.FACT &&
+                it.kind == SectionKind.EXPENSE && it.categoryId != null && it.source != OperationSource.ADJUSTMENT
+        },
         over = over,
         under = under,
         thought = thought(expense, expensePlan, over, debtsPaid),

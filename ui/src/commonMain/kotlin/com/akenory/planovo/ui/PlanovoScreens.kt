@@ -76,6 +76,7 @@ import com.akenory.planovo.ui.edit.find
 import com.akenory.planovo.ui.feed.FeedScreen
 import com.akenory.planovo.ui.feed.rememberFeedNav
 import com.akenory.planovo.ui.home.HomeScreen
+import com.akenory.planovo.ui.home.MonthResultsContent
 import com.akenory.planovo.ui.home.WeekContent
 import com.akenory.planovo.ui.more.AdjustmentContent
 import com.akenory.planovo.ui.more.CategoriesContent
@@ -225,7 +226,7 @@ private fun MainScaffold(
         when {
             // Открыли с главной (сверка, цели, неделя, итоги месяца) — «Назад» ведёт обратно на главную.
             (morePage == MorePage.ADJUSTMENT || morePage == MorePage.GOALS || morePage == MorePage.WEEK ||
-                morePage == MorePage.REPORTS) && adjustFromHome -> {
+                morePage == MorePage.REPORTS || morePage == MorePage.RESULTS) && adjustFromHome -> {
                 morePage = null
                 reportMonth = null
                 adjustFromHome = false
@@ -240,6 +241,9 @@ private fun MainScaffold(
 
     val budget = state.forecast.budget
     val editor = model.editor
+    // «Привет, Паша!» — своё имя в семье (новая главная, этап 15а); вне семьи имени нет.
+    val homePeople by model.people.collectAsStateWithLifecycle()
+    val myName = homePeople.me.firstNotNullOfOrNull { homePeople.names[it]?.trim()?.takeIf(String::isNotEmpty) }
     val quickAdd by editor.quickAdd.collectAsStateWithLifecycle()
     val card by editor.card.collectAsStateWithLifecycle()
     val uncheckedOpen by editor.uncheckedOpen.collectAsStateWithLifecycle()
@@ -289,16 +293,15 @@ private fun MainScaffold(
         morePage = MorePage.GOALS
         tab = Tab.MORE
     }
-    // Недельный разбор и отчёт месяца с главной (этап 15а) — «Назад» ведёт обратно на главную.
+    // Недельный разбор и итоги месяца с главной (этап 15а) — «Назад» ведёт обратно на главную.
     val openWeek: () -> Unit = {
         adjustFromHome = tab == Tab.TODAY
         morePage = MorePage.WEEK
         tab = Tab.MORE
     }
-    val openReport: (YearMonth) -> Unit = { month ->
+    val openResults: () -> Unit = {
         adjustFromHome = tab == Tab.TODAY
-        morePage = MorePage.REPORTS
-        reportMonth = month.toString()
+        morePage = MorePage.RESULTS
         tab = Tab.MORE
     }
     // Копилка с «Целей» — покупка в «Плане» → «Покупки».
@@ -328,6 +331,10 @@ private fun MainScaffold(
             OpenRequest.Week -> {
                 tab = Tab.TODAY
                 openWeek()
+            }
+            OpenRequest.MonthResults -> {
+                tab = Tab.TODAY
+                if (state.home.results != null) openResults()
             }
         }
         model.consumeOpen()
@@ -368,7 +375,8 @@ private fun MainScaffold(
                         onOpenUnchecked = { editor.openUnchecked() },
                         detailed = device.detailedHome,
                         onOpenWeek = openWeek,
-                        onOpenReport = openReport,
+                        onOpenResults = state.home.results?.takeIf { it.month.toString() != device.resultsSeen }?.let { openResults },
+                        greetingName = myName,
                         forecast = state.forecast,
                         chartRange = chartRange,
                         onChartRange = model::setChartRange,
@@ -416,6 +424,27 @@ private fun MainScaffold(
                                         },
                                         onAdjust = { morePage = MorePage.ADJUSTMENT },
                                     )
+                                }
+                                MorePage.RESULTS -> {
+                                    val results = state.home.results
+                                    if (results == null) {
+                                        LaunchedEffect(Unit) { moreBack() }
+                                    } else {
+                                        ScrollPage(wide, results.title, onBack = moreBack) {
+                                            MonthResultsContent(
+                                                budget,
+                                                results,
+                                                onDone = {
+                                                    model.setResultsSeen(results.month.toString())
+                                                    moreBack()
+                                                },
+                                                onOpenReport = {
+                                                    morePage = MorePage.REPORTS
+                                                    reportMonth = results.month.toString()
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                                 MorePage.REPORTS -> {
                                     val month = reportMonth?.let(::parseYearMonth)

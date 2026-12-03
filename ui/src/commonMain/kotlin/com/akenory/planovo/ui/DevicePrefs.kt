@@ -30,6 +30,8 @@ data class DevicePrefs(
     val detailedHome: Boolean = false,
     /** День недельного разбора (этап 15а): 1 — понедельник … 7 — воскресенье (по умолчанию). */
     val weekDay: Int = 7,
+    /** Итоги какого месяца уже посмотрели («2026-11»): карточка на главной больше не показывается. */
+    val resultsSeen: String = "",
 ) {
     fun isOn(kind: ReminderKind): Boolean = reminders[kind] ?: true
     fun timeOf(kind: ReminderKind): Int = reminderTimes[kind] ?: DEFAULT_TIMES[kind] ?: 9 * 60

@@ -18,6 +18,9 @@ sealed interface OpenRequest {
     /** Недельный разбор (этап 15а). */
     data object Week : OpenRequest
 
+    /** Итоги месяца (1-го числа). */
+    data object MonthResults : OpenRequest
+
     fun encode(): String = when (this) {
         QuickAdd -> "quick_add"
         is Feed -> "feed:$date"
@@ -25,6 +28,7 @@ sealed interface OpenRequest {
         Adjustment -> "adjustment"
         Home -> "home"
         Week -> "week"
+        MonthResults -> "month_results"
     }
 
     companion object {
@@ -37,6 +41,7 @@ sealed interface OpenRequest {
             text == "adjustment" -> Adjustment
             text == "home" -> Home
             text == "week" -> Week
+            text == "month_results" -> MonthResults
             text.startsWith("feed:") -> runCatching { Feed(LocalDate.parse(text.removePrefix("feed:"))) }.getOrNull()
             else -> null
         }
@@ -50,5 +55,5 @@ fun Reminder.openRequest(): OpenRequest = when (kind) {
     ReminderKind.UNCHECKED -> OpenRequest.Unchecked
     ReminderKind.CHECK_BANK -> OpenRequest.Adjustment
     ReminderKind.WEEK_REVIEW -> OpenRequest.Week
-    ReminderKind.MONTH_RESULTS -> OpenRequest.Home
+    ReminderKind.MONTH_RESULTS -> OpenRequest.MonthResults
 }
