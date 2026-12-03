@@ -1,0 +1,59 @@
+# Очистка перед открытием репозитория (этап 14, шаг 14.0д). Запускает Дмитрий: Actions → «Очистка» → Run workflow.
+# Удаляет только старое, что осталось от закрытой истории (её полная копия — закрытый planovo-archive):
+#   - релизы и теги версий до 0.12.0 включительно (APK и тексты — в planovo-archive, ветка releases);
+#   - старые ветки ci-schemas, ci-screens*, ios, notebook, server, sync (их копии — в planovo-archive);
+#   - все кэши сборок (в старом кэше Gradle — снимки экранов на настоящих данных);
+#   - журналы сборок до новой истории (03.12.2026 10:14 UTC), если какие-то остались.
+# Новые релизы (0.13.0 и дальше), main и рабочие ветки не трогает. После запуска файл можно удалить.
+name: Очистка
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: Релизы и теги до 0.12.0
+        run: |
+          old() { IFS=. read -r a b c <<< "${1#v}"; [ $(( a * 10000 + b * 100 + c )) -le 1200 ]; }
+          for t in $(gh api "repos/$R/releases?per_page=100" --jq '.[].tag_name'); do
+            if old "$t"; then gh release delete "$t" -R "$R" --yes && echo "удалён релиз $t"; fi
+          done
+          for t in $(gh api "repos/$R/git/matching-refs/tags/v" --jq '.[].ref' | sed 's#^refs/tags/##'); do
+            if old "$t"; then gh api -X DELETE "repos/$R/git/refs/tags/$t" && echo "удалён тег $t"; fi
+          done
+
+      - name: Старые ветки
+        run: |
+          for b in ci-schemas ci-screens ci-screens-ios ci-screens-notebook ci-screens-sync ios notebook server sync; do
+            if gh api -X DELETE "repos/$R/git/refs/heads/$b" >/dev/null 2>&1; then echo "удалена ветка $b"; else echo "ветки $b нет"; fi
+          done
+
+      - name: Кэши сборок
+        run: |
+          N=0
+          for id in $(gh api "repos/$R/actions/caches?per_page=100" --paginate --jq '.actions_caches[].id'); do
+            gh api -X DELETE "repos/$R/actions/caches/$id" && N=$((N + 1))
+          done
+          echo "удалено кэшей: $N"
+
+      - name: Старые журналы сборок
+        run: |
+          N=0
+          for id in $(gh api "repos/$R/actions/runs?per_page=100&created=<2026-12-03T10:14:00Z" --paginate --jq '.workflow_runs[].id'); do
+            gh api -X DELETE "repos/$R/actions/runs/$id" && N=$((N + 1))
+          done
+          echo "удалено журналов: $N"
+
+      - name: Итог
+        run: |
+          echo "::notice title=Очистка::Готово. Осталось: релизов $(gh api "repos/$R/releases?per_page=100" --jq length), тегов $(gh api "repos/$R/git/matching-refs/tags/" --jq length), веток $(gh api "repos/$R/branches?per_page=100" --jq length), кэшей $(gh api "repos/$R/actions/caches" --jq .total_count)."

@@ -10,6 +10,7 @@ Android-приложение Дмитрия для бюджета семьи п�
 4. Оформление «Тетрадь» (0.8) готово и влито в main: ТЗ дизайна https://claude.ai/code/artifact/3c5f4826-260f-4454-856f-562eb3993447, решения — раздел «Дизайн» в `docs/decisions.md`. Новые экраны и правки — в том же стиле (см. «Тема «Тетрадь»» ниже).
 
 ## Сборка и проверка
+- Репозиторий открытый; история начата заново 03.12.2026. Старая история, все прежние ветки и APK релизов до 0.12.0 — закрытый `AkenoryGit/planovo-archive` (APK и тексты — ветка `releases`); старые SHA в документах — оттуда. Номер сборки iPhone — 1000 + число коммитов.
 - Локально собрать нельзя: из облачной среды закрыты Google Maven, Maven Central и загрузка Gradle. Вся проверка — через GitHub Actions (workflow «Сборка», `.github/workflows/build.yml`) после `git push`.
 - Статус сборок: `gh api repos/AkenoryGit/planovo/actions/runs --jq '.workflow_runs[:3][] | {id, status, conclusion, head_sha}'`.
 - API секретов Actions через прокси закрыт. Ключ подписи в репозитории не лежит (он открытый): файл — секрет `KEYSTORE_BASE64` (base64 `planovo-release.jks`, псевдоним `planovo`), пароль — секрет `KEYSTORE_PASSWORD`; задаёт Дмитрий, как — `app/signing/README.md`.
