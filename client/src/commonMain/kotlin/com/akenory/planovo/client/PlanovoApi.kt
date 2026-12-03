@@ -138,6 +138,35 @@ class PlanovoApi(
     /** Войти в семью по коду приглашения. Неверный или просроченный — `invite_not_found`. */
     suspend fun accept(code: String): FamilyInfo = send(HttpMethod.Post, "/invites/${code.filter(Char::isDigit)}/accept")
 
+    // ——— Друзья (этап 21): дружат семьи, видны только ранги и шаги ———
+
+    /** Свои карточка, друзья и вызовы месяца [month] («2026-12»; null — все последние). Без семьи — `no_family`. */
+    suspend fun friends(month: String? = null): FriendsInfo = send(HttpMethod.Get, "/friends") {
+        if (month != null) parameter("month", month)
+    }
+
+    /** Показываться друзьям: своя карточка (ранг и шаги, без сумм). */
+    suspend fun friendCard(card: FriendCardRequest): Done = send(HttpMethod.Put, "/friends/card") { json(card) }
+
+    /** Не показываться друзьям (дружба остаётся). */
+    suspend fun hideFriendCard(): Done = send(HttpMethod.Delete, "/friends/card")
+
+    /** Приглашение в друзья: 6 цифр и ссылка, 7 дней, один раз. */
+    suspend fun friendInvite(): InviteInfo = send(HttpMethod.Post, "/friends/invites")
+
+    /** Принять приглашение в друзья. Неверный код — `invite_not_found`. */
+    suspend fun acceptFriend(code: String): FriendsInfo = send(HttpMethod.Post, "/friends/invites/${code.filter(Char::isDigit)}/accept")
+
+    suspend fun removeFriend(familyId: Long): Done = send(HttpMethod.Delete, "/friends/$familyId")
+
+    /** Новый вызов на месяц; своя семья сразу участвует. */
+    suspend fun challenge(title: String, month: String): ChallengeInfo = send(HttpMethod.Post, "/challenges") { json(ChallengeRequest(title, month)) }
+
+    suspend fun joinChallenge(id: Long): Done = send(HttpMethod.Post, "/challenges/$id/join")
+
+    /** «Сорвался» ([failed]) или снова «держится». */
+    suspend fun challengeState(id: Long, failed: Boolean): Done = send(HttpMethod.Post, "/challenges/$id/state") { json(ChallengeStateRequest(failed)) }
+
     /** Отдать свои правки. Повторная отправка (ответ потерялся) безопасна — сервер вернёт те же номера. */
     suspend fun push(changes: List<OutgoingChange>): PushResponse = send(HttpMethod.Post, "/sync/push") { json(PushRequest(changes)) }
 

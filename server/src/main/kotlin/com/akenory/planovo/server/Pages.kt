@@ -38,6 +38,30 @@ fun Route.pages() {
         """.trimIndent()
         call.respondText(page("Приглашение в Planovo", body), ContentType.Text.Html)
     }
+    // Приглашение в друзья (этап 21): так же, без проверки кода.
+    get("/friend/{code}") {
+        val code = call.parameters["code"].orEmpty()
+        if (code.length != 6 || !code.all { it.isDigit() }) {
+            call.respondText(
+                page("Приглашение не найдено", "<h1>Ссылка неполная</h1><p>Попросите прислать приглашение ещё раз.</p>"),
+                ContentType.Text.Html,
+                HttpStatusCode.NotFound,
+            )
+            return@get
+        }
+        val shown = code.substring(0, 3) + "&nbsp;" + code.substring(3)
+        val body = """
+            <h1>Приглашение в друзья</h1>
+            <p>Вас зовут в друзья в Planovo: друзья видят только ранги и шаги — без сумм.</p>
+            <p class="code">$shown</p>
+            <ol>
+              <li>Откройте Planovo на телефоне.</li>
+              <li>«Путь» → «Друзья» → «У меня есть код» и введите эти цифры.</li>
+            </ol>
+            <p class="note">Код действует 7 дней и подходит один раз.</p>
+        """.trimIndent()
+        call.respondText(page("Приглашение в друзья", body), ContentType.Text.Html)
+    }
 }
 
 /** Лист «тетради»: клетка, красное поле слева. */

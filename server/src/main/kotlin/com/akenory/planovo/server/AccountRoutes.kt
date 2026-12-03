@@ -9,6 +9,7 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 
 /**
  * Вход и семья (шаг 10.2; адреса — в server/README.md):
@@ -132,6 +133,76 @@ fun Route.accounts(s: Services) {
             AcceptResult.AlreadyInFamily -> throw Errors.alreadyInFamily()
             AcceptResult.TooMany -> throw Errors.tooMany(3600)
         }
+    }
+}
+
+/**
+ * Друзья (этап 21; адреса — в server/README.md): `/friends`, `/friends/card`, `/friends/invites`,
+ * `/friends/invites/{code}/accept`, `/friends/{family}`, `/challenges`, `/challenges/{id}/join`, `/challenges/{id}/state`.
+ * `?month=2026-12` у `/friends` — вызовы только этого месяца.
+ */
+fun Route.friends(s: Services) {
+    get("/friends") {
+        val device = call.device(s)
+        val month = call.request.queryParameters["month"]
+        call.respond(s.db.io { s.friends.info(it, device.userId, month) })
+    }
+
+    put("/friends/card") {
+        val device = call.device(s)
+        val card = call.receive<FriendCardRequest>()
+        s.db.io { s.friends.putCard(it, device.userId, card) }
+        call.respond(Done())
+    }
+
+    delete("/friends/card") {
+        val device = call.device(s)
+        s.db.io { s.friends.hide(it, device.userId) }
+        call.respond(Done())
+    }
+
+    post("/friends/invites") {
+        val device = call.device(s)
+        call.respond(s.db.io { s.friends.invite(it, device.userId, s.config.publicUrl) })
+    }
+
+    post("/friends/invites/{code}/accept") {
+        val device = call.device(s)
+        val code = call.parameters["code"].orEmpty()
+        when (val result = s.db.io { s.friends.accept(it, code, device.userId) }) {
+            is FriendAcceptResult.Done -> call.respond(result.info)
+            FriendAcceptResult.NotFound -> throw Errors.inviteNotFound()
+            FriendAcceptResult.Self -> throw Errors.badRequest("Это ваше же приглашение — отправьте его другу")
+            FriendAcceptResult.TooMany -> throw Errors.tooMany(3600)
+        }
+    }
+
+    delete("/friends/{family}") {
+        val device = call.device(s)
+        val other = call.parameters["family"]?.toLongOrNull() ?: throw Errors.familyNotFound()
+        s.db.io { s.friends.remove(it, device.userId, other) }
+        call.respond(Done())
+    }
+
+    post("/challenges") {
+        val device = call.device(s)
+        val request = call.receive<ChallengeRequest>()
+        call.respond(s.db.io { s.friends.challenge(it, device.userId, request) })
+    }
+
+    post("/challenges/{id}/join") {
+        val device = call.device(s)
+        val id = call.parameters["id"]?.toLongOrNull() ?: throw Errors.badRequest("Нет такого вызова")
+        s.db.io { s.friends.join(it, device.userId, id) }
+        call.respond(Done())
+    }
+
+    post("/challenges/{id}/state") {
+        val device = call.device(s)
+        val id = call.parameters["id"]?.toLongOrNull() ?: throw Errors.badRequest("Нет такого вызова")
+        val failed = call.receive<ChallengeStateRequest>().failed
+        s.db.io { s.friends.state(it, device.userId, id, failed) }
+        call.respond(Done())
     }
 }
 

@@ -142,6 +142,53 @@ data class CrashGroup(
 @Serializable
 data class CrashGroups(val groups: List<CrashGroup>)
 
+// ——— Друзья (этап 21): дружат семьи; друзья видят только карточку — ранг и шаги, без сумм ———
+
+/**
+ * Карточка семьи для друзей: [name] — как семью видят друзья («Паша и Аня»), [rank] — ранг 0–10,
+ * [stepsDone] из [stepsTotal] — шаги к следующему рангу, [monthSteps] — шагов за месяц [month] («2026-12»).
+ */
+@Serializable
+data class FriendCardRequest(
+    val name: String,
+    val rank: Int,
+    val stepsDone: Int,
+    val stepsTotal: Int,
+    val month: String,
+    val monthSteps: Int,
+)
+
+/** Карточка в списке: [family] — номер семьи, [me] — своя. */
+@Serializable
+data class FriendCard(
+    val family: Long,
+    val name: String,
+    val rank: Int,
+    val stepsDone: Int,
+    val stepsTotal: Int,
+    val month: String,
+    val monthSteps: Int,
+    val me: Boolean = false,
+)
+
+/** Участник вызова: семья и «сорвался» (иначе — «держится»). */
+@Serializable
+data class ChallengeMember(val family: Long, val name: String, val failed: Boolean)
+
+/** Вызов на месяц [month]: [title], кто участвует; [mine] — создала своя семья. */
+@Serializable
+data class ChallengeInfo(val id: Long, val title: String, val month: String, val members: List<ChallengeMember>, val mine: Boolean = false)
+
+@Serializable
+data class ChallengeRequest(val title: String, val month: String)
+
+@Serializable
+data class ChallengeStateRequest(val failed: Boolean)
+
+/** Друзья: [sharing] — своя карточка есть (показываемся друзьям); [cards] — свои и друзей; [challenges] — вызовы. */
+@Serializable
+data class FriendsInfo(val sharing: Boolean, val cards: List<FriendCard>, val challenges: List<ChallengeInfo>)
+
 /** Настройки JSON для обмена — одинаковые у сервера и приложений. */
 object Wire {
     @OptIn(ExperimentalSerializationApi::class)

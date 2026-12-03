@@ -105,6 +105,17 @@ Kotlin + Ktor 3, PostgreSQL 16, ядро (`core`) — общее с прилож
   владельцем становится тот, кто в семье дольше; ушёл последний — семья стирается через 30 дней.
 - `DELETE /families/{id}` — владелец удаляет семью со всем журналом (копии остаются в телефонах).
 
+### Друзья (этап 21)
+Дружат семьи: друзья видят только карточку — имя для друзей, ранг и шаги — и вызовы месяца («держится» или
+«сорвался»). Без семьи — `no_family`.
+- `GET /friends?month=2026-12` → `FriendsInfo` (`sharing`, `cards` по рангу, `challenges` месяца).
+- `PUT /friends/card` (`FriendCardRequest`) — показываться друзьям; `DELETE /friends/card` — спрятаться (дружба остаётся).
+- `POST /friends/invites` → `InviteInfo` (6 цифр, 7 дней, ссылка `/friend/{code}`); `POST /friends/invites/{code}/accept`
+  → `FriendsInfo` (свой код — `bad_request`, неверный — `invite_not_found`, перебор — общий предел с семьями).
+- `DELETE /friends/{family}` — убрать из друзей.
+- `POST /challenges` (`ChallengeRequest`: название, месяц; до 5 в месяц) → `ChallengeInfo`; `POST /challenges/{id}/join`;
+  `POST /challenges/{id}/state` (`{"failed": true}`). Чужой вызов — `challenge_not_found`.
+
 ### Страницы
 
 `GET /` и `GET /join/{code}` — страница приглашения для тех, у кого ещё нет приложения: код и что с ним делать.

@@ -54,6 +54,7 @@ class Services(
     val accounts = Accounts()
     val logins = Logins()
     val families = Families()
+    val friends = Friends(families)
     val sync = SyncStore()
     val live = Live()
     val apple = AppleVerifier(appleKeys, config.appleAudiences)
@@ -117,6 +118,7 @@ fun Application.planovo(services: Services) {
         health(services)
         sync(services)
         accounts(services)
+        friends(services)
         crashes(services)
         pages()
     }

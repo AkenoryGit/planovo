@@ -11,6 +11,7 @@ object Migrations {
         1 to "db/V1__init.sql",
         2 to "db/V2__accounts.sql",
         3 to "db/V3__crashes.sql",
+        4 to "db/V4__friends.sql",
     )
 
     /** Ключ блокировки: два запуска сервера одновременно не применяют схему дважды. */
