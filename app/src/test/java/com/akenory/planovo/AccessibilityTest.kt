@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import com.akenory.planovo.core.calc.looksLikeLoan
 import androidx.compose.ui.test.performTextInput
 import com.akenory.planovo.core.calc.path
+import com.akenory.planovo.core.calc.norms
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -242,7 +243,8 @@ class AccessibilityTest {
         var b = budget
         val cash = b.categories.single { it.name == "Кредит наличными 27,9% (Паша)" }.id
         b = b.apply(b.saveDebt(cash, Money.rub(252_000), day, 2790, DebtKind.LOAN))
-        b = b.apply(b.setCushion(Money.rub(100_000), day))
+        // Подушка — по норме ранга 1 (этап 20: полмесяца трат), чтобы «Без минуса» был взят.
+        b = b.apply(b.setCushion(b.norms(day).one, day))
         val f = Forecast(b, today = day)
         val goals = b.goals(day)
         show {
@@ -465,9 +467,9 @@ class AccessibilityTest {
             }
         }
         compose.onNode(hasText(cat.name) and isHeading(), useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Позже") and hasClickAction(), useUnmergedTree = true).performClick()
+        compose.onNode(hasText("Позже") and hasClickAction()).performClick()
         assertEquals("over:test" to true, hidden)
-        compose.onNode(hasText("Не актуально") and hasClickAction(), useUnmergedTree = true).performClick()
+        compose.onNode(hasText("Не актуально") and hasClickAction()).performClick()
         assertEquals("over:test" to false, hidden)
     }
 
@@ -526,7 +528,7 @@ class AccessibilityTest {
         month.performClick()
         assertEquals(com.akenory.planovo.ui.path.FriendsSort.MONTH, sort)
         compose.onNode(hasText("Вызов: Без доставки еды") and isHeading(), useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Принять") and hasClickAction(), useUnmergedTree = true).performClick()
+        compose.onNode(hasText("Принять") and hasClickAction() and androidx.compose.ui.test.isEnabled()).performClick()
         assertEquals(7L, joined)
     }
 }

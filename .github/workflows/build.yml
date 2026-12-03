@@ -97,7 +97,7 @@ jobs:
             echo "::warning title=Схема базы::новая схема не в репозитории — она в ветке ci-schemas, перенеси в main: $NEW"
             # Скачивать артефакты из облачной среды Claude нельзя, а git — можно: кладём схему в отдельную ветку.
             # Отдельная рабочая копия (worktree) — чтобы схема осталась на месте для теста миграций ниже.
-            if [ "${{ github.event_name }}" = "push" ]; then
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               (
                 set -e
                 WT="$RUNNER_TEMP/ci-schemas"
