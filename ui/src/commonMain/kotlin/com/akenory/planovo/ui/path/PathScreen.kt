@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.ui.components.LocalHideAmounts
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Goals
 import com.akenory.planovo.core.calc.PathFocus
@@ -80,7 +81,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Чем занят «Путь» сейчас — словами (доска «Путь v2»: «Сейчас главное»). */
-private fun focusText(focus: PathFocus): Pair<String, String> = when (focus) {
+private fun focusTitle(focus: PathFocus): Pair<String, String> = when (focus) {
     PathFocus.CUSHION -> "Подушка" to "Сначала — подушка на месяц трат: тогда неожиданная поломка не превратится в кредит."
     PathFocus.DEBTS -> "Дорогие долги" to "Платежи по кредитам съедают доход. Пока они есть, всё остальное движется медленно."
     PathFocus.BIG_CUSHION -> "Подушка на 3–6 месяцев" to "Долгов нет — теперь запас на случай, если пропадёт доход."
@@ -141,7 +142,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 }
             }
         } else if (path.next != null) {
-            val (title, text) = focusText(path.focus)
+            val (title, text) = focusTitle(path.focus)
             Sticky(Modifier.fillMaxWidth()) {
                 Text("СЕЙЧАС ГЛАВНОЕ", style = MaterialTheme.typography.labelMedium, color = n.pencil)
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -357,7 +358,8 @@ private fun ReturnTask(forecast: Forecast, path: PathView, need: Money, actions:
         when {
             planned -> Hint("Возврат уже в плане — разовыми «В подушку».")
             pace != null -> {
-                Text("Можно по ${pace.text { moneyText(it) }}", style = MaterialTheme.typography.bodyMedium)
+                val hide = LocalHideAmounts.current
+                Text("Можно по ${pace.text { if (hide) "•••••${Money.NBSP}₽" else it.format() }}", style = MaterialTheme.typography.bodyMedium)
                 InkButton(onClick = { actions.onReturnPlan(need, pace) }, modifier = Modifier.padding(top = 8.dp)) { Text("Поставить в план") }
             }
             else -> Hint("Свободных денег на возврат по плану пока нет — пополняйте, когда получится.")

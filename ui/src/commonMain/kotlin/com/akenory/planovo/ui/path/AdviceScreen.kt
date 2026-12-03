@@ -107,7 +107,7 @@ private fun AdviceCard(a: Advice, actions: AdviceActions) {
                     Text("СОВЕТ · ТРИ МЕСЯЦА БОЛЬШЕ ПЛАНА", style = MaterialTheme.typography.labelMedium, color = n.pencil)
                     Text(a.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text(
-                        a.months.joinToString(", ") { (m, fact) -> "${Words.month(m).substringBefore(" ").lowercase()} ${moneyText(fact)}" } +
+                        a.months.map { (m, fact) -> "${Words.month(m).substringBefore(" ").lowercase()} ${moneyText(fact)}" }.joinToString(", ") +
                             " при плане ${moneyText(a.plan)}.",
                         style = MaterialTheme.typography.bodyMedium,
                     )

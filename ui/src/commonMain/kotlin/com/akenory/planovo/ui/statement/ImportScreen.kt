@@ -256,9 +256,10 @@ private fun QuestionRow(
             ImportQuestion.CASH -> "Снятие наличных"
             else -> q.merchant
         }
+        val spoken = spokenAmount(q)
         Row(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                contentDescription = "$title, $bank, ${q.line.date.dayOfMonth} ${Words.monthGenitive(q.line.date.monthNumber)}, ${spokenAmount(q)}"
+                contentDescription = "$title, $bank, ${q.line.date.dayOfMonth} ${Words.monthGenitive(q.line.date.monthNumber)}, $spoken"
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -313,13 +314,14 @@ private fun NewRow(item: ImportItem, budget: Budget, categoryId: Long?, skipped:
     val semantic = LocalSemanticColors.current
     val catName = categoryId?.let { budget.category(it).name }
     val refund = if (item.refund > Money.ZERO) " · с учётом возврата" else ""
+    val spoken = spokenAmount(item)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = "Выбрать статью", onClick = onPick)
             .semantics(mergeDescendants = true) {
-                contentDescription = "${item.merchant}$refund, ${spokenAmount(item)}, " +
+                contentDescription = "${item.merchant}$refund, $spoken, " +
                     (catName?.let { "статья $it" } ?: "статья не выбрана")
             }
             .padding(vertical = 4.dp),
@@ -367,7 +369,7 @@ private fun FoldedGroup(title: String, items: List<ImportItem>, budget: Budget, 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val op = item.operation
-                    val name = if (showOperation && op?.categoryId != null) op.title.ifEmpty { budget.category(op.categoryId).name } else item.merchant
+                    val name = if (showOperation && op?.categoryId != null) op.title.ifEmpty { budget.category(op.categoryId!!).name } else item.merchant
                     Text(
                         "${item.line.date.dayOfMonth}.${item.line.date.monthNumber.toString().padStart(2, '0')}  $name",
                         style = MaterialTheme.typography.bodyMedium,

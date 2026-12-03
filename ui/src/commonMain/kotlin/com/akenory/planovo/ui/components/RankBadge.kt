@@ -91,6 +91,7 @@ private fun silhouette(c: Color): Color {
 }
 
 private fun c(hex: Long) = Color(0xFF000000 or hex)
+private fun c(hex: Int) = c(hex.toLong())
 
 private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 

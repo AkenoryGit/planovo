@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -128,7 +129,7 @@ fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, mo
             .fillMaxWidth()
             .background(n.ink, RoundedCornerShape(12.dp))
             .padding(14.dp)
-            .semantics { androidx.compose.ui.semantics.paneTitle = "Ваш ранг" },
+            .semantics { paneTitle = "Ваш ранг" },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
