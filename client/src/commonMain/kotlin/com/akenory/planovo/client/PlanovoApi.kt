@@ -2,6 +2,11 @@ package com.akenory.planovo.client
 
 import com.akenory.planovo.core.wire.AccountInfo
 import com.akenory.planovo.core.wire.AppleRequest
+import com.akenory.planovo.core.wire.ChallengeInfo
+import com.akenory.planovo.core.wire.ChallengeRequest
+import com.akenory.planovo.core.wire.ChallengeStateRequest
+import com.akenory.planovo.core.wire.FriendCardRequest
+import com.akenory.planovo.core.wire.FriendsInfo
 import com.akenory.planovo.core.wire.CodeRequest
 import com.akenory.planovo.core.wire.CodeSent
 import com.akenory.planovo.core.wire.CrashReport
