@@ -470,6 +470,32 @@ class AccessibilityTest {
         compose.onNode(hasText("Не актуально") and hasClickAction(), useUnmergedTree = true).performClick()
         assertEquals("over:test" to false, hidden)
     }
+
+    @Test
+    fun firstRunAsksAndLoansAreAChoice() {
+        var answers: com.akenory.planovo.core.model.StartAnswers? = null
+        show {
+            com.akenory.planovo.ui.FirstRunScreen(
+                com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}),
+                onStart = { answers = it },
+                onDemo = {},
+            )
+        }
+        compose.onNode(hasText("Попробовать на примере") and hasClickAction()).assertExists()
+        compose.onNode(hasText("Начать с нуля") and hasClickAction()).performClick()
+        compose.onNode(hasText("Сколько денег сейчас", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextInput("30000")
+        compose.onNode(hasText("приходит в месяц", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextInput("90000")
+        val yes = compose.onNode(hasText("Да") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton), useUnmergedTree = false)
+        yes.assertIsNotSelected()
+        yes.performClick()
+        yes.assertIsSelected()
+        compose.onNode(hasText("Платежи по кредитам", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextInput("8000")
+        compose.onNode(hasText("Готово") and hasClickAction()).performClick()
+        assertEquals(Money.rub(30_000), answers?.balance)
+        assertEquals(Money.rub(90_000), answers?.income)
+        assertEquals(Money.rub(8_000), answers?.loanPayment)
+        assertEquals(null, answers?.spend)
+    }
 }
 
 private fun com.akenory.planovo.core.model.Budget.looksLikeLoanRule(r: com.akenory.planovo.core.model.Rule): Boolean = looksLikeLoan(r)

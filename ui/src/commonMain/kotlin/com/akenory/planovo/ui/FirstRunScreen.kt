@@ -20,6 +20,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.model.StartAnswers
+import com.akenory.planovo.ui.components.ChoiceRow
+import com.akenory.planovo.ui.components.ChoiceWord
 import com.akenory.planovo.ui.components.PaperColumn
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.InkButton
@@ -39,19 +42,27 @@ import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
 
 /**
- * Первый запуск (ТЗ 5.6, ТЗ дизайна 7) — титульный лист тетради: «Planovo» от руки, подпись «бюджет семьи
- * по дням», две кнопки: перенести из файла или начать с нуля.
+ * Первый запуск (ТЗ 5.6, этап 20 «для своих») — титульный лист тетради: «Planovo» от руки, подпись «бюджет семьи
+ * по дням», три пути: начать с нуля (2–3 вопроса), попробовать на примере (Паша и Аня), загрузить копию.
  */
 @Composable
 fun FirstRunScreen(
     files: FileActions,
-    onStart: (startBalance: Money, creditLimit: Money) -> Unit,
+    onStart: (StartAnswers) -> Unit,
+    /** «Попробовать на примере» — демо-семья; null — кнопки нет (уже пример). */
+    onDemo: (() -> Unit)? = null,
     /** «У меня семья в Planovo» — войти и загрузить данные семьи (этап 11); null — кнопки нет. */
     onFamily: (() -> Unit)? = null,
+    /** Вернуться к примеру («Начать свой» передумали); null — кнопки нет. */
+    onBack: (() -> Unit)? = null,
 ) {
     var fromScratch by rememberSaveable { mutableStateOf(false) }
     var balanceText by rememberSaveable { mutableStateOf("") }
     var limitText by rememberSaveable { mutableStateOf("") }
+    var incomeText by rememberSaveable { mutableStateOf("") }
+    var spendText by rememberSaveable { mutableStateOf("") }
+    var hasLoans by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var loanText by rememberSaveable { mutableStateOf("") }
     val n = LocalNotebook.current
 
     PaperColumn(maxWidth = 560.dp) {
@@ -76,41 +87,87 @@ fun FirstRunScreen(
                 modifier = Modifier.padding(top = 24.dp),
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                InkButton(onClick = files.pickFile, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Перенести из файла") }
-                Text(
-                    "Файл .planovo.json из таблицы «Финансы по дням» (его готовит Claude) или резервная копия Planovo.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = n.pencil,
-                )
-            }
-
-            if (onFamily != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineButton(onClick = onFamily, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Войти в семью") }
-                    Text(
-                        "Общий бюджет уже ведёт кто-то из семьи — войдите по почте и загрузите его данные.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = n.pencil,
-                    )
-                }
-            }
-
             if (!fromScratch) {
-                OutlineButton(onClick = { fromScratch = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Начать с нуля") }
+                InkButton(onClick = { fromScratch = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Начать с нуля") }
+                if (onDemo != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlineButton(onClick = onDemo, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Попробовать на примере") }
+                        Text(
+                            "Выдуманная семья Паши и Ани: зарплаты, ипотека, кредит, подушка. Правьте смело — потом начнёте свой.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = n.pencil,
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlineButton(onClick = files.pickFile, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Загрузить копию") }
+                    Text("Резервная копия Planovo или файл .planovo.json.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                }
+                if (onFamily != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlineButton(onClick = onFamily, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Войти в семью") }
+                        Text(
+                            "Общий бюджет уже ведёт кто-то из семьи — войдите по почте и загрузите его данные.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = n.pencil,
+                        )
+                    }
+                }
+                if (onBack != null) PenButton(onClick = onBack) { Text("Вернуться к примеру") }
             } else {
                 val balance = Money.parse(balanceText)
                 val limit = if (limitText.isBlank()) Money.ZERO else Money.parse(limitText)
+                val income = if (incomeText.isBlank()) Money.ZERO else Money.parse(incomeText)
+                val spend = if (spendText.isBlank()) Money.ZERO else Money.parse(spendText)
+                val loan = if (hasLoans != true || loanText.isBlank()) Money.ZERO else Money.parse(loanText)
+                val ok = balance != null && limit != null && !limit.isNegative &&
+                    income != null && !income.isNegative && spend != null && !spend.isNegative && loan != null && !loan.isNegative
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("Начать с нуля")
+                    Text(
+                        "Несколько вопросов — примерно, по памяти. Ответы станут планом, его потом легко уточнить. Можно пропустить.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = n.pencil,
+                    )
                     MoneyField(
-                        label = "Сумма на старте, ₽",
-                        hint = "Деньги на картах минус долг по кредиткам; долг — с минусом",
+                        label = "Сколько денег сейчас, ₽",
+                        hint = "На картах минус долг по кредиткам; долг — с минусом",
                         text = balanceText,
                         onChange = { balanceText = it },
                         error = balanceText.isNotBlank() && balance == null,
                         allowMinus = true,
                     )
+                    MoneyField(
+                        label = "Сколько примерно приходит в месяц, ₽",
+                        hint = "Зарплаты и другие доходы вместе",
+                        text = incomeText,
+                        onChange = { incomeText = it },
+                        error = income == null || income.isNegative,
+                        allowMinus = false,
+                    )
+                    MoneyField(
+                        label = "Сколько примерно уходит в месяц, ₽",
+                        hint = "Всё вместе: еда, дом, дорога, кредиты",
+                        text = spendText,
+                        onChange = { spendText = it },
+                        error = spend == null || spend.isNegative,
+                        allowMinus = false,
+                    )
+                    Text("Есть ли кредиты?", style = MaterialTheme.typography.bodyLarge)
+                    ChoiceRow {
+                        ChoiceWord(selected = hasLoans == true, onClick = { hasLoans = true }) { Text("Да") }
+                        ChoiceWord(selected = hasLoans == false, onClick = { hasLoans = false }) { Text("Нет") }
+                    }
+                    if (hasLoans == true) {
+                        MoneyField(
+                            label = "Платежи по кредитам в месяц, ₽",
+                            hint = "Все вместе; по каждому — потом в «Пути» → «Кредиты»",
+                            text = loanText,
+                            onChange = { loanText = it },
+                            error = loan == null || loan.isNegative,
+                            allowMinus = false,
+                        )
+                    }
                     MoneyField(
                         label = "Лимиты кредиток, ₽",
                         hint = "Общая сумма лимитов; нет кредиток — оставьте пустым",
@@ -120,10 +177,21 @@ fun FirstRunScreen(
                         allowMinus = false,
                     )
                     InkButton(
-                        onClick = { if (balance != null && limit != null) onStart(balance, limit) },
-                        enabled = balance != null && limit != null && !limit.isNegative,
+                        onClick = {
+                            if (ok) onStart(
+                                StartAnswers(
+                                    balance = balance!!,
+                                    creditLimit = limit!!,
+                                    income = income?.takeIf { it > Money.ZERO },
+                                    spend = spend?.takeIf { it > Money.ZERO },
+                                    loanPayment = loan?.takeIf { it > Money.ZERO },
+                                ),
+                            )
+                        },
+                        enabled = ok,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { Text("Готово") }
+                    PenButton(onClick = { fromScratch = false }) { Text("Назад") }
                 }
             }
         }

@@ -73,7 +73,10 @@ interface AppModel {
     /** «Не надо». */
     fun dismissCrash() {}
 
-    fun startFromScratch(startBalance: Money, creditLimit: Money)
+    fun startFromScratch(answers: com.akenory.planovo.core.model.StartAnswers)
+
+    /** «Попробовать на примере» (этап 20): семья Паши и Ани вместо пустого бюджета. */
+    fun startDemo()
     fun confirmLoad()
     fun cancelLoad()
     fun onCopyChosen(item: CopyItem)

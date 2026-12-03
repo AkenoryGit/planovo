@@ -2,6 +2,7 @@ package com.akenory.planovo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -187,7 +188,7 @@ fun PlanovoScreens(model: AppModel, platform: PlatformUi) {
                             FamilyContent(familyUi, FamilyActions.of(familyModel, shareReport = platform.shareReport, share = platform.shareInvite), canCreate = false)
                         }
                     } else {
-                        FirstRunScreen(files = files, onStart = model::startFromScratch, onFamily = familyModel?.let { { familyOpen = true } })
+                        FirstRunScreen(files = files, onStart = model::startFromScratch, onDemo = model::startDemo, onFamily = familyModel?.let { { familyOpen = true } })
                     }
                 }
             }
@@ -407,7 +408,16 @@ private fun MainScaffold(
             if (!wide) NotebookTabBar(Tab.entries - Tab.MORE, tab, title = { it.title }, onSelect = { if (it == Tab.PATH && tab == Tab.PATH) pathPage = null; tab = it })
         },
     ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding)) {
+        val demo = com.akenory.planovo.core.model.Demo.isDemo(budget)
+        var startOwn by rememberSaveable { mutableStateOf(false) }
+        if (demo && startOwn) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                BackHandler { startOwn = false }
+                FirstRunScreen(files = files, onStart = { startOwn = false; model.startFromScratch(it) }, onBack = { startOwn = false })
+            }
+        } else Column(Modifier.fillMaxSize().padding(padding)) {
+        if (demo) DemoBanner(onStartOwn = { startOwn = true })
+        Row(Modifier.weight(1f).fillMaxWidth()) {
             if (wide) NotebookTabRail(Tab.entries, tab, title = { it.title }, onSelect = { if (it == Tab.PATH && tab == Tab.PATH) pathPage = null; tab = it })
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 when (tab) {
@@ -628,6 +638,7 @@ private fun MainScaffold(
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
+        }
     }
 
     // Шторки поверх всего: быстрое добавление, карточка операции, «Не отмечено».
@@ -759,4 +770,21 @@ private fun parseYearMonth(text: String): YearMonth? {
     val y = parts.getOrNull(0)?.toIntOrNull() ?: return null
     val m = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return null
     return YearMonth(y, m)
+}
+
+/** «Это пример» (этап 20): над вкладками, пока открыта демо-семья; «Начать свой» — первый экран без примера. */
+@Composable
+private fun DemoBanner(onStartOwn: () -> Unit) {
+    val n = com.akenory.planovo.ui.theme.LocalNotebook.current
+    Row(
+        Modifier.fillMaxWidth().background(n.highlight).padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Это пример: Паша и Аня. Правьте смело.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        com.akenory.planovo.ui.components.PenButton(onClick = onStartOwn) { Text("Начать свой") }
+    }
 }

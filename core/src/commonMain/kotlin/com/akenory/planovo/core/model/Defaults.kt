@@ -2,6 +2,8 @@ package com.akenory.planovo.core.model
 
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calendar.RussianCalendar
+import com.akenory.planovo.core.plusDays
+import com.akenory.planovo.core.yearMonth
 import kotlinx.datetime.LocalDate
 
 /** Что заводится при «Начать с нуля» (ТЗ 5.6): 5 разделов, как в таблице, и несколько статей. */
@@ -32,7 +34,61 @@ object Defaults {
         categories = categories,
         calendar = RussianCalendar.days,
     )
+
+    /**
+     * Новый бюджет по ответам первого запуска (этап 20): «сколько приходит» — зарплата 10-го, «есть кредиты» —
+     * платёж 15-го, «сколько уходит» (без кредита) — повседневные траты раз в неделю, по понедельникам. Цифры
+     * примерные: подсказка «уточните по статьям» — в названии регулярной. Без ответов — пустые статьи, как раньше.
+     */
+    fun newBudget(startDate: LocalDate, answers: StartAnswers): Budget {
+        val base = newBudget(startDate, answers.balance, answers.creditLimit)
+        val rules = buildList {
+            answers.income?.takeIf { it > Money.ZERO }?.let {
+                add(Rule(Ids.next(), 101, it, Schedule.MonthlyOnDay(10), firstOnDay(startDate, 10), title = "Примерно — уточните"))
+            }
+            val loan = answers.loanPayment?.takeIf { it > Money.ZERO }
+            loan?.let { add(Rule(Ids.next(), 201, it, Schedule.MonthlyOnDay(15), firstOnDay(startDate, 15), title = "Платёж по кредитам — уточните")) }
+            answers.spend?.takeIf { it > Money.ZERO }?.let { spend ->
+                val everyday = spend - (loan ?: Money.ZERO)
+                if (everyday > Money.ZERO) {
+                    val weekly = Money(everyday.kopecks * 12 / 52 / 100 * 100)
+                    add(
+                        Rule(
+                            Ids.next(), 403, weekly, Schedule.Weekly(setOf(kotlinx.datetime.DayOfWeek.MONDAY)),
+                            nextMonday(startDate), title = "Примерно в неделю — разложите по статьям",
+                        ),
+                    )
+                }
+            }
+        }
+        return base.copy(rules = rules)
+    }
+
+    /** Первая дата с числом [day] после [after]. */
+    private fun firstOnDay(after: LocalDate, day: Int): LocalDate {
+        val ym = after.yearMonth
+        val here = ym.dayClamped(day)
+        return if (here > after) here else ym.plusMonths(1).dayClamped(day)
+    }
+
+    private fun nextMonday(after: LocalDate): LocalDate {
+        var d = after.plusDays(1)
+        while (d.dayOfWeek != kotlinx.datetime.DayOfWeek.MONDAY) d = d.plusDays(1)
+        return d
+    }
 }
+
+/**
+ * Ответы первого запуска (этап 20): сумма на старте и лимиты кредиток; по желанию — сколько примерно
+ * приходит и уходит в месяц и платёж по кредитам в месяц (null — «нет» или не ответили).
+ */
+data class StartAnswers(
+    val balance: Money,
+    val creditLimit: Money = Money.ZERO,
+    val income: Money? = null,
+    val spend: Money? = null,
+    val loanPayment: Money? = null,
+)
 
 /** Если в данных нет производственного календаря — подставляется встроенный календарь РФ. */
 fun Budget.withBuiltInCalendar(): Budget =

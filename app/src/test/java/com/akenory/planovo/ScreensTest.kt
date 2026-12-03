@@ -783,13 +783,13 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
     fun firstRun() = shot("85-first-run") {
-        com.akenory.planovo.ui.FirstRunScreen(files = com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = { _, _ -> })
+        com.akenory.planovo.ui.FirstRunScreen(files = com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = {}, onDemo = {})
     }
 
     @Test
     @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
     fun firstRunDark() = shot("86-dark-first-run", dark = true) {
-        com.akenory.planovo.ui.FirstRunScreen(files = com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = { _, _ -> })
+        com.akenory.planovo.ui.FirstRunScreen(files = com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = {}, onDemo = {})
     }
 
     /** «Что в файле» перед загрузкой — содержимое окна-листочка. */
@@ -1015,7 +1015,7 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h1100dp-xxhdpi")
     fun firstRunWithFamily() = shot("105-first-run-family") {
-        com.akenory.planovo.ui.FirstRunScreen(com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = { _, _ -> }, onFamily = {})
+        com.akenory.planovo.ui.FirstRunScreen(com.akenory.planovo.ui.FileActions(pickFile = {}, saveCopy = {}), onStart = {}, onDemo = {}, onFamily = {})
     }
 
     @Test

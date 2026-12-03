@@ -427,11 +427,19 @@ class PlanovoModel(
         _pending.value = null
     }
 
-    /** Первый запуск, «Начать с нуля» (ТЗ 5.6). */
-    override fun startFromScratch(startBalance: Money, creditLimit: Money) = work {
-        copyStore.replaceWith(Defaults.newBudget(currentDate(), startBalance, creditLimit), CopyReason.START_OVER)
+    /** Первый запуск, «Начать с нуля» (ТЗ 5.6, этап 20 — по ответам) или «Начать свой» после примера. */
+    override fun startFromScratch(answers: com.akenory.planovo.core.model.StartAnswers) = work {
+        val budget = Defaults.newBudget(currentDate(), answers)
+        copyStore.replaceWith(budget, CopyReason.START_OVER)
         refreshCopies()
-        message("Готово. Добавьте зарплаты и кредиты во вкладке «План»")
+        message(if (budget.rules.isEmpty()) "Готово. Добавьте зарплаты и кредиты во вкладке «План»" else "Готово. План — примерный: уточните его во вкладке «План»")
+    }
+
+    /** «Попробовать на примере» (этап 20). */
+    override fun startDemo() = work {
+        copyStore.replaceWith(com.akenory.planovo.core.model.Demo.budget(currentDate()), CopyReason.START_OVER)
+        refreshCopies()
+        message("Это пример: Паша и Аня. Правьте смело — «Начать свой» вверху")
     }
 
     private fun ready(f: Forecast): AppState.Ready {
