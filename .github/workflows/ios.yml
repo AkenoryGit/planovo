@@ -5,14 +5,21 @@
 #
 # Когда: при выпуске версии (в main поменялся version.properties и есть release-notes/vX.Y.Z.md — как релиз Android),
 # по кнопке (Actions → «iPhone» → Run workflow) и по расписанию — если сборке в TestFlight осталось меньше 30 дней
-# (она живёт 90). Репозиторий закрытый, минуты Mac идут ×10 — поэтому не на каждый push, а решение «собирать ли»
-# принимает дешёвая машина Linux.
+# (она живёт 90). Не на каждый push: сборка на Mac идёт 30–40 минут (минуты бесплатны — репозиторий открытый с 03.12);
+# решение «собирать ли» принимает машина Linux.
+# Кнопка с номером сборки (поле build) — без сборки на Mac: только добавить готовую сборку текущей версии в группу
+# (если раньше это не вышло).
 # Версия — versionName из version.properties (одна на Android и iPhone), номер сборки — число коммитов + номер запуска.
 # Итоги — отметками «iPhone: TestFlight» или «iPhone: ошибка» с последними строками ошибок.
 name: iPhone
 
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: 'Только добавить в группу готовую сборку с этим номером (без сборки на Mac). Пусто — собрать заново'
+        required: false
+        default: ''
   push:
     branches: [main]
     paths: ['version.properties']
@@ -34,7 +41,9 @@ jobs:
     outputs:
       go: ${{ steps.c.outputs.go }}
       version: ${{ steps.c.outputs.version }}
+      build: ${{ steps.c.outputs.build }}
     env:
+      ONLY_BUILD: ${{ inputs.build }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -50,6 +59,14 @@ jobs:
           go=true
           if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
             echo "::notice title=iPhone::Нет секретов ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 — сборка для TestFlight пропущена"
+            go=false
+          elif [ -n "$ONLY_BUILD" ]; then
+            if ! [[ "$ONLY_BUILD" =~ ^[0-9]+$ ]]; then
+              echo "::error title=iPhone::Номер сборки — только цифры (как в TestFlight: 1004)"
+              exit 1
+            fi
+            echo "build=$ONLY_BUILD" >> "$GITHUB_OUTPUT"
+            echo "::notice title=iPhone::Без сборки на Mac: $V ($ONLY_BUILD) — только в группу"
             go=false
           elif [ "${{ github.event_name }}" = "push" ] && [ ! -f "release-notes/v$V.md" ]; then
             echo "::notice title=iPhone::Нет release-notes/v$V.md — версия не выпускается, сборку не делаю"
@@ -202,6 +219,8 @@ jobs:
   group:
     name: Сборка — в группу TestFlight
     needs: [check, testflight]
+    # После сборки на Mac — или сразу, если по кнопке указан номер готовой сборки (тогда сборка на Mac пропущена).
+    if: always() && (needs.testflight.result == 'success' || needs.check.outputs.build != '')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -216,5 +235,5 @@ jobs:
         run: |
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
             || python3 -m pip install --quiet --user pyjwt cryptography
-          python3 .github/scripts/testflight.py distribute "${{ needs.check.outputs.version }}" "${{ needs.testflight.outputs.build }}" \
+          python3 .github/scripts/testflight.py distribute "${{ needs.check.outputs.version }}" "${{ needs.check.outputs.build || needs.testflight.outputs.build }}" \
             || { echo "::error title=iPhone: группа::Сборка выгружена, но в группу не добавлена — App Store Connect → Planovo → TestFlight → сборка → «+» у групп"; exit 1; }
