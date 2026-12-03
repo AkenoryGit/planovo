@@ -3,7 +3,7 @@ name: Сборка
 on:
   push:
     # notebook — ветка редизайна «Тетрадь» (0.8), sync — этапа 11, ios — этапа 12 (iPhone): сборка и снимки, без релиза.
-    branches: [main, notebook, sync, ios]
+    branches: [main, notebook, sync, ios, 'ccr-*']
     # Правки только документов и Swift-части iPhone (iosApp — её собирает Xcode на Mac) сборку не запускают — бережём минуты.
     paths-ignore: ['**.md', 'docs/**', 'iosApp/**']
   pull_request:

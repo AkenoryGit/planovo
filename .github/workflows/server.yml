@@ -5,8 +5,9 @@ name: Сервер
 # Отдельно от сборки приложения: правки сервера не задерживают APK, а правки экранов — сервер.
 on:
   push:
-    # server, sync — ветки этапов 10 и 11, пока они не готовы (как notebook для «Тетради»).
-    branches: [main, server, sync, ios]
+    # server, sync — ветки этапов 10 и 11, пока они не готовы (как notebook для «Тетради»); ccr-* — рабочие ветки Claude.
+    # Выкладка — только из main.
+    branches: [main, server, sync, ios, 'ccr-*']
     paths:
       - 'server/**'
       - 'core/**'
