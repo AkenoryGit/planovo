@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as PlanovoApplication
-                MainViewModel(app.data, app.uiPrefs, app, app.family, GitHubUpdates(app))
+                MainViewModel(app.data, app.uiPrefs, app, app.family, GitHubUpdates(app), app.crashes)
             }
         }
     }

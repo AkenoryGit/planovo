@@ -98,6 +98,50 @@ data class Done(val ok: Boolean = true)
 @Serializable
 data class ErrorBody(val error: String, val message: String, val retryAfter: Int? = null)
 
+// Отчёты о сбоях (этап 14.5): без сумм, названий и заметок — как их собирает `core/io/Crashes`.
+
+/**
+ * Отчёт о сбое с телефона (`POST /crash`, без входа). [platform] — `android` или `ios`, [version] — «0.13.0»,
+ * [build] — versionCode или номер сборки iPhone, [device] и [os] — модель и система, [at] — когда (ISO, UTC),
+ * [error] — класс ошибки, [stack] — стек вызовов (числа в сообщениях — «#», текст в кавычках убран),
+ * [fingerprint] — отпечаток: одинаковые сбои складываются в один.
+ */
+@Serializable
+data class CrashReport(
+    val platform: String,
+    val version: String,
+    val build: Int,
+    val device: String,
+    val os: String,
+    val at: String,
+    val error: String,
+    val stack: String,
+    val fingerprint: String,
+)
+
+/** Сколько раз сбой был на версии [version] платформы [platform]; [last] — когда последний раз (ISO). */
+@Serializable
+data class CrashSeen(val platform: String, val version: String, val count: Int, val last: String)
+
+/**
+ * Один сбой (по отпечатку) за 90 дней — для workflow «Сбои» в закрытом архиве (`GET /admin/crashes`):
+ * сколько раз, когда первый и последний, на каких версиях и телефонах, стек последнего.
+ */
+@Serializable
+data class CrashGroup(
+    val fingerprint: String,
+    val error: String,
+    val count: Int,
+    val first: String,
+    val last: String,
+    val seen: List<CrashSeen>,
+    val devices: List<String>,
+    val stack: String,
+)
+
+@Serializable
+data class CrashGroups(val groups: List<CrashGroup>)
+
 /** Настройки JSON для обмена — одинаковые у сервера и приложений. */
 object Wire {
     @OptIn(ExperimentalSerializationApi::class)

@@ -1,5 +1,6 @@
 package com.akenory.planovo.ui
 
+import com.akenory.planovo.core.wire.CrashReport
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.OperationSource
@@ -101,6 +102,8 @@ class PlanovoModel(
     private val appleSignIn: AppleSignIn? = null,
     /** «Есть новая версия» по релизам GitHub (Android, этап 14.3); null — нет (iPhone, тесты). */
     updates: UpdateSource? = null,
+    /** Отчёты о сбоях (этап 14.5); null — нет (тесты). */
+    crashes: CrashStore? = null,
 ) : AppModel {
     private val today = MutableStateFlow(currentDate())
 
@@ -257,6 +260,18 @@ class PlanovoModel(
     override fun checkUpdate() = updateChecker.manual()
 
     override fun updateLater() = updateChecker.later()
+
+    private val crashReporter = CrashReporter(scope, crashes) { text -> message(text) }
+    override val crash: StateFlow<CrashReport?> = crashReporter.asking
+
+    init {
+        // Прошлый раз закрылись с ошибкой — спросить; согласились, но не ушёл — отправить.
+        crashReporter.start()
+    }
+
+    override fun sendCrash() = crashReporter.send()
+
+    override fun dismissCrash() = crashReporter.dismiss()
 
     /** «Ещё» → «Семья» (этап 11): вход, семья, обмен; null — без сервера (тесты, iPhone до шага 12.4). */
     override val family: FamilyModel? = familyBackend?.let { FamilyModel(scope, it, appleSignIn) { text -> message(text) } }

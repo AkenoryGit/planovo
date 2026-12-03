@@ -18,7 +18,9 @@ package com.akenory.planovo.server
  * - `PLANOVO_FCM_CREDENTIALS` — файл JSON-ключа сервисного аккаунта Firebase (тихие пуши на Android, шаг 11.2);
  *   без него пушей нет, телефоны узнают о новом при открытии и по WebSocket;
  * - `PLANOVO_APNS_KEY` (файл .p8), `PLANOVO_APNS_KEY_ID`, `PLANOVO_APNS_TEAM_ID` — ключ APNs из Apple Developer
- *   (тихие пуши на iPhone, шаг 12.4), `PLANOVO_APNS_TOPIC` — идентификатор приложения (com.akenory.planovo).
+ *   (тихие пуши на iPhone, шаг 12.4), `PLANOVO_APNS_TOPIC` — идентификатор приложения (com.akenory.planovo);
+ * - `PLANOVO_ADMIN_KEY_SHA256` — SHA-256 служебного ключа (64 знака hex) для `GET /admin/crashes` (отчёты о сбоях,
+ *   этап 14.5); сам ключ — файлом в закрытом архиве. Нет — адреса нет.
  */
 data class Config(
     val host: String = "127.0.0.1",
@@ -45,6 +47,7 @@ data class Config(
     val apnsKeyId: String? = null,
     val apnsTeamId: String? = null,
     val apnsTopic: String = "com.akenory.planovo",
+    val adminKeySha256: String? = null,
 ) {
     fun minVersion(platform: Platform): AppVersion = when (platform) {
         Platform.ANDROID -> minAndroid
@@ -83,10 +86,15 @@ data class Config(
                 apnsKeyId = get("PLANOVO_APNS_KEY_ID"),
                 apnsTeamId = get("PLANOVO_APNS_TEAM_ID"),
                 apnsTopic = get("PLANOVO_APNS_TOPIC") ?: "com.akenory.planovo",
+                adminKeySha256 = get("PLANOVO_ADMIN_KEY_SHA256")?.lowercase()?.also {
+                    require(SHA256_HEX.matches(it)) { "PLANOVO_ADMIN_KEY_SHA256: нужен SHA-256 — 64 знака hex" }
+                },
             )
         }
     }
 }
 
+private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
+
 /** Версия сервера — в ответе /health. */
-const val SERVER_VERSION = "0.5.0"
+const val SERVER_VERSION = "0.6.0"

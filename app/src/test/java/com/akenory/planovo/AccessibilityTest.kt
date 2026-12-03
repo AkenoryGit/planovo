@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.home
@@ -134,6 +135,21 @@ class AccessibilityTest {
         )
         assertTrue(compose.onAllNodes(hasText("Скачать")).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodes(hasText("Позже")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun crashAskShowsReportOnDemand() {
+        val report = com.akenory.planovo.core.io.Crashes.report(
+            IllegalStateException("Нет статьи «Еда домой» на 1200 ₽"), "android", "0.13.0", 1300, "Pixel 9", "Android 15",
+            kotlinx.datetime.Instant.parse("2026-12-03T10:00:00Z"),
+        )
+        show { com.akenory.planovo.ui.CrashAsk(report, onSend = {}, onDismiss = {}) }
+        compose.onNodeWithText("Отправить").assertExists()
+        compose.onNodeWithText("Не надо").assertExists()
+        assertEquals(0, compose.onAllNodes(hasText("Planovo 0.13.0", substring = true)).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Что в отчёте").performClick()
+        compose.onNodeWithText("Planovo 0.13.0 (1300), android", substring = true).assertExists()
+        assertEquals(0, compose.onAllNodes(hasText("Еда", substring = true)).fetchSemanticsNodes().size)
     }
 
     @Test

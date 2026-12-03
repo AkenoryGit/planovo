@@ -4,6 +4,7 @@ import com.akenory.planovo.core.wire.AccountInfo
 import com.akenory.planovo.core.wire.AppleRequest
 import com.akenory.planovo.core.wire.CodeRequest
 import com.akenory.planovo.core.wire.CodeSent
+import com.akenory.planovo.core.wire.CrashReport
 import com.akenory.planovo.core.wire.Done
 import com.akenory.planovo.core.wire.ErrorBody
 import com.akenory.planovo.core.wire.FamilyInfo
@@ -147,6 +148,9 @@ class PlanovoApi(
     }
 
     suspend fun health(): Health = send(HttpMethod.Get, "/health", auth = false)
+
+    /** Отчёт о сбое (этап 14.5) — без входа: человек согласился его отправить. Много отчётов — `too_many`. */
+    suspend fun crash(report: CrashReport): Done = send(HttpMethod.Post, "/crash", auth = false) { json(report) }
 
     /**
      * «Есть новое» (WebSocket `/sync/live`), пока приложение открыто: [onHead] — номер последнего изменения

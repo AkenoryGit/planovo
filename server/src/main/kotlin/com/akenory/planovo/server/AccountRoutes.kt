@@ -138,5 +138,6 @@ fun Route.accounts(s: Services) {
 private fun ApplicationCall.familyParam(): Long = parameters["id"]?.toLongOrNull() ?: throw Errors.familyNotFound()
 
 /** Адрес телефона — для предела писем с одного IP. За HTTPS-прокси — из `X-Real-IP`, который ставит прокси. */
-private fun ApplicationCall.ip(s: Services): String? =
+/** Адрес телефона: за HTTPS-прокси — из `X-Real-IP`. */
+fun ApplicationCall.ip(s: Services): String? =
     if (s.config.trustProxy) request.headers["X-Real-IP"]?.trim()?.takeIf { it.isNotEmpty() } else request.local.remoteAddress

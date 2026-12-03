@@ -1,5 +1,6 @@
 package com.akenory.planovo.ui
 
+import com.akenory.planovo.core.wire.CrashReport
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.wire.InviteInfo
@@ -60,6 +61,15 @@ interface AppModel {
     /** «Позже» на карточке новой версии. */
     fun updateLater() {}
 
+    /** «В прошлый раз Planovo закрылся с ошибкой» (этап 14.5): отчёт, о котором спрашиваем; null — вопроса нет. */
+    val crash: StateFlow<CrashReport?> get() = NoCrash
+
+    /** «Отправить» отчёт о сбое. */
+    fun sendCrash() {}
+
+    /** «Не надо». */
+    fun dismissCrash() {}
+
     fun startFromScratch(startBalance: Money, creditLimit: Money)
     fun confirmLoad()
     fun cancelLoad()
@@ -94,3 +104,6 @@ class PlatformUi(
     /** «Сообщить о проблеме»: журнал обменов без сумм — в мессенджер или почту. */
     val shareReport: (String) -> Unit = {},
 )
+
+/** Без отчётов о сбоях (экранные тесты). */
+private val NoCrash: StateFlow<CrashReport?> = kotlinx.coroutines.flow.MutableStateFlow(null)

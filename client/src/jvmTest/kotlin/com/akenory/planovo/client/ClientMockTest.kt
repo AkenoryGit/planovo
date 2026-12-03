@@ -55,6 +55,24 @@ class ClientMockTest {
     }
 
     @Test
+    fun crashReportWithoutToken() = runBlocking {
+        var seen: HttpRequestData? = null
+        val report = com.akenory.planovo.core.wire.CrashReport(
+            "android", "0.13.0", 1300, "Pixel 9", "Android 15", "2026-12-03T10:00:00Z", "java.lang.IllegalStateException",
+            "java.lang.IllegalStateException: Пусто\n\tat com.akenory.planovo.A.b(A.kt:1)", "0123456789abcdef",
+        )
+        api { req ->
+            seen = req
+            ok("""{"ok":true}""")
+        }.crash(report)
+        val r = seen!!
+        assertEquals("https://planovo-app.ru/crash", r.url.toString())
+        assertEquals(null, r.headers[HttpHeaders.Authorization], "отчёт — без токена")
+        val body = Wire.json.parseToJsonElement(r.body.toByteArray().decodeToString()).jsonObject
+        assertEquals("0123456789abcdef", body["fingerprint"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun loginHasNoToken() = runBlocking {
         var auth: String? = "?"
         api { req ->

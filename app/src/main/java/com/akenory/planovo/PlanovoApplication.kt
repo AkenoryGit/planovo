@@ -26,7 +26,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.akenory.planovo.sync.FileText
 import com.akenory.planovo.ui.AppEffects
+import com.akenory.planovo.ui.CrashDevice
+import com.akenory.planovo.ui.FileCrashStore
 import com.akenory.planovo.ui.UiPrefs
 import com.akenory.planovo.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.system.exitProcess
 
 /**
  * Приложение: одно хранилище данных на всё приложение. При запуске — каналы уведомлений и расписание;
@@ -76,6 +80,27 @@ class PlanovoApplication : Application(), AppEffects {
         )
     }
 
+    /**
+     * Отчёты о сбоях (этап 14.5): обработчик сбоя кладёт отчёт в файл (noBackupFilesDir), при следующем запуске
+     * Planovo спрашивает, отправить ли его. Отправка — без входа и только после «Отправить».
+     */
+    val crashes: FileCrashStore by lazy {
+        FileCrashStore(
+            pendingFile = FileText(File(noBackupFilesDir, "planovo-crash.json")),
+            queuedFile = FileText(File(noBackupFilesDir, "planovo-crash-queued.json")),
+            device = CrashDevice(
+                platform = "android",
+                version = BuildConfig.VERSION_NAME,
+                build = BuildConfig.VERSION_CODE,
+                device = "${Build.MANUFACTURER} ${Build.MODEL}",
+                os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            ),
+        ) { crashApi }
+    }
+    private val crashApi: PlanovoApi by lazy {
+        PlanovoApi(HttpClient(OkHttp), BuildConfig.SERVER_URL, "android/${BuildConfig.VERSION_NAME}")
+    }
+
     /** Вход в семью на этом телефоне (файл — в noBackupFilesDir: на новый телефон не переносится). */
     private val accountFile: File get() = File(noBackupFilesDir, "planovo-account.json")
     private val threatLock = Mutex()
@@ -94,6 +119,17 @@ class PlanovoApplication : Application(), AppEffects {
     override fun onCreate() {
         super.onCreate()
         if (robolectric) return
+        // Сбой — отчёт в файл, дальше Android закрывает приложение как обычно (окно «Приложение остановлено»).
+        val system = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            crashes.record(error)
+            if (system != null) {
+                system.uncaughtException(thread, error)
+            } else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                exitProcess(10)
+            }
+        }
         runCatching { Notifier.createChannels(this) }
         runCatching { Scheduler.ensureAll(this, uiPrefs.device()) }
         // Тихие пуши приходят и к закрытому приложению — Firebase нужен с запуска, но только вошедшим

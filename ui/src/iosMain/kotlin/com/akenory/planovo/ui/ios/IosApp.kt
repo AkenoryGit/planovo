@@ -22,6 +22,8 @@ import com.akenory.planovo.data.applicationSupport
 import com.akenory.planovo.ui.AppEffects
 import com.akenory.planovo.ui.CopyItem
 import com.akenory.planovo.ui.CopyStore
+import com.akenory.planovo.ui.CrashDevice
+import com.akenory.planovo.ui.FileCrashStore
 import com.akenory.planovo.ui.DevicePrefs
 import com.akenory.planovo.ui.FileActions
 import com.akenory.planovo.ui.OpenRequest
@@ -35,6 +37,10 @@ import com.akenory.planovo.sync.SyncLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +66,11 @@ import platform.UIKit.UIDevice
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIUserInterfaceStyle
+import platform.posix.uname
+import platform.posix.utsname
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
+import kotlin.native.terminateWithUnhandledException
 
 /**
  * Planovo на iPhone: база (та же Room, что на Android), настройки телефона, копии перед заменой данных
@@ -103,14 +114,42 @@ internal object IosApp {
         )
     }
 
+    /**
+     * Отчёты о сбоях (этап 14.5) — в папке приложения без копии в iCloud, как вход в семью. Сбой Kotlin — отчёт
+     * в файл, при следующем запуске Planovo спрашивает, отправить ли его. Падения в Swift видит TestFlight.
+     */
+    private val crashes: FileCrashStore by lazy {
+        val dir = "${applicationSupport()}/sync"
+        val device = UIDevice.currentDevice
+        FileCrashStore(
+            pendingFile = IosTextFile("$dir/planovo-crash.json"),
+            queuedFile = IosTextFile("$dir/planovo-crash-queued.json"),
+            device = CrashDevice("ios", Bundle.version, Bundle.build, machine(), "${device.systemName} ${device.systemVersion}"),
+        ) { crashApi }
+    }
+    private val crashApi: PlanovoApi by lazy { PlanovoApi(HttpClient(Darwin), SERVER_URL, "ios/${Bundle.version}") }
+
+    /** Модель iPhone: «iPhone15,2» (в симуляторе — «arm64»). */
+    private fun machine(): String = memScoped {
+        val info = alloc<utsname>()
+        if (uname(info.ptr) == 0) info.machine.toKString() else "iPhone"
+    }
+
     /** При запуске приложения (из Swift — до первого экрана): уведомления должны знать, куда вести касание. */
+    @OptIn(ExperimentalNativeApi::class)
     fun start() {
+        val store = crashes
+        // Необработанная ошибка Kotlin: отчёт — в файл, дальше приложение закрывается (как и без обработчика).
+        setUnhandledExceptionHook { error ->
+            store.record(error)
+            terminateWithUnhandledException(error)
+        }
         IosNotifications.onOpen = { model.open(it) }
         IosNotifications.start()
     }
 
     val model: PlanovoModel by lazy {
-        val model = PlanovoModel(scope, data.repository, prefs, copies, effects, family, IosAppleSignIn)
+        val model = PlanovoModel(scope, data.repository, prefs, copies, effects, family, IosAppleSignIn, crashes = crashes)
         val center = NSNotificationCenter.defaultCenter
         // Вернулись в приложение — пересчёт «от сегодня» (мог наступить новый день), разрешение на уведомления
         // (могли поменять в настройках iPhone), напоминания заново, автокопия, если пора, обмен с семьёй.

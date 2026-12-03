@@ -203,6 +203,12 @@ jobs:
           sudo grep -q 'PLANOVO_APNS_KEY="/etc/planovo/apns.p8"' /etc/planovo/env
           sudo grep -q 'PLANOVO_APNS_TEAM_ID="CITEAM1234"' /etc/planovo/env
           if sudo journalctl -u planovo --no-pager | grep -q 'Ключ APNs'; then echo "сервер не прочитал ключ APNs" >&2; exit 1; fi
+          # Отчёты о сбоях (этап 14.5): приём без входа; выдача — только с ключом, отпечаток ключа — в настройках.
+          sudo grep -Eq 'PLANOVO_ADMIN_KEY_SHA256="[0-9a-f]{64}"' /etc/planovo/env
+          curl -fsSk -X POST https://localhost/crash -H 'Content-Type: application/json' \
+            --data '{"platform":"android","version":"0.13.0","build":1300,"device":"CI","os":"Ubuntu","at":"2026-12-03T10:00:00Z","error":"x","stack":"java.lang.IllegalStateException: CI\n\tat com.akenory.planovo.A.b(A.kt:1)","fingerprint":"x"}'
+          echo
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/admin/crashes)" = "401"
           # Код входа — письмом из ящика Planovo (сервер говорит с почтой по SMTP, как с Mail.ru).
           sudo grep -q 'PLANOVO_SMTP_USER="planovo@example.com"' /etc/planovo/env
           curl -fsSk -X POST https://localhost/auth/code -H 'Content-Type: application/json' \

@@ -19,12 +19,15 @@ fun main() {
     if (!services.pusher.enabled) log.warn("Ключ Firebase не задан — тихих пушей на Android нет, телефоны узнают о новом при открытии")
     if (!services.apns.enabled) log.warn("Ключ APNs не задан — тихих пушей на iPhone нет, iPhone узнаёт о новом при открытии")
 
-    // Чистка: стереть аккаунты и пустые семьи старше 30 дней, старые коды и приглашения — при запуске и раз в 6 часов.
+    // Чистка: стереть аккаунты и пустые семьи старше 30 дней, старые коды, приглашения и отчёты о сбоях — при запуске
+    // и раз в 6 часов.
     val cleaner = Executors.newSingleThreadScheduledExecutor { Thread(it, "planovo-purge").apply { isDaemon = true } }
     cleaner.scheduleWithFixedDelay({
         try {
             val (users, families) = db.tx { services.accounts.purge(it) }
             if (users + families > 0) log.info("Чистка: стёрто людей $users, семей $families")
+            val crashes = db.tx { services.crashes.purge(it) }
+            if (crashes > 0) log.info("Чистка: стёрто отчётов о сбоях старше ${CrashStore.KEEP_DAYS} дней: $crashes")
         } catch (e: Exception) {
             log.error("Чистка не удалась", e)
         }

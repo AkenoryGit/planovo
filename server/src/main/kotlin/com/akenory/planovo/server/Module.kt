@@ -58,6 +58,7 @@ class Services(
     val live = Live()
     val apple = AppleVerifier(appleKeys, config.appleAudiences)
     val pushes = PushQueue(db, mapOf("android" to pusher, "ios" to apns), background, pushInterval)
+    val crashes = CrashStore()
 
     override fun close() = background.cancel()
 }
@@ -80,7 +81,13 @@ fun Application.planovo(services: Services) {
         maxFrameSize = 64L * 1024
     }
     install(RequestBodyLimit) {
-        bodyLimit { call -> if (call.request.path() == "/sync/push") SyncStore.MAX_PUSH_BYTES else 256L * 1024 }
+        bodyLimit { call ->
+            when (call.request.path()) {
+                "/sync/push" -> SyncStore.MAX_PUSH_BYTES
+                "/crash" -> CrashStore.MAX_BYTES
+                else -> 256L * 1024
+            }
+        }
     }
     install(CallLogging) {
         level = Level.INFO
@@ -110,6 +117,7 @@ fun Application.planovo(services: Services) {
         health(services)
         sync(services)
         accounts(services)
+        crashes(services)
         pages()
     }
 }

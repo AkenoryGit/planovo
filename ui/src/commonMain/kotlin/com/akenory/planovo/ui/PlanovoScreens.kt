@@ -187,6 +187,9 @@ fun PlanovoScreens(model: AppModel, platform: PlatformUi) {
     }
 
     pending?.let { LoadDialog(it, onConfirm = model::confirmLoad, onDismiss = model::cancelLoad) }
+    // «В прошлый раз Planovo закрылся с ошибкой» (этап 14.5) — на любом экране, и на титульном листе.
+    val crash by model.crash.collectAsStateWithLifecycle()
+    if (pending == null) crash?.let { CrashAsk(it, onSend = model::sendCrash, onDismiss = model::dismissCrash) }
 }
 
 @Composable

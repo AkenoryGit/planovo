@@ -26,10 +26,13 @@ class MainViewModel(
     familyBackend: FamilyBackend? = null,
     /** «Есть новая версия» по релизам GitHub (этап 14.3); null — без проверки (тесты). */
     updates: UpdateSource? = null,
+    /** Отчёты о сбоях (этап 14.5); null — без них (тесты). */
+    crashes: CrashStore? = null,
 ) : ViewModel() {
     /** Всё, что показывают и правят общие экраны. */
     val model = PlanovoModel(
-        viewModelScope, data.repository, prefs, AndroidCopies(data.backups), effects, familyBackend, updates = updates,
+        viewModelScope, data.repository, prefs, AndroidCopies(data.backups), effects, familyBackend,
+        updates = updates, crashes = crashes,
     )
 
     /** Папка автокопий выбрана (доступ к ней уже запомнен); сразу делаем первую копию. */

@@ -226,8 +226,14 @@ Claude — сначала то, что заметно сразу (новая г�
 - [x] ~~14.2 Сервер: раздача `latest.json` и APK~~ — не нужен: приложение читает релизы GitHub напрямую (решение 03.12).
 - [x] 14.3 Приложение: проверка обновления (сама — раз в сутки при возврате, по кнопке — сразу; `core/io/Updates`, `ui/AppUpdate`, Android — `update/GitHubUpdates`), карточка на главной («Скачать»/«Позже» — до следующей версии), «О приложении» в «Ещё»; тесты `UpdatesTest`, `UpdateCheckerTest`, TalkBack; снимки 121–122.
 - [ ] 14.4 README iPhone — «Каждая версия» без Mac. Сам релиз — после всех этапов (решение 03.12).
-- [ ] 14.5 Отчёты о сбоях: запись и вопрос в приложении (Android, iPhone), `POST /crash` и `GET /admin/crashes` на
-      сервере, workflow «Сбои» в `planovo-archive`, правило для Claude в `CLAUDE.md`.
+- [x] 14.5 Отчёты о сбоях: очистка и отпечаток — `core/io/Crashes` (`CrashesTest`), формат — `CrashReport` в
+      `core/wire`; приложение — `ui/CrashReports.kt` (`FileCrashStore`, `CrashReporter`, окно `CrashAsk`; Android —
+      обработчик в `PlanovoApplication`, iPhone — `setUnhandledExceptionHook` в `IosApp.start`; тесты
+      `CrashReporterTest`, TalkBack); клиент — `PlanovoApi.crash`; сервер 0.6.0 — схема 3 `crash_reports`,
+      `Crashes.kt` (`POST /crash`, `GET /admin/crashes`, чистка 90 дней; `CrashTest`), отпечаток ключа —
+      `deploy/setup.sh`; workflow «Сбои» в `planovo-archive` (ключ — `crashes/ADMIN_KEY.txt`, старые workflow из
+      вершины архива убраны); правило для Claude — `CLAUDE.md`. Дмитрию: включить Issues в `planovo-archive`
+      (Settings → General → Features). Проверка — сборками в конце этапа и выкладкой сервера.
 - [ ] 14.6 Релиз Android — только при зелёных тестах приложения (снимки по-прежнему доходят при красных).
 - [ ] 14.7 Закрытая проверка в `planovo-archive`: расчёт на настоящей таблице Димы — по кнопке перед выпуском, в
       журнале только «сошлось / не сошлось» по строкам.

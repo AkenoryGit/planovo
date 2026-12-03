@@ -114,6 +114,9 @@ if [ -z "${BACKUP_URL:-}" ] && [ -n "${BACKUP_BUCKET:-}" ] && [ -n "${YC_KEY_ID:
 fi
 
 step "Настройки сервера"
+# Отчёты о сбоях (этап 14.5): SHA-256 служебного ключа для GET /admin/crashes. Сам ключ — файлом в закрытом архиве
+# (workflow «Сбои» в planovo-archive), здесь — только отпечаток: по нему ключ не восстановить.
+ADMIN_KEY_SHA256=${ADMIN_KEY_SHA256:-ef3f3e35eab5abd0bde814b04881c2578cdf84465213983f507720cf0cb1205a}
 # Строка для EnvironmentFile systemd: значение в кавычках, без кавычек, обратной косой черты и переводов строки внутри.
 env_line() {
   if [[ "$2" == *[\"\\]* || "$2" == *$'\n'* ]]; then echo "Недопустимый символ в $1" >&2; exit 1; fi
@@ -142,6 +145,7 @@ env_line() {
   env_line PLANOVO_APNS_TEAM_ID "$([ -n "$APNS_PATH" ] && echo "$APNS_TEAM_ID")"
   env_line PLANOVO_MIN_ANDROID "${MIN_ANDROID:-0.10.0}"
   env_line PLANOVO_MIN_IOS "${MIN_IOS:-0.1.0}"
+  env_line PLANOVO_ADMIN_KEY_SHA256 "$ADMIN_KEY_SHA256"
 } > /etc/planovo/env.new
 install -m 640 -o root -g planovo /etc/planovo/env.new /etc/planovo/env
 rm -f /etc/planovo/env.new
