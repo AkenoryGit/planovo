@@ -66,8 +66,9 @@ class FileCrashStore(
     private val pendingFile: TextFile,
     private val queuedFile: TextFile,
     private val device: CrashDevice,
-    private val api: () -> PlanovoApi,
     private val now: () -> Instant = { Clock.System.now() },
+    // Последним — чтобы лямбдой после скобок: FileCrashStore(…) { api }.
+    private val api: () -> PlanovoApi,
 ) : CrashStore {
     /** Из обработчика сбоя (приложение сейчас закроется): отчёт — в файл. Сам ничего не бросает. */
     fun record(error: Throwable) {
