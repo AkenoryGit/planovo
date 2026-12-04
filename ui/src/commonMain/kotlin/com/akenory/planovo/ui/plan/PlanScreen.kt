@@ -1,5 +1,13 @@
 package com.akenory.planovo.ui.plan
 
+import com.akenory.planovo.core.Money
+import com.akenory.planovo.ui.components.PlanovoIcons
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +153,7 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
     val today = forecast.today
     val n = LocalNotebook.current
     var showFinished by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(setOf<Long>()) }
     val plan = remember(budget, today) { budget.plan(today) }
 
     Column(Modifier.sheetText(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -153,19 +162,55 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
             Text("Пока нет регулярных — добавьте зарплату.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 12.dp))
             InkButton(onClick = { editor.openNewRule(today, income = true) }) { Text("Добавить зарплату") }
         }
-        plan.sections.filter { it.rules.isNotEmpty() }.forEach { s ->
+        // «Графит»: сверху — итог месяца одной цифрой; разделы — плитки «название · N · ≈ в месяц», статьи — по касанию.
+        val active = plan.sections.filter { it.rules.isNotEmpty() }
+        if (active.isNotEmpty()) {
+            val income = active.filter { it.section.kind == SectionKind.INCOME }.fold(Money.ZERO) { a, x -> a + x.monthly }
+            val expense = active.filter { it.section.kind != SectionKind.INCOME }.fold(Money.ZERO) { a, x -> a + x.monthly }
+            val rest = income - expense
+            Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Text("Остаётся в месяц", style = MaterialTheme.typography.titleSmall, color = n.pencil)
+                Amount(rest, MoneyText.hero, color = if (rest < Money.ZERO) LocalSemanticColors.current.warning else n.text, showPlus = true)
+                Text("приход ${moneyText(income)} · расход ${moneyText(expense)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            }
+        }
+        active.forEach { s ->
             val income = s.section.kind == SectionKind.INCOME
-            // «Графит»: раздел — плитка, сверху название и «≈ в месяц».
+            val key = s.section.id
+            val open = key in expanded || s.rules.any { it.rule.id == selectedId }
             Sticky(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                SectionTitle(s.section.name) {
-                    Text(
-                        "≈ ${moneyText(s.monthly)} в месяц",
-                        style = MoneyText.caption,
-                        color = if (income) LocalSemanticColors.current.good else n.pencil,
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(onClickLabel = if (open) "свернуть" else "показать статьи", role = Role.Button) {
+                            expanded = if (key in expanded) expanded - key else expanded + key
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.section.name, style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
+                        Text(
+                            "${s.rules.size} ${Words.plural(s.rules.size, "статья", "статьи", "статей")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = n.pencil,
+                        )
+                    }
+                    Amount(
+                        if (income) s.monthly else -s.monthly,
+                        MoneyText.list,
+                        color = if (income) LocalSemanticColors.current.good else n.text,
+                        showPlus = income,
+                    )
+                    Icon(
+                        PlanovoIcons.Chevron,
+                        contentDescription = null,
+                        tint = n.pencil,
+                        modifier = Modifier.padding(start = 8.dp).size(20.dp).rotate(if (open) 90f else 0f),
                     )
                 }
-                s.rules.forEach { r ->
-                    RuleRow(budget, r, income, selected = r.rule.id == selectedId) { onOpen(r.rule) }
+                if (open) {
+                    s.rules.forEach { r ->
+                        RuleRow(budget, r, income, selected = r.rule.id == selectedId) { onOpen(r.rule) }
+                    }
                 }
             }
         }
@@ -192,14 +237,11 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
     val n = LocalNotebook.current
     val category = budget.category(rule.categoryId)
     val title = rule.title.ifBlank { category.name }
+    // Одна строка под названием — как часто; остальное — в редакторе регулярной.
     val details = buildList {
-        // Платёж кредита (этап 17): касание карточки кредита — в «Путь» → «Кредиты».
-        if (budget.debts.any { it.categoryId == rule.categoryId && it.kind != com.akenory.planovo.core.model.DebtKind.FAMILY }) add("кредит")
         add(Words.schedule(rule))
         if (r.upcoming) add("с ${Words.date(rule.start)}")
         if (r.finished) rule.lastNominalDate()?.let { add("последний ${Words.date(it)}") }
-        if (rule.title.isNotBlank()) add(category.name)
-        rule.note.takeIf { it.isNotBlank() }?.let { add(it) }
     }.joinToString(" · ")
     val large = largeFont()
     val perMonth = rule.schedule !is Schedule.MonthlyOnDay && rule.schedule != Schedule.LastDayOfMonth
@@ -211,7 +253,7 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
                 color = if (income && !r.finished) LocalSemanticColors.current.good else if (r.finished) n.pencil else n.text,
                 showPlus = income,
             )
-            if (perMonth) Text("≈ ${moneyText(r.monthly)} в мес", style = MoneyText.caption, color = n.pencil)
+            if (perMonth && !large) Text("≈ ${moneyText(r.monthly)} в мес", style = MoneyText.caption, color = n.pencil)
         }
     }
     Row(
@@ -234,7 +276,7 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
                 maxLines = titleLines(),
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(details, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = if (large) 3 else 2, overflow = TextOverflow.Ellipsis)
+            Text(details, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (large) amount(Modifier.align(Alignment.End))
         }
         if (!large) amount(Modifier)
