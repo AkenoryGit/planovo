@@ -76,29 +76,23 @@ fun MoreScreen(
     val s = budget.stats
     val n = LocalNotebook.current
 
+    // «Графит»: каждая строка — один вход, без пояснений; два блока — с деньгами и служебное.
     Sticky(Modifier.fillMaxWidth()) {
-        if (onOpenGoals != null) {
-            TocItem("Цели", goalsHint ?: "Когда закроются кредиты, подушка, копилки и лестница уровней", selected == MorePage.GOALS, onOpenGoals)
-        }
+        if (onOpenGoals != null) TocItem("Цели", goalsHint, selected == MorePage.GOALS, onOpenGoals)
+        if (onOpenImport != null) TocItem("Выписки банков", null, selected == MorePage.IMPORT, onOpenImport)
+        TocItem("Отчёты", null, selected == MorePage.REPORTS, onOpenReports)
+        TocItem("Категории", null, selected == MorePage.CATEGORIES, onOpenCategories)
         TocItem(
             "Сверка с банком",
-            "Вписать остаток из банка: разница станет одной операцией" +
-                (s.lastAdjustment?.let { ". Последняя — ${Fmt.date(it)}" } ?: ""),
+            s.lastAdjustment?.let { "последняя — ${Fmt.date(it)}" },
             selected == MorePage.ADJUSTMENT,
             onOpenAdjustment,
         )
-        if (onOpenImport != null) {
-            TocItem("Выписки банков", "PDF, Excel или CSV: траты — по статьям, переводы между своими — мимо", selected == MorePage.IMPORT, onOpenImport)
-        }
-        TocItem("Отчёты", "Итоги по месяцам и месяц подробно: план, факт и разница по статьям", selected == MorePage.REPORTS, onOpenReports)
-        TocItem("Категории", "Разделы, статьи и подкатегории: значки, цвета, порядок, архив", selected == MorePage.CATEGORIES, onOpenCategories)
-        TocItem("Настройки", "Горизонт, минимум, лимиты, тема, уведомления, автокопия", selected == MorePage.SETTINGS, onOpenSettings)
-        if (onOpenFamily != null) {
-            TocItem("Семья", familyHint ?: "Общий бюджет на двоих: вход по почте и приглашение", selected == MorePage.FAMILY, onOpenFamily)
-        }
-        if (onOpenHistory != null) {
-            TocItem("История изменений", "Кто и что менял — новые сверху", selected == MorePage.HISTORY, onOpenHistory)
-        }
+    }
+    Sticky(Modifier.fillMaxWidth()) {
+        if (onOpenFamily != null) TocItem("Семья", familyHint, selected == MorePage.FAMILY, onOpenFamily)
+        if (onOpenHistory != null) TocItem("История изменений", null, selected == MorePage.HISTORY, onOpenHistory)
+        TocItem("Настройки", null, selected == MorePage.SETTINGS, onOpenSettings)
     }
 
     Sticky(Modifier.fillMaxWidth()) {
@@ -113,28 +107,14 @@ fun MoreScreen(
 
     Sticky(Modifier.fillMaxWidth()) {
         SectionTitle("Резервная копия")
-        Text(
-            "Файл со всеми данными — в память телефона или в облако (${if (files.iPhone) "iCloud Drive" else "Google Диск"}, Яндекс Диск): " +
-                "так данные не потеряются при смене телефона.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = n.pencil,
-        )
         InkButton(onClick = files.saveCopy, modifier = Modifier.fillMaxWidth()) { Text("Сохранить копию") }
+        OutlineButton(onClick = files.pickFile, modifier = Modifier.fillMaxWidth()) { Text("Загрузить из файла") }
         OutlineButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Операции в CSV для Excel") }
-        Text("Загрузить из файла", style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.padding(top = 12.dp))
-        Text(
-            "Файл из таблицы «Финансы по дням» или резервная копия. Сначала покажу, что в файле; " +
-                "текущие данные перед заменой сохранятся в копию ниже.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = n.pencil,
-        )
-        OutlineButton(onClick = files.pickFile, modifier = Modifier.fillMaxWidth()) { Text("Выбрать файл") }
     }
 
     if (copies.isNotEmpty()) {
         Sticky(Modifier.fillMaxWidth()) {
             SectionTitle("Копии перед заменой")
-            Text("Хранятся в приложении, последние 10.", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
             copies.forEach { copy ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -150,7 +130,7 @@ fun MoreScreen(
     Sticky(Modifier.fillMaxWidth()) {
         SectionTitle("О приложении")
         Text(
-            "Planovo $version · ширина экрана $widthDp dp",
+            "Planovo $version",
             style = MaterialTheme.typography.bodySmall,
             color = n.pencil,
         )
@@ -173,7 +153,7 @@ fun MoreScreen(
  * подложкой выделения. Шеврон — украшение, TalkBack его не читает.
  */
 @Composable
-private fun TocItem(title: String, hint: String, selected: Boolean, onClick: () -> Unit) {
+private fun TocItem(title: String, hint: String?, selected: Boolean, onClick: () -> Unit) {
     val n = LocalNotebook.current
     Row(
         Modifier
@@ -183,13 +163,13 @@ private fun TocItem(title: String, hint: String, selected: Boolean, onClick: () 
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .selectedWords(selected)
-            .heightIn(min = 64.dp)
+            .heightIn(min = 52.dp)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = n.text)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 2.dp))
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 2.dp)) }
         }
         Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
