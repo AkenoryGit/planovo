@@ -124,7 +124,7 @@ fun rankSince(date: LocalDate?, today: LocalDate): String? {
 }
 
 /**
- * Ранг на главной — компактной таблеткой по ширине текста (04.12, Дмитрий: «поуже, без лишнего места»):
+ * Ранг на главной — низкой плашкой во всю ширину (04.12, Дмитрий: «пониже, без лишнего места»):
  * значок, название ранга и «ещё N шагов до …». Полоса прогресса — у «Ближайшей задачи» ниже.
  * Касание — «Путь», касание значка — все ранги. [onOpenFriends] остался для совместимости (друзья — на «Пути»).
  */
@@ -151,6 +151,7 @@ fun RankCard(
     }
     Row(
         modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(32.dp))
             .background(n.sheet)
             .clickable(onClickLabel = "мой путь", role = Role.Button, onClick = onOpenPath)
@@ -164,7 +165,7 @@ fun RankCard(
             size = 40.dp,
             modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "все ранги", role = Role.Button, onClick = onOpenRanks),
         )
-        Column(Modifier.weight(1f, fill = false)) {
+        Column(Modifier.weight(1f)) {
             Text(path.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = n.text, modifier = Modifier.semantics { heading() })
             Text(
                 line,
