@@ -234,7 +234,6 @@ private fun EntryTile(label: String, title: String, line: String, color: android
 @Composable
 fun RanksContent(current: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Hint("С каждым рангом медаль растёт: форма богаче, металл дороже (бумага, чернила, бронза, серебро, золото, камни), звёзд сверху больше; с 6-го — свечение, с 8-го — лавры.")
         for (r in 0..Ranks.MAX) RankRow(r, current)
     }
 }
@@ -308,7 +307,6 @@ fun CushionContent(forecast: Forecast, path: PathView, actions: CushionActions) 
         }
         PutField(actions.onPut)
         OutlineButton(onClick = actions.onTake, modifier = Modifier.fillMaxWidth()) { Text("Взять из подушки") }
-        Hint("Подушка лежит отдельно (вклад, конверт) и в «на картах» не входит. Ранг за взятую подушку не снимается: заработанное остаётся, просто новое не откроется, пока не закрыта старая задача.")
     }
 }
 
@@ -342,7 +340,6 @@ private fun ReturnTask(forecast: Forecast, path: PathView, need: Money, actions:
             else -> Hint("Свободных денег на возврат по плану пока нет — пополняйте, когда получится.")
         }
     }
-    Hint("Платежи по кредитам идут как обычно. А свободные деньги — сначала в подушку, потом снова на долги.")
 }
 
 /** «Пополнить»: сумма и кнопка. */
@@ -417,7 +414,6 @@ fun CushionTakeContent(forecast: Forecast, path: PathView, actions: TakeActions)
             InkButton(onClick = { amount?.let { actions.onTake(it, r, note.trim()) } }, enabled = amount != null, modifier = Modifier.fillMaxWidth()) {
                 Text("Взять из подушки")
             }
-            Hint("Берёте сразу, без ожидания. Вернуть можно в своём темпе — приложение предложит.")
         }
         if (r == CushionReason.WANT) {
             Sticky(Modifier.fillMaxWidth()) {
@@ -452,7 +448,6 @@ fun CushionTakeContent(forecast: Forecast, path: PathView, actions: TakeActions)
             }
             Hint("Сейчас на подумать — $cooling ${Words.plural(cooling, "день", "дня", "дней")}. Срок можно поменять: Ещё → Настройки → Подушка.")
         }
-        Hint("Здоровье, поломка, обязательное, пропал доход — берёте сразу, без ожидания. Решаете всегда вы.")
     }
     if (picking) {
         CategoryPickerDialog(budget, SectionKind.EXPENSE, onPick = { root, sub -> category = sub ?: root; picking = false }, onDismiss = { picking = false })

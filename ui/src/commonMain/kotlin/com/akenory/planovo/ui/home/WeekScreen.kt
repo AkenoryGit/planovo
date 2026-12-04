@@ -72,7 +72,6 @@ fun WeekContent(
     if (week.asPlanned.isNotEmpty()) {
         Column(Modifier.sheetText()) {
             SectionTitle("Как в плане")
-            Hint("Прошли по плану, но без отметки. Квадратик — «прошло», касание строки — поправить сумму или дату.")
         }
         Days(week.asPlanned, forecast, onMark, onOpen)
         InkButton(
@@ -85,16 +84,9 @@ fun WeekContent(
     if (week.envelopes.isNotEmpty() || week.different.isNotEmpty()) {
         Column(Modifier.sheetText()) { SectionTitle("Проверить") }
         if (week.envelopes.isNotEmpty()) {
-            Column(Modifier.sheetText()) {
-                Hint(
-                    "Повседневные планы (еда, топливо, проезд) сами не отмечаются: внесите траты и уберите план — " +
-                        "или отметьте его, если потратили столько же.",
-                )
-            }
             Days(week.envelopes, forecast, onMark, onOpen)
         }
         if (week.different.isNotEmpty()) {
-            Column(Modifier.sheetText()) { Hint("Прошло не как в плане: другая сумма, другой день или без плана.") }
             Days(week.different, forecast, onMark = null, onOpen = onOpen)
         }
     }
