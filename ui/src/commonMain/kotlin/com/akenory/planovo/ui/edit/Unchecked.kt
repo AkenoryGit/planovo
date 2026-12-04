@@ -29,7 +29,6 @@ import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.MarginRow
-import com.akenory.planovo.ui.components.marginDate
 import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
@@ -80,13 +79,13 @@ fun UncheckedContent(
             }
         }
         ops.groupBy { it.date }.forEach { (date, dayOps) ->
-            MarginRow(note = marginDate(date), spoken = Words.dayMonth(date), modifier = Modifier.padding(top = 4.dp)) {
+            MarginRow(note = null, modifier = Modifier.padding(top = 4.dp)) {
                 Column {
                     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Text(
-                            dayTitle(date, today),
+                            "${dayTitle(date, today)}, ${Words.dayMonth(date)}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = LocalNotebook.current.ink,
+                            color = LocalNotebook.current.text,
                         )
                     }
                     dayOps.forEach { op -> OperationRow(op, budget, onClick = { onOpen(op) }, onMark = { onMark(op) }) }

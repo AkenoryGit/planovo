@@ -28,7 +28,6 @@ import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.TotalRow
 import com.akenory.planovo.ui.components.dayTitle
 import com.akenory.planovo.ui.components.hand
-import com.akenory.planovo.ui.components.marginDate
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.theme.HandText
@@ -39,7 +38,7 @@ import com.akenory.planovo.ui.theme.MoneyText
 /**
  * Недельный разбор (этап 15а) вместо горы «Не отмечено»: что прошло как в плане — одной кнопкой; повседневные
  * планы и то, что прошло иначе, — проверить; повседневное недели против плана; сверка с банком.
- * Страница во всю ширину листа (даты — на полях).
+ * Страница во всю ширину листа (день и дата — строкой над тратами).
  */
 @Composable
 fun WeekContent(
@@ -123,15 +122,15 @@ private fun Hint(text: String) {
     )
 }
 
-/** Операции по дням: дата на полях, день чернилами, строки с отметкой «прошло» (если [onMark] не null). */
+/** Операции по дням: день и дата строкой, строки с отметкой «прошло» (если [onMark] не null). */
 @Composable
 private fun Days(ops: List<Operation>, forecast: Forecast, onMark: ((Operation) -> Unit)?, onOpen: (Operation) -> Unit) {
     val today = forecast.today
     ops.groupBy { it.date }.forEach { (date, dayOps) ->
-        MarginRow(note = marginDate(date), spoken = Words.dayMonth(date), modifier = Modifier.padding(top = 4.dp)) {
+        MarginRow(note = null, modifier = Modifier.padding(top = 4.dp)) {
             Column {
                 Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(dayTitle(date, today), style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.text)
+                    Text("${dayTitle(date, today)}, ${Words.dayMonth(date)}", style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.text)
                 }
                 dayOps.forEach { op ->
                     OperationRow(
