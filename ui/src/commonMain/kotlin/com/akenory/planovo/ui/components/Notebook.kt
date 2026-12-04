@@ -56,14 +56,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.remember
 
 /*
- * Общие элементы тетради (ТЗ дизайна 6): строка с полями и пометкой на полях, заголовки экрана
- * и раздела, листочек, итог с чертой, рукописная ссылка «ещё N». Экраны собираются из них.
+ * Общие элементы «Графита» (этап 22; имена — от «Тетради»): строка с пометкой слева, заголовки экрана
+ * и раздела, плитка ([Sticky]), итог, ссылка «ещё N». Экраны собираются из них.
  */
 
-/** Рукописный стиль с учётом шрифта телефона: растёт не больше чем до 130 % (ТЗ дизайна 9). */
+/** Стиль заголовка с учётом шрифта телефона: растёт не больше чем до [max]. */
 @Composable
 @ReadOnlyComposable
 fun TextStyle.hand(max: Float = 1.3f): TextStyle = capScale(LocalDensity.current.fontScale, max)
@@ -131,7 +133,7 @@ fun MarginRow(
     note: String?,
     modifier: Modifier = Modifier,
     spoken: String? = null,
-    color: Color = LocalSemanticColors.current.critical,
+    color: Color = LocalNotebook.current.pencil,
     content: @Composable () -> Unit,
 ) {
     val inline = largeFont()
@@ -153,9 +155,9 @@ fun MarginRow(
     }
 }
 
-/** Пометка на полях: Caveat 20 красной ручкой, по центру полей. */
+/** Пометка слева от строки (дата «9.10», слово): мелким серым, по центру. */
 @Composable
-fun MarginNote(text: String, color: Color = LocalSemanticColors.current.critical, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Center) {
+fun MarginNote(text: String, color: Color = LocalNotebook.current.pencil, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Center) {
     Text(
         text,
         style = HandText.margin.hand(MARGIN_SCALE_MAX),
@@ -168,9 +170,8 @@ fun MarginNote(text: String, color: Color = LocalSemanticColors.current.critical
 }
 
 /**
- * Заголовок экрана (ТЗ дизайна 6): Caveat 40 чернилами, под ним подпись карандашом, справа — кнопки-значки
- * в рамке ([InkIconButton]). На полях — стрелка «назад» ([onBack]) или пометка [note] (дата — украшение:
- * она же есть в подписи).
+ * Заголовок экрана: крупный жирный, под ним подпись серым, справа — круглые кнопки-значки ([InkIconButton]).
+ * Слева — стрелка «назад» ([onBack]) или пометка [note] (дата — украшение: она же есть в подписи).
  */
 @Composable
 fun ScreenTitle(
@@ -181,7 +182,7 @@ fun ScreenTitle(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val ink = LocalNotebook.current.ink
+    val ink = LocalNotebook.current.text
     // На правой странице разворота поля справа, а «назад» — по-прежнему слева: перед заголовком.
     val backInline = onBack != null && LocalMarginRight.current
     val margin: (@Composable () -> Unit)? = when {
@@ -207,43 +208,49 @@ fun ScreenTitle(
     }
 }
 
-/** «Назад» — стрелка чернилами; на полях или (на правой странице разворота) перед заголовком. */
+/** «Назад» — стрелка в сером круге; слева от заголовка. */
 @Composable
 fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = LocalNotebook.current.ink)
+    val n = LocalNotebook.current
+    Box(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(n.sheet)
+            .clickable(role = Role.Button, onClickLabel = null, onClick = onBack)
+            .semantics { contentDescription = "Назад" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = n.text, modifier = Modifier.size(20.dp))
     }
 }
 
-/** Кнопка-значок в квадратной рамке чернилами (справа в заголовке экрана); касание — 48 × 48 dp. */
+/** Кнопка-значок в сером круге (справа в заголовке экрана); касание — 48 × 48 dp. */
 @Composable
 fun InkIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val notebook = LocalNotebook.current
-    val shape = RoundedCornerShape(8.dp)
-    // Не IconButton: тот обрезает содержимое кругом, а рамка здесь квадратная.
     Box(
         modifier
             .minimumInteractiveComponentSize()
             .size(40.dp)
-            .clip(shape)
+            .clip(CircleShape)
             .background(notebook.sheet)
-            .border(1.5.dp, notebook.ink, shape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = notebook.ink, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = contentDescription, tint = notebook.text, modifier = Modifier.size(20.dp))
     }
 }
 
 /**
- * Заголовок раздела (ТЗ дизайна 6): Caveat 28 чернилами, строка в две клетки; справа может стоять итог
- * («≈ 300 000 ₽ в месяц») или кнопка. Фона и рамки нет.
+ * Заголовок раздела: полужирный, строка 48 dp; справа может стоять итог («≈ 300 000 ₽ в месяц») или кнопка.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val style = HandText.section.hand()
-    val ink = LocalNotebook.current.ink
+    val ink = LocalNotebook.current.text
     if (trailing == null) {
         Box(modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             Text(title, style = style, color = ink, modifier = Modifier.semantics { heading() })
@@ -263,25 +270,25 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, trailing: (@Compo
 }
 
 /**
- * Листочек (ТЗ дизайна 6): белый прямоугольник с рамкой 1,5 dp и углами 4 dp. Наклон [tilt] (±1°) — только
- * у «Дна», «Сверх плана» и «Отменить»; при шрифте от 150 % листочек ровный. Цвет рамки — по смыслу.
+ * Плитка (была «листочек»): скругление 24 dp, отступы 16 dp. Обычная — без рамки; с рамкой [border] — когда
+ * плитка что-то говорит по смыслу (оранжевая — «внимание», зелёная — «получилось»). [tilt] больше не нужен
+ * (остался от «Тетради», уберём в 22.10).
  */
 @Composable
 fun Sticky(
     modifier: Modifier = Modifier,
-    tilt: Float = 0f,
-    border: Color = LocalNotebook.current.ink,
+    @Suppress("UNUSED_PARAMETER") tilt: Float = 0f,
+    border: Color = Color.Unspecified,
     fill: Color = LocalNotebook.current.sheet,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val angle = if (largeFont()) 0f else tilt
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
-            .graphicsLayer { rotationZ = angle }
+            .clip(shape)
             .background(fill, shape)
-            .border(1.5.dp, border, shape)
-            .padding(12.dp),
+            .then(if (border.isSpecified && border != LocalNotebook.current.ink) Modifier.border(1.5.dp, border, shape) else Modifier)
+            .padding(16.dp),
         content = content,
     )
 }
@@ -313,7 +320,7 @@ fun TotalRow(
     }
 }
 
-/** «ещё 7 · −12 569 ₽» — рукописная ссылка чернилами, подчёркнутая (ТЗ дизайна 6); касание — 48 dp в высоту. */
+/** «ещё 7 · −12 569 ₽» — ссылка салатовым; касание — 48 dp в высоту. */
 @Composable
 fun MoreLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -322,7 +329,7 @@ fun MoreLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Text(
             text,
-            style = HandText.more.hand().copy(textDecoration = TextDecoration.Underline),
+            style = HandText.more.hand(),
             color = LocalNotebook.current.ink,
         )
     }
@@ -364,12 +371,12 @@ fun WholeWordsText(text: String, style: TextStyle, color: Color, modifier: Modif
 }
 
 /**
- * Полоса «сколько пройдено» (экран «Цели»): дорожка карандашом и заливка маркером цвета [color] на долю
- * [fraction] (0…1). TalkBack и VoiceOver читают [description] и долю процентами.
+ * Полоса «сколько пройдено»: серая дорожка и заливка цвета [color] на долю [fraction] (0…1).
+ * TalkBack и VoiceOver читают [description] и долю процентами.
  */
 @Composable
 fun MarkerProgress(fraction: Float, color: Color, description: String, modifier: Modifier = Modifier) {
-    val track = LocalNotebook.current.pencil.copy(alpha = 0.22f)
+    val track = LocalNotebook.current.border
     val f = fraction.coerceIn(0f, 1f)
     Box(
         modifier

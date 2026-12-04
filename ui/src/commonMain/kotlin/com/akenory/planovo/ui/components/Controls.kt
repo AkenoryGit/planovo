@@ -1,8 +1,6 @@
 package com.akenory.planovo.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +31,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -47,12 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
@@ -60,48 +55,49 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 
 /*
- * Элементы управления тетради (ТЗ дизайна 6): кнопки, выбор варианта словами с овалом, чипы статей
- * и дат, строка для записи. Параметры — как у кнопок и полей Material, которые они заменяют.
+ * Элементы управления «Графита» (этап 22): кнопки-«таблетки», выбор словами, чипы, поле ввода.
+ * Имена остались от «Тетради». Параметры — как у кнопок и полей Material, которые они заменяют.
  */
 
-/** Углы кнопок — 6 dp: «кнопка нарисована от руки по линейке», не таблетка. */
-private val ButtonShape = RoundedCornerShape(6.dp)
+/** Кнопки — «таблетки». */
+private val ButtonShape = RoundedCornerShape(percent = 50)
 
-/** Цвета кнопок тетради. */
+/** Цвета кнопок. */
 object InkButtons {
-    /** Основная: заливка чернилами, белый текст; недоступная — карандашом. */
+    /** Главная: салатовая заливка, тёмный текст; недоступная — серая плитка. */
     @Composable
     fun ink(): ButtonColors {
         val n = LocalNotebook.current
         return ButtonDefaults.buttonColors(
-            containerColor = n.ink,
-            contentColor = n.onInk,
-            disabledContainerColor = n.grid,
+            containerColor = n.accent,
+            contentColor = n.onAccent,
+            disabledContainerColor = n.highlight,
             disabledContentColor = n.pencil,
         )
     }
 
-    /** Вторичная — рамка и текст чернилами ([color] — другой ручкой, например красной). */
+    /** Вторая: серая плитка, текст обычным цветом ([color] — другим, например красным). */
     @Composable
-    fun outline(color: Color = LocalNotebook.current.ink): ButtonColors = ButtonDefaults.outlinedButtonColors(
-        containerColor = Color.Transparent,
+    fun outline(color: Color = LocalNotebook.current.text): ButtonColors = ButtonDefaults.outlinedButtonColors(
+        containerColor = LocalNotebook.current.highlight,
         contentColor = color,
+        disabledContainerColor = LocalNotebook.current.highlight.copy(alpha = 0.5f),
         disabledContentColor = LocalNotebook.current.pencil,
     )
 
-    /** Текстовая — подчёркнутое слово чернилами ([color] — другой ручкой). */
+    /** Текстовая — слово салатовым (в светлой теме — тёмно-зелёным); [color] — другим цветом. */
     @Composable
     fun pen(color: Color = LocalNotebook.current.ink): ButtonColors = ButtonDefaults.textButtonColors(
         contentColor = color,
         disabledContentColor = LocalNotebook.current.pencil,
     )
 
-    /** Опасное действие — красной ручкой. */
+    /** Опасное действие — красным словом. */
     @Composable
     fun danger(): ButtonColors = pen(LocalSemanticColors.current.critical)
 }
 
-/** Основная кнопка (ТЗ дизайна 6): заливка чернилами, белый текст, углы 6 dp, не ниже 48 dp. */
+/** Главная кнопка: салатовая «таблетка», не ниже 52 dp. */
 @Composable
 fun InkButton(
     onClick: () -> Unit,
@@ -113,7 +109,7 @@ fun InkButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         shape = ButtonShape,
         colors = colors,
@@ -123,7 +119,7 @@ fun InkButton(
     )
 }
 
-/** Вторичная кнопка: рамка 1,5 dp тем же цветом, что и текст; недоступная — карандашом. */
+/** Вторая кнопка: серая «таблетка» без рамки, не ниже 52 dp. */
 @Composable
 fun OutlineButton(
     onClick: () -> Unit,
@@ -135,17 +131,17 @@ fun OutlineButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         shape = ButtonShape,
         colors = colors,
-        border = BorderStroke(1.5.dp, if (enabled) colors.contentColor else colors.disabledContentColor.copy(alpha = 0.6f)),
+        border = null,
         contentPadding = contentPadding,
         content = content,
     )
 }
 
-/** Текстовая кнопка — подчёркнутое слово ручкой [colors] (по умолчанию — чернилами). */
+/** Текстовая кнопка — слово цветом [colors] (по умолчанию — салатовым), без подчёркивания. */
 @Composable
 fun PenButton(
     onClick: () -> Unit,
@@ -155,14 +151,10 @@ fun PenButton(
     contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
-    TextButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, contentPadding = contentPadding) {
-        ProvideTextStyle(LocalTextStyleUnderlined()) { content() }
+    TextButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, contentPadding = contentPadding, shape = ButtonShape) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
     }
 }
-
-@Composable
-private fun LocalTextStyleUnderlined(): TextStyle =
-    androidx.compose.material3.LocalTextStyle.current.copy(textDecoration = TextDecoration.Underline)
 
 /**
  * Ряд вариантов словами (ТЗ дизайна 6: «Расход / Доход», «Лента / Месяц», период, горизонт) —
@@ -175,7 +167,7 @@ fun ChoiceRow(modifier: Modifier = Modifier, content: @Composable RowScope.() ->
 }
 
 /**
- * Вариант словом: выбранный — чернилами и обведён овалом от руки, остальные — карандашом.
+ * Вариант словом: выбранный — на серой «таблетке» обычным цветом, остальные — серым текстом.
  * TalkBack читает «выбрано».
  */
 @Composable
@@ -189,10 +181,9 @@ fun RowScope.ChoiceWord(
     val n = LocalNotebook.current
     val color = when {
         !enabled -> n.pencil.copy(alpha = 0.6f)
-        selected -> n.ink
+        selected -> n.text
         else -> n.pencil
     }
-    val seed = currentCompositeKeyHash
     Box(
         modifier
             .align(Alignment.CenterVertically)
@@ -204,15 +195,21 @@ fun RowScope.ChoiceWord(
     ) {
         CompositionLocalProvider(LocalContentColor provides color) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)) {
-                Box(Modifier.handCircled(selected, n.ink, seed).padding(horizontal = 8.dp, vertical = 3.dp)) { label() }
+                Box(
+                    Modifier
+                        .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(percent = 50)) else Modifier)
+                        .heightIn(min = 36.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) { label() }
             }
         }
     }
 }
 
 /**
- * Чип статьи или даты (ТЗ дизайна 6): слово в тонкой рамке, углы 4 dp; выбранный — заливка чернилами,
- * белый текст. Касание — не меньше 48 × 48 dp. Параметры — как у FilterChip.
+ * Чип статьи или даты: «таблетка» серой плитки; выбранный — салатовый с тёмным текстом.
+ * Касание — не меньше 48 × 48 dp. Параметры — как у FilterChip.
  */
 @Composable
 fun NoteChip(
@@ -224,10 +221,10 @@ fun NoteChip(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val n = LocalNotebook.current
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(percent = 50)
     val content = when {
         !enabled -> n.pencil.copy(alpha = 0.6f)
-        selected -> n.onInk
+        selected -> n.onAccent
         else -> n.text
     }
     Row(
@@ -237,8 +234,7 @@ fun NoteChip(
             .padding(vertical = 3.dp)
             .heightIn(min = 36.dp)
             .clip(shape)
-            .background(if (selected) n.ink else n.sheet)
-            .border(1.dp, if (selected) n.ink else n.pencil.copy(alpha = 0.7f), shape)
+            .background(if (selected) n.accent else n.highlight)
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -261,21 +257,21 @@ fun NoteChip(
     }
 }
 
-/** Цвета строки для записи: без фона, линия снизу карандашом, в фокусе — чернилами, ошибка — красной ручкой. */
+/** Цвета поля ввода: серая плитка без линии снизу, ошибка — красная подпись и курсор. */
 @Composable
 fun writeFieldColors(): TextFieldColors {
     val n = LocalNotebook.current
     val critical = LocalSemanticColors.current.critical
     return TextFieldDefaults.colors(
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        disabledContainerColor = Color.Transparent,
-        errorContainerColor = Color.Transparent,
-        focusedIndicatorColor = n.ink,
-        unfocusedIndicatorColor = n.pencil,
-        disabledIndicatorColor = n.pencil.copy(alpha = 0.4f),
+        focusedContainerColor = n.highlight,
+        unfocusedContainerColor = n.highlight,
+        disabledContainerColor = n.highlight.copy(alpha = 0.5f),
+        errorContainerColor = n.highlight,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
         errorIndicatorColor = critical,
-        focusedLabelColor = n.ink,
+        focusedLabelColor = n.pencil,
         unfocusedLabelColor = n.pencil,
         errorLabelColor = critical,
         cursorColor = n.ink,
@@ -299,9 +295,8 @@ fun writeFieldColors(): TextFieldColors {
 }
 
 /**
- * Строка для записи (ТЗ дизайна 6) вместо поля с рамкой: подпись карандашом над текстом, текст 15 sp,
- * линия снизу (в фокусе — чернилами), ошибка — красная линия и пояснение красной ручкой; фона и рамки нет.
- * Параметры — как у OutlinedTextField.
+ * Поле ввода «Графита»: серая плитка со скруглением 16 dp, подпись серым над текстом, ошибка — красная черта
+ * и пояснение красным. Параметры — как у OutlinedTextField.
  *
  * Текст и курсор поле держит само, а модели экрана отдаёт каждый новый текст. Её ответ иногда приходит
  * кадром позже: на iPhone в шторке (её содержимое — отдельная композиция) поле успевало нарисоваться
@@ -373,7 +368,7 @@ fun WriteField(
         singleLine = singleLine,
         maxLines = maxLines,
         minLines = minLines,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(16.dp),
         colors = writeFieldColors(),
     )
 }
@@ -386,13 +381,13 @@ private const val SETTLE_MS = 400L
 fun ButtonPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
     if (largeFont()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            first(Modifier.fillMaxWidth().heightIn(min = 48.dp))
-            second(Modifier.fillMaxWidth().heightIn(min = 48.dp))
+            first(Modifier.fillMaxWidth().heightIn(min = 52.dp))
+            second(Modifier.fillMaxWidth().heightIn(min = 52.dp))
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            first(Modifier.weight(1f).heightIn(min = 48.dp))
-            second(Modifier.weight(1f).heightIn(min = 48.dp))
+            first(Modifier.weight(1f).heightIn(min = 52.dp))
+            second(Modifier.weight(1f).heightIn(min = 52.dp))
         }
     }
 }

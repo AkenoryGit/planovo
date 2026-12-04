@@ -94,6 +94,20 @@ object CategoryIcons {
 
     fun label(name: String): String? = byName[name]?.label
 
+    /**
+     * Группа иконки (этап 22, «Графит»): 0 — деньги, 1 — дом, 2 — транспорт, 3 — семья, 4 — здоровье,
+     * 5 — еда и покупки, 6 — отдых и подарки, 7 — вещи и прочее. Цвет значка статьи — цвет группы
+     * ([com.akenory.planovo.ui.theme.SemanticColors.groupInk]). null — такой иконки нет.
+     */
+    fun groupOf(name: String): Int? {
+        val i = all.indexOfFirst { it.name == name }
+        if (i < 0) return null
+        return GROUP_STARTS.indexOfLast { i >= it }
+    }
+
+    /** Номер первой иконки каждой группы в [all]. */
+    private val GROUP_STARTS = listOf(0, 12, 21, 29, 35, 42, 49, 59)
+
     /** Векторная картинка иконки; null — такой иконки нет. */
     fun vector(name: String): ImageVector? {
         val icon = byName[name] ?: return null

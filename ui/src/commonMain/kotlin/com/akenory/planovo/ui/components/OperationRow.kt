@@ -48,16 +48,11 @@ import com.akenory.planovo.ui.theme.LocalSemanticColors
 import com.akenory.planovo.ui.theme.MoneyText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -102,12 +97,12 @@ fun operationColor(op: Operation): Color = when {
 }
 
 /**
- * Отметка слева (ТЗ 7, ТЗ дизайна 6) — квадратик ручкой: план — пустой чернилами; прошло — галочка от руки,
- * вылезающая за квадрат; прошедший план без отметки — оранжевый квадрат с «!»; пропущено — крестик карандашом;
- * корректировка — «≈». Всё нарисовано линиями, поэтому со шрифтом телефона не растёт и не обрезается.
+ * Отметка слева (этап 22, «Графит») — круг: план — пустой; прошло — салатовый с галочкой; прошедший план без
+ * отметки — оранжевый контур с точкой; пропущено — перечёркнутый круг; корректировка — «≈». Нарисовано линиями,
+ * поэтому со шрифтом телефона не растёт и не обрезается.
  */
 @Composable
-fun StatusMark(op: Operation, size: Dp = 20.dp) {
+fun StatusMark(op: Operation, size: Dp = 24.dp) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
     val adjustment = op.source == OperationSource.ADJUSTMENT
@@ -118,62 +113,65 @@ fun StatusMark(op: Operation, size: Dp = 20.dp) {
         op.needsCheck -> "не отмечено"
         else -> "план"
     }
-    val seed = (op.date.toEpochDays().toInt() * 31 + (op.categoryId ?: 0L).toInt() * 7 + op.amount.kopecks.toInt())
-    val pen = when {
-        op.status == OpStatus.SKIPPED -> n.pencil
-        op.needsCheck && !adjustment -> semantic.warning
-        else -> n.ink
-    }
     Canvas(Modifier.size(size).semantics { contentDescription = description }) {
-        val corner = CornerRadius(3.dp.toPx())
-        val line = 1.5.dp.toPx()
-        val box = Rect(Offset(line / 2f, line / 2f), Size(this.size.width - line, this.size.height - line))
-        drawRoundRect(n.sheet, box.topLeft, box.size, corner)
-        drawRoundRect(pen, box.topLeft, box.size, corner, style = Stroke(line))
+        val line = 2.dp.toPx()
+        val r = this.size.minDimension / 2f
         val w = this.size.width
         val h = this.size.height
+        val box = Rect(Offset.Zero, this.size)
         when {
             adjustment -> {
-                // «≈»: две волнистые черты.
+                drawCircle(n.border, r - line / 2f, style = Stroke(line))
                 for (k in 0..1) {
-                    val y = h * (0.40f + 0.22f * k)
+                    val y = h * (0.42f + 0.18f * k)
                     val path = Path().apply {
-                        moveTo(w * 0.24f, y)
-                        cubicTo(w * 0.38f, y - h * 0.12f, w * 0.52f, y + h * 0.12f, w * 0.76f, y - h * 0.02f)
+                        moveTo(w * 0.28f, y)
+                        cubicTo(w * 0.40f, y - h * 0.09f, w * 0.56f, y + h * 0.09f, w * 0.72f, y - h * 0.01f)
                     }
-                    drawPath(path, pen, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(path, n.pencil, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
                 }
             }
-            op.status == OpStatus.FACT -> handCheck(Rect(Offset.Zero, this.size), pen, seed)
-            op.status == OpStatus.SKIPPED -> handCross(Rect(Offset.Zero, this.size), pen, seed, strokeWidth = 1.6.dp.toPx())
-            op.needsCheck -> {
-                // «!»: черта и точка.
-                drawLine(pen, Offset(w / 2f, h * 0.24f), Offset(w / 2f, h * 0.58f), 2.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(pen, 1.3.dp.toPx(), Offset(w / 2f, h * 0.76f))
+            op.status == OpStatus.FACT -> {
+                drawCircle(n.accent, r)
+                handCheck(box, n.onAccent, strokeWidth = 2.4.dp.toPx())
             }
+            op.status == OpStatus.SKIPPED -> {
+                drawCircle(n.border, r - line / 2f, style = Stroke(line))
+                handCross(box, n.pencil, strokeWidth = 2.dp.toPx())
+            }
+            op.needsCheck -> {
+                drawCircle(semantic.warning, r - line / 2f, style = Stroke(line))
+                drawCircle(semantic.warning, r * 0.36f)
+            }
+            else -> drawCircle(n.border, r - line / 2f, style = Stroke(line))
         }
     }
 }
 
-/** Цвет статьи: свой, если задан, иначе из палитры по номеру; у подкатегории — цвет родителя. */
+/**
+ * Цвет статьи: свой, если задан (у подкатегории — цвет родителя); иначе — цвет группы её иконки
+ * (этап 22); без иконки — из палитры по номеру.
+ */
 @Composable
 fun categoryColor(budget: Budget, categoryId: Long?): Color {
-    val palette = LocalSemanticColors.current.categories
-    if (categoryId == null) return palette.last()
+    val semantic = LocalSemanticColors.current
+    val palette = semantic.categories
+    if (categoryId == null) return semantic.groupInk.lastOrNull() ?: palette.last()
     val category = budget.category(categoryId)
     val root = category.parentId?.let { budget.category(it) } ?: category
     root.color?.let { return Color(it) }
+    budget.iconOf(categoryId)?.let { CategoryIcons.groupOf(it) }?.let { g -> semantic.groupInk.getOrNull(g)?.let { return it } }
     val n = palette.size
     return palette[(((root.id % n) + n) % n).toInt()]
 }
 
-/** Первая буква статьи «от руки» в кружке, когда у статьи нет значка. */
+/** Первая буква статьи в плитке, когда у статьи нет значка. */
 @Composable
 fun LetterBadge(letter: String, color: Color, size: Dp = 32.dp, seed: Int = letter.hashCode()) {
-    // Буква — по размеру кружка, без роста со шрифтом телефона.
-    val fontSize = with(LocalDensity.current) { (size * 0.62f).toSp() }
-    PencilCircle(color, size, seed) { pencil ->
-        Text(letter, color = pencil, style = HandText.section.copy(fontSize = fontSize, lineHeight = fontSize))
+    // Буква — по размеру плитки, без роста со шрифтом телефона.
+    val fontSize = with(LocalDensity.current) { (size * 0.46f).toSp() }
+    BadgeTile(color, size) { ink ->
+        Text(letter, color = ink, style = HandText.section.copy(fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -192,36 +190,30 @@ fun Budget.iconOf(categoryId: Long): String? {
 }
 
 /**
- * Значок статьи (решение Дмитрия, ТЗ дизайна 6): рисунок как цветным карандашом — контур цветом статьи,
- * в неровном кружке от руки и с мазком маркера внутри. Форма кружка своя у каждой статьи (задана её номером)
- * и не меняется от отрисовки к отрисовке. Без иконки — первая буква названия.
+ * Значок статьи (этап 22, «Графит»): рисунок цвета группы статьи в скруглённой плитке того же цвета,
+ * прозрачной. Без иконки — первая буква названия.
  */
 @Composable
 fun CategoryBadge(budget: Budget, categoryId: Long?, size: Dp = 32.dp) {
     val color = categoryColor(budget, categoryId)
-    val seed = (categoryId ?: 0L).toInt()
     val icon = categoryId?.let { budget.iconOf(it) }?.let { CategoryIcons.vector(it) }
     if (icon != null) {
-        IconBadge(icon, color, size, seed)
+        IconBadge(icon, color, size)
     } else {
         val letter = if (categoryId == null) "±" else initialOf(budget.category(categoryId).name)
-        LetterBadge(letter, color, size, seed)
+        LetterBadge(letter, color, size)
     }
 }
 
-/** Иконка «цветным карандашом» в неровном кружке (см. [CategoryBadge]). */
+/** Иконка в плитке цвета [color] (см. [CategoryBadge]). */
 @Composable
 fun IconBadge(icon: ImageVector, color: Color, size: Dp = 32.dp, seed: Int = color.hashCode()) {
-    PencilCircle(color, size, seed) { pencil ->
-        val tilt = 5f * wobble(seed, 30)
-        val iconModifier = Modifier.size(size * 0.56f).graphicsLayer { rotationZ = tilt }
-        // Второй, бледный оттиск со сдвигом: края чуть неровные, цвет не сплошной — как карандаш.
-        Icon(icon, contentDescription = null, tint = pencil.copy(alpha = 0.32f), modifier = iconModifier.offset(0.7.dp, 0.5.dp))
-        Icon(icon, contentDescription = null, tint = pencil.copy(alpha = 0.9f), modifier = iconModifier)
+    BadgeTile(color, size) { ink ->
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.54f))
     }
 }
 
-/** Цвет статьи «карандашом» по бумаге: в тёмной теме — осветлённый (ТЗ дизайна 3). */
+/** Цвет статьи для рисунка: свои цвета палитры в тёмной теме — осветлённые; цвета групп — как есть. */
 @Composable
 fun pencilOf(color: Color): Color {
     val s = LocalSemanticColors.current
@@ -229,25 +221,15 @@ fun pencilOf(color: Color): Color {
     return if (i >= 0) s.categoryPencils[i] else color
 }
 
-/** Неровный кружок цвета статьи с мазком маркера внутри; внутрь кладётся рисунок цветом [content]. */
+/** Скруглённая плитка цвета статьи (прозрачная); внутрь кладётся рисунок цветом [content]. */
 @Composable
-private fun PencilCircle(color: Color, size: Dp, seed: Int, content: @Composable BoxScope.(Color) -> Unit) {
-    val pencil = pencilOf(color)
+private fun BadgeTile(color: Color, size: Dp, content: @Composable BoxScope.(Color) -> Unit) {
+    val ink = pencilOf(color)
     val dark = LocalNotebook.current.paper.luminance() < 0.5f
-    val smear = pencil.copy(alpha = if (dark) 0.24f else 0.18f)
     Box(
-        Modifier.size(size).drawBehind {
-            val r = this.size.minDimension / 2f
-            // Мазок маркера — чуть смещён от центра и сплюснут, как закраска не по линии.
-            val dx = r * (0.08f + 0.08f * wobble(seed, 20))
-            val dy = r * (0.06f + 0.06f * wobble(seed, 21))
-            val w = r * (1.5f + 0.1f * wobble(seed, 22))
-            val h = r * (1.3f + 0.1f * wobble(seed, 23))
-            drawOval(smear, topLeft = Offset(center.x - w / 2f + dx, center.y - h / 2f + dy), size = Size(w, h))
-            handCircle(center, r * 0.88f, pencil, seed, strokeWidth = (r * 0.09f).coerceIn(1.dp.toPx(), 2.dp.toPx()))
-        },
+        Modifier.size(size).background(ink.copy(alpha = if (dark) 0.18f else 0.14f), RoundedCornerShape(size * 0.32f)),
         contentAlignment = Alignment.Center,
-    ) { content(pencil) }
+    ) { content(ink) }
 }
 
 /**
@@ -277,7 +259,7 @@ fun OperationRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(colors.secondaryContainer, RoundedCornerShape(10.dp)) else Modifier)
+            .then(if (selected) Modifier.background(LocalNotebook.current.highlight, RoundedCornerShape(16.dp)) else Modifier)
             .then(clickModifier)
             .heightIn(min = if (dense) 48.dp else 52.dp)
             .padding(vertical = if (dense) 0.dp else 4.dp),
@@ -285,7 +267,7 @@ fun OperationRow(
         horizontalArrangement = Arrangement.spacedBy(if (onMark != null) 4.dp else 10.dp),
     ) {
         if (onMark != null && op.source != OperationSource.ADJUSTMENT && op.source != OperationSource.CUSHION) {
-            // Зона касания квадратика — 48 dp (ТЗ 6: доступность).
+            // Зона касания кружка — 48 dp (ТЗ 6: доступность).
             Box(
                 Modifier
                     .size(48.dp)
@@ -300,7 +282,7 @@ fun OperationRow(
         } else {
             StatusMark(op)
         }
-        CategoryBadge(budget, op.categoryId, size = if (dense) 28.dp else 32.dp)
+        CategoryBadge(budget, op.categoryId, size = if (dense) 32.dp else 40.dp)
         Spacer(Modifier.width(if (onMark != null) 6.dp else 0.dp))
         // Шрифт от 150 %: сумма — под названием, иначе название рвётся посреди слова (ТЗ дизайна 9).
         val large = largeFont()
@@ -315,9 +297,9 @@ fun OperationRow(
             )
         }
         Column(Modifier.weight(1f)) {
-            // Пропущенная — зачёркнута красным маркером от руки, по каждой строке названия.
+            // Пропущенная — бледная и зачёркнута, по каждой строке названия.
             var titleLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            val strikeColor = LocalSemanticColors.current.critical
+            val strikeColor = LocalNotebook.current.pencil
             Text(
                 label.title,
                 style = MaterialTheme.typography.bodyLarge,

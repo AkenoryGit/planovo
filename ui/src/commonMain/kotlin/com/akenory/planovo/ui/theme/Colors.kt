@@ -61,6 +61,12 @@ data class SemanticColors(
      * В тёмной теме осветлены, чтобы читались на тёмной бумаге (≥ 3 : 1).
      */
     val categoryPencils: List<Color>,
+    /**
+     * Цвета групп статей (этап 22): значок статьи и полоса «куда уходят деньги» — по группе иконки
+     * ([com.akenory.planovo.ui.components.CategoryIcons.groupOf]): деньги, дом, транспорт, семья, здоровье,
+     * еда и покупки, отдых и подарки, вещи и прочее. Рисунок — этим цветом, подложка — им же, прозрачным.
+     */
+    val groupInk: List<Color> = emptyList(),
 )
 
 /** Все цвета обеих тем в одном месте — их же проверяет тест контраста. */
@@ -112,6 +118,10 @@ object Palette {
         criticalContainer = Color(0xFFFBE3E3),
         categories = CategoryPalette,
         categoryPencils = CategoryPalette,
+        groupInk = listOf(
+            Color(0xFF3D6A00), Color(0xFF5E35B1), Color(0xFF1A5FB4), Color(0xFFA0522D),
+            Color(0xFF1D7A52), Color(0xFFB45A00), Color(0xFFAD1457), Color(0xFF4A5563),
+        ),
     )
 
     val DarkSemantic = SemanticColors(
@@ -122,6 +132,10 @@ object Palette {
         criticalContainer = Color(0xFF3A1E1E),
         categories = CategoryPalette,
         categoryPencils = CategoryPencilsDark,
+        groupInk = listOf(
+            Color(0xFFC6F36B), Color(0xFFB39DDB), Color(0xFF8AB4F8), Color(0xFFF6B88A),
+            Color(0xFF5FD3A0), Color(0xFFF4A259), Color(0xFFF48FB1), Color(0xFFA9B4C2),
+        ),
     )
 
     /**
