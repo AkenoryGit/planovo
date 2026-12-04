@@ -23,24 +23,19 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.akenory.planovo.R
-import com.akenory.planovo.ui.components.handCircle
-import com.akenory.planovo.ui.components.handWave
 import com.akenory.planovo.ui.components.hatch
 import com.akenory.planovo.ui.theme.Palette
 import kotlin.math.roundToInt
 
 /**
- * Рукописное на виджете — картинками (ТЗ дизайна 10): у Glance нет своих шрифтов и рисования.
- * Даты на полях и волна рисуются белым и перекрашиваются ручкой на виджете (днём и ночью — своим цветом);
- * график — сразу в цветах текущей темы. Картинки небольшие: не больше 2 px на dp, график — 1,5,
+ * График большого виджета — картинкой: у Glance нет своего рисования. Картинка небольшая (1,5 px на dp),
  * чтобы обновление виджета не упёрлось в предел размера посылки Android.
  */
 internal object WidgetArt {
-    @Volatile private var caveat: Typeface? = null
+    @Volatile private var font: Typeface? = null
 
-    private fun caveat(context: Context): Typeface =
-        caveat ?: runCatching { context.resources.getFont(com.akenory.planovo.ui.R.font.inter_semibold) }.getOrDefault(Typeface.DEFAULT_BOLD).also { caveat = it }
+    private fun font(context: Context): Typeface =
+        font ?: runCatching { context.resources.getFont(com.akenory.planovo.ui.R.font.inter_semibold) }.getOrDefault(Typeface.DEFAULT_BOLD).also { font = it }
 
     private fun bitmap(width: Dp, height: Dp, scale: Float, draw: DrawScope.() -> Unit): Bitmap {
         val w = (width.value * scale).roundToInt().coerceAtLeast(1)
@@ -50,34 +45,12 @@ internal object WidgetArt {
         return image.asAndroidBitmap()
     }
 
-    /** Волна от руки под главной суммой — белым, на виджете перекрашивается в цвет зоны. */
-    fun wave(width: Dp, density: Float): Bitmap = bitmap(width, 8.dp, density.coerceAtMost(2f)) {
-        handWave(Offset(1.dp.toPx(), size.height / 2f), size.width - 2.dp.toPx(), Color.White, seed = 7, amplitude = 2.dp.toPx())
-    }
-
-    /** Пометка на полях («9.10») — Caveat, белым по центру; на виджете — красной ручкой. */
-    fun note(context: Context, text: String, width: Dp, height: Dp, density: Float): Bitmap {
-        val scale = density.coerceAtMost(2f)
-        val bmp = bitmap(width, height, scale) {}
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            typeface = caveat(context)
-            textSize = 19f * scale
-            textAlign = Paint.Align.CENTER
-        }
-        // Не влезает в поля — чуть мельче.
-        while (paint.measureText(text) > bmp.width - 2 && paint.textSize > 10f * scale) paint.textSize *= 0.92f
-        val fm = paint.fontMetrics
-        android.graphics.Canvas(bmp).drawText(text, bmp.width / 2f, bmp.height / 2f - (fm.ascent + fm.descent) / 2f, paint)
-        return bmp
-    }
-
     /**
-     * График на полгода по клетке (как на главной, ТЗ дизайна 4): линия остатка чернилами, «0» — пунктир
-     * карандашом, «минус лимит» — красный пунктир и штриховка ниже, самая низкая точка — кружок от руки и подпись
-     * «трудный день −289 тыс · 9 фев →» Caveat; на полях — «6 мес». Цвета — текущей темы виджета.
+     * График на полгода («Графит»): линия остатка цветом акцента, «0» — серый пунктир, «минус лимит» — красный
+     * пунктир и штриховка ниже, самая низкая точка — кружок и подпись «трудный день −289 тыс · 9 фев →».
+     * Цвета — текущей темы виджета.
      */
-    fun chart(context: Context, m: WidgetModel, width: Dp, height: Dp, marginX: Dp, textX: Dp): Bitmap {
+    fun chart(context: Context, m: WidgetModel, width: Dp, height: Dp): Bitmap {
         val night = context.isNight()
         val n = if (night) Palette.DarkNotebook else Palette.LightNotebook
         val s = if (night) Palette.DarkSemantic else Palette.LightSemantic
@@ -95,7 +68,7 @@ internal object WidgetArt {
         val labelBand = if (m.bottom != null && m.bottomDate != null) 20.dp else 0.dp
 
         val bmp = bitmap(width, height, scale) {
-            val left = textX.toPx()
+            val left = 0f
             val right = size.width - 2.dp.toPx()
             val top = 4.dp.toPx()
             val bottom = size.height - 4.dp.toPx() - labelBand.toPx()
@@ -122,26 +95,23 @@ internal object WidgetArt {
                 }
             }
             drawPath(path, n.ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            // Дно — кружок от руки.
+            // Дно — кружок.
             bottomIndex?.let { i ->
                 val p = Offset(x(i), y(values[i]!!))
                 bottomPoint = p
-                handCircle(p, 5.dp.toPx(), s.critical, seed = 9, strokeWidth = 1.6.dp.toPx())
+                drawCircle(s.critical, 5.dp.toPx(), p, style = Stroke(1.6.dp.toPx()))
             }
             labelLeft = left
         }
 
-        // Подписи — Caveat поверх: «6 мес» на полях и «трудный день … →» в нижней полосе, на чистой бумаге.
+        // Подпись «трудный день … →» — в нижней полосе, на фоне плитки.
         val canvas = android.graphics.Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = s.critical.toArgb()
-            typeface = caveat(context)
-            textSize = 17f * scale
+            typeface = font(context)
+            textSize = 12f * scale
         }
         val fm = paint.fontMetrics
-        paint.textAlign = Paint.Align.CENTER
-        val lineMiddle = (bmp.height - labelBand.value * scale) / 2f
-        canvas.drawText("6 мес", marginX.value * scale / 2f, lineMiddle - (fm.ascent + fm.descent) / 2f, paint)
         val bottomMoney = m.bottom
         val bottomDate = m.bottomDate
         if (bottomMoney != null && bottomDate != null) {
@@ -152,7 +122,7 @@ internal object WidgetArt {
             // Подпись — под линией у дна, но в пределах листа.
             val bx = (bottomPoint?.x ?: labelLeft).let { it - w / 2f }.coerceIn(labelLeft, bmp.width - w - pad * 2)
             val baseline = bmp.height - 4f * scale
-            val paper = Paint().apply { color = n.paper.toArgb() }
+            val paper = Paint().apply { color = n.sheet.toArgb() }
             canvas.drawRect(bx - pad, baseline + fm.ascent - pad / 2f, bx + w + pad, baseline + fm.descent, paper)
             canvas.drawText(label, bx, baseline, paint)
         }

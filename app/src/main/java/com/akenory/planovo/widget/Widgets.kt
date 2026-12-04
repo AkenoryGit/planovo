@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -43,6 +42,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -80,12 +81,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
-// Виджеты на рабочий стол (ТЗ 8, ТЗ дизайна 10) — листки тетради: бумага в клетку с красной линией полей,
-// суммы — системным моноширинным (свои шрифты Glance не подключает), «+» — кружок чернилами.
-// Большой подстраивается под размер: низкий — на картах, «+», трудный день; 4 × 2 — ещё сумма на день, конец месяца и три
-// ближайшие крупные с датой на полях; 4 × 3 и выше — ещё график и сегодняшние операции с квадратиком «прошло».
-// Маленький 2 × 1 — на картах с волной и конец месяца. Рукописное (даты на полях, волна, график) —
-// картинками ([WidgetArt]). Скрытые суммы — точки.
+// Виджеты на рабочий стол (ТЗ 8; «Графит», этап 22) — плитки: суммы — системным моноширинным (свои шрифты Glance
+// не подключает), «+» — салатовый круг. Большой подстраивается под размер: низкий — на картах, «+», трудный день;
+// 4 × 2 — ещё сумма на день, конец месяца и три ближайшие крупные с датой слева; 4 × 3 и выше — ещё график
+// ([WidgetArt]) и сегодняшние операции с кружком «прошло». Маленький 2 × 1 — на картах на салатовой плитке и
+// конец месяца. Скрытые суммы — точки.
 
 /** Данные виджета — из базы, на сегодня; null — данных ещё нет. */
 suspend fun WidgetModel.Companion.load(context: Context): WidgetModel? {
@@ -137,13 +137,15 @@ class MarkDoneAction : ActionCallback {
 
 // ——— Цвета: те же, что в приложении, днём и ночью ———
 
-private val Ink = ColorProvider(day = Palette.LightNotebook.ink, night = Palette.DarkNotebook.ink)
 private val TextColor = ColorProvider(day = Palette.LightNotebook.text, night = Palette.DarkNotebook.text)
 private val Pencil = ColorProvider(day = Palette.LightNotebook.pencil, night = Palette.DarkNotebook.pencil)
 private val Critical = ColorProvider(day = Palette.LightSemantic.critical, night = Palette.DarkSemantic.critical)
 private val Good = ColorProvider(day = Palette.LightSemantic.good, night = Palette.DarkSemantic.good)
-private val MarginLine = ColorProvider(day = Palette.LightNotebook.margin, night = Palette.DarkNotebook.margin)
-private val RuleLine = ColorProvider(day = Palette.LightNotebook.ink.copy(alpha = 0.45f), night = Palette.DarkNotebook.ink.copy(alpha = 0.45f))
+private val SheetColor = ColorProvider(day = Palette.LightNotebook.sheet, night = Palette.DarkNotebook.sheet)
+private val RuleLine = ColorProvider(day = Palette.LightNotebook.grid, night = Palette.DarkNotebook.grid)
+/** Салатовая плитка малого виджета: одинаковая днём и ночью, текст на ней — тёмный. */
+private val Accent = ColorProvider(day = Palette.LightNotebook.accent, night = Palette.DarkNotebook.accent)
+private val OnAccent = ColorProvider(day = Palette.LightNotebook.onAccent, night = Palette.DarkNotebook.onAccent)
 
 /** Смысловые цвета (ТЗ 7) для светлой и тёмной темы. */
 private fun zoneColor(zone: Zone): ColorProvider = when (zone) {
@@ -170,11 +172,10 @@ private fun marginDate(d: LocalDate): String = "${d.dayOfMonth}.${d.monthNumber.
 
 // ——— Размеры листа ———
 
-/** Линия полей и начало текста — как на макете виджета. */
-private val MarginX = 38.dp
-private val TextX = 50.dp
-private val SmallMarginX = 20.dp
-private val SmallTextX = 30.dp
+/** «Графит»: отступ текста от края плитки и колонка даты у строк. */
+private val TextX = 16.dp
+private val DateX = 58.dp
+private val SmallTextX = 14.dp
 
 private fun mono(size: Int, color: ColorProvider, bold: Boolean = true) =
     TextStyle(color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, fontFamily = FontFamily.Monospace)
@@ -223,57 +224,33 @@ object Widgets {
     }
 }
 
-/** Лист: бумага в клетку (картинка-плитка, ночью — тёмная), красная линия полей на [margin]. */
+/** Плитка «Графита»: скругление 24 dp, цвет [color] (обычно — плитка темы). */
 @Composable
-private fun Sheet(margin: Dp, modifier: GlanceModifier = GlanceModifier, content: @Composable () -> Unit) {
-    Box(
-        modifier.fillMaxSize().cornerRadius(20.dp).background(ImageProvider(R.drawable.widget_paper), ContentScale.FillBounds),
-    ) {
-        Box(GlanceModifier.fillMaxSize().padding(start = margin)) {
-            Spacer(GlanceModifier.width(1.5.dp).fillMaxHeight().background(MarginLine))
-        }
-        content()
-    }
+private fun Sheet(modifier: GlanceModifier = GlanceModifier, color: ColorProvider = SheetColor, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize().cornerRadius(24.dp).background(color)) { content() }
 }
 
-/** Картинка, перекрашенная ручкой [color] (днём и ночью — своим цветом); [spoken] — как её читает TalkBack. */
-@Composable
-private fun Art(bitmap: android.graphics.Bitmap, width: Dp, height: Dp, color: ColorProvider, spoken: String? = null) {
-    Image(
-        provider = ImageProvider(bitmap),
-        contentDescription = spoken,
-        colorFilter = ColorFilter.tint(color),
-        modifier = GlanceModifier.size(width, height),
-    )
-}
-
-/** «+» — кружок с обводкой чернилами и плоской тенью; касание — быстрое добавление. */
+/** «+» — салатовый круг с тёмным плюсом; касание — быстрое добавление. */
 @Composable
 private fun Plus() {
     Box(
         GlanceModifier.size(48.dp).background(ImageProvider(R.drawable.widget_plus), ContentScale.FillBounds).clickable(open(OpenRequest.QuickAdd)),
         contentAlignment = Alignment.Center,
     ) {
-        Box(GlanceModifier.padding(end = 3.dp, bottom = 3.dp)) {
-            Text("+", style = TextStyle(color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold))
-        }
+        Text("+", style = TextStyle(color = OnAccent, fontSize = 26.sp, fontWeight = FontWeight.Bold))
     }
 }
-
-/** Ширина строки моноширинным шрифтом: 0,6 em на знак (для волны под суммой). */
-private fun monoWidth(text: String, sizeSp: Int, fontScale: Float): Dp = (text.length * 0.6f * sizeSp * fontScale).dp
 
 @Composable
 internal fun BigContent(m: WidgetModel?, size: DpSize) {
     val context = LocalContext.current
-    Sheet(MarginX, GlanceModifier.clickable(open(OpenRequest.Home))) {
+    Sheet(GlanceModifier.clickable(open(OpenRequest.Home))) {
         if (m == null) {
             Box(GlanceModifier.fillMaxSize().padding(start = TextX, top = 16.dp)) {
                 Text("Planovo: данных пока нет", style = plain(14, TextColor))
             }
             return@Sheet
         }
-        val fontScale = context.resources.configuration.fontScale
         val density = context.resources.displayMetrics.density
         val low = size.height < 120.dp
         val tall = size.height >= 260.dp
@@ -286,15 +263,13 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
         val lineRows = if (low) 0 else ((size.height.value - header - 9f - chartBlock) / 26f).toInt().coerceIn(0, minOf(3, m.upcoming.size))
         val todayRows = if (!tall) 0 else ((size.height.value - header - 9f - lineRows * 26f - chartBlock - 5f) / 30f).toInt().coerceIn(0, m.todayOps.size)
 
-        Column(GlanceModifier.fillMaxSize().padding(top = 10.dp, end = 12.dp)) {
-            // Шапка: на картах полностью, волна в цвете зоны, «+» справа.
+        Column(GlanceModifier.fillMaxSize().padding(top = 12.dp, end = 12.dp)) {
+            // Шапка: на картах полностью в цвете зоны, «+» справа.
             Row(GlanceModifier.fillMaxWidth()) {
                 Column(GlanceModifier.defaultWeight().padding(start = TextX)) {
                     Text("На картах", style = plain(12, Pencil), maxLines = 1)
                     val sum = m.full(m.balance)
-                    Text(sum, style = mono(24, zoneColor(m.balanceZone)), maxLines = 1)
-                    val waveWidth = minOf(monoWidth(sum, 24, fontScale), size.width - TextX - 72.dp).coerceAtLeast(40.dp)
-                    Art(WidgetArt.wave(waveWidth, density), waveWidth, 8.dp, zoneColor(m.balanceZone))
+                    Text(sum, style = mono(26, zoneColor(m.balanceZone)), maxLines = 1)
                 }
                 Plus()
             }
@@ -325,18 +300,18 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
             }
             if (tall) {
                 Spacer(GlanceModifier.height(8.dp))
-                val chartWidth = size.width - 12.dp
+                val chartWidth = size.width - 12.dp - TextX
                 // График — одной картинкой в цветах текущей темы (ТЗ дизайна 10); касание — к дну в ленте.
                 Image(
-                    provider = ImageProvider(WidgetArt.chart(context, m, chartWidth, chartHeight, MarginX, TextX)),
+                    provider = ImageProvider(WidgetArt.chart(context, m, chartWidth, chartHeight)),
                     contentDescription = m.bottomDate?.let { "график на полгода; самый низкий остаток ${m.money(m.bottom)}, ${shortDate(it, m.today)}" },
                     contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.size(chartWidth, chartHeight)
+                    modifier = GlanceModifier.padding(start = TextX).size(chartWidth, chartHeight)
                         .clickable(m.bottomDate?.let { open(OpenRequest.Feed(it)) } ?: open(OpenRequest.Home)),
                 )
             }
             if (lineRows > 0) {
-                Box(GlanceModifier.fillMaxWidth().padding(start = TextX, top = 8.dp)) {
+                Box(GlanceModifier.fillMaxWidth().padding(start = TextX, top = 8.dp, bottom = 2.dp)) {
                     Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(RuleLine))
                 }
                 var previous: LocalDate? = null
@@ -358,12 +333,18 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
     }
 }
 
-/** Дата на полях красной ручкой — картинкой (рукописного шрифта у виджета нет). */
+/** Дата слева у строки — серым моноширинным («9.10»); TalkBack читает «9 октября». */
 @Composable
-private fun MarginDate(date: LocalDate?, density: Float) {
-    val context = LocalContext.current
-    Box(GlanceModifier.width(TextX).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-        if (date != null) Art(WidgetArt.note(context, marginDate(date), MarginX, 22.dp, density), MarginX, 22.dp, Critical, spoken = Words.dayMonth(date))
+private fun MarginDate(date: LocalDate?, @Suppress("UNUSED_PARAMETER") density: Float) {
+    Box(GlanceModifier.width(DateX).fillMaxHeight().padding(start = TextX), contentAlignment = Alignment.CenterStart) {
+        if (date != null) {
+            Text(
+                marginDate(date),
+                style = mono(12, Pencil, bold = false),
+                maxLines = 1,
+                modifier = GlanceModifier.semantics { contentDescription = Words.dayMonth(date) },
+            )
+        }
     }
 }
 
@@ -413,27 +394,28 @@ private fun TodayRow(m: WidgetModel, op: WidgetOp, showDate: Boolean, density: F
     }
 }
 
+/**
+ * Малый виджет («Графит»): сумма на картах крупно на салатовой плитке, ниже — конец месяца. Ниже минимума —
+ * обычная плитка и сумма цветом зоны (оранжевое на салатовом не читается).
+ */
 @Composable
-internal fun SmallContent(m: WidgetModel?, size: DpSize) {
-    val context = LocalContext.current
-    Sheet(SmallMarginX, GlanceModifier.clickable(open(OpenRequest.Home))) {
+internal fun SmallContent(m: WidgetModel?, @Suppress("UNUSED_PARAMETER") size: DpSize) {
+    val ok = m == null || m.balanceZone == Zone.OK
+    val main = if (ok) OnAccent else TextColor
+    Sheet(GlanceModifier.clickable(open(OpenRequest.Home)), color = if (ok) Accent else SheetColor) {
         Column(
             GlanceModifier.fillMaxSize().padding(start = SmallTextX, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (m == null) {
-                Text("Planovo", style = plain(14, TextColor))
+                Text("Planovo", style = plain(14, main))
                 return@Column
             }
-            val fontScale = context.resources.configuration.fontScale
-            val density = context.resources.displayMetrics.density
-            val sum = m.full(m.balance)
-            Text(sum, style = mono(20, zoneColor(m.balanceZone)), maxLines = 1)
-            val waveWidth = minOf(monoWidth(sum, 20, fontScale), size.width - SmallTextX - 10.dp).coerceAtLeast(30.dp)
-            Art(WidgetArt.wave(waveWidth, density), waveWidth, 7.dp, zoneColor(m.balanceZone))
+            Text("на картах", style = plain(11, main), maxLines = 1)
+            Text(m.full(m.balance), style = mono(22, if (ok) OnAccent else zoneColor(m.balanceZone)), maxLines = 1)
             Row(GlanceModifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("конец ${MONTHS_SHORT[m.today.monthNumber - 1]} ", style = plain(11, Pencil), maxLines = 1)
-                Text(m.money(m.monthEnd), style = mono(11, zoneColor(m.monthEndZone)), maxLines = 1)
+                Text("конец ${MONTHS_SHORT[m.today.monthNumber - 1]} ", style = plain(11, main), maxLines = 1)
+                Text(m.money(m.monthEnd), style = mono(11, if (ok) OnAccent else zoneColor(m.monthEndZone)), maxLines = 1)
             }
         }
     }

@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Кнопка «+» на виджете: кружок с обводкой чернилами и плоской «тенью» чернилами вправо-вниз. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="3dp" android:top="3dp">
-        <shape android:shape="oval">
-            <solid android:color="@color/widget_ink" />
-        </shape>
-    </item>
-    <item android:right="3dp" android:bottom="3dp">
-        <shape android:shape="oval">
-            <solid android:color="@color/widget_sheet" />
-            <stroke android:width="2dp" android:color="@color/widget_ink" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Кнопка «+» на виджете («Графит»): салатовый круг, плюс — тёмный (рисует виджет). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFC6F36B" />
+</shape>
