@@ -148,39 +148,39 @@ private fun DailyHero(daily: DailyAllowance) {
 @Composable
 private fun MoneyTiles(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenDate: (kotlinx.datetime.LocalDate) -> Unit) {
     val n = LocalNotebook.current
-    val tiles: List<@Composable (Modifier) -> Unit> = listOfNotNull(
-        { m: Modifier ->
-            Sticky(m.clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
-                Caption("На картах")
-                val balance = home.balance
-                if (balance != null) {
-                    val zone = budget.zoneOf(balance)
-                    Amount(balance, MoneyText.big, color = zoneColor(zone), animate = true)
-                    val check = home.lastCheck
-                    Caption(
-                        when (zone) {
-                            Zone.OK -> (if (check.isAdjustment) "сверка " else "старт ") + Words.daysAgo(check.daysAgo)
-                            Zone.BELOW_MINIMUM -> if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума"
-                            Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
-                        },
-                        if (zone == Zone.OK) n.pencil else zoneColor(zone),
-                    )
-                } else {
-                    Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
-                }
+    val cards: @Composable (Modifier) -> Unit = { m ->
+        Sticky(m.clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
+            Caption("На картах")
+            val balance = home.balance
+            if (balance != null) {
+                val zone = budget.zoneOf(balance)
+                Amount(balance, MoneyText.big, color = zoneColor(zone), animate = true)
+                val check = home.lastCheck
+                Caption(
+                    when (zone) {
+                        Zone.OK -> (if (check.isAdjustment) "сверка " else "старт ") + Words.daysAgo(check.daysAgo)
+                        Zone.BELOW_MINIMUM -> if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума"
+                        Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
+                    },
+                    if (zone == Zone.OK) n.pencil else zoneColor(zone),
+                )
+            } else {
+                Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
             }
-        },
-        home.bottom?.let { bottom ->
-            { m: Modifier ->
-                Sticky(m.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(bottom.point.date) }) {
-                    Caption("Самый низкий")
-                    val zone = budget.zoneOf(bottom.point.balance)
-                    Amount(bottom.point.balance, MoneyText.big, color = zoneColor(zone), animate = true)
-                    Caption(Words.dayMonth(bottom.point.date, withYear = bottom.point.date.year != home.today.year))
-                }
+        }
+    }
+    val bottom = home.bottom
+    val low: (@Composable (Modifier) -> Unit)? = bottom?.let { b ->
+        @Composable { m: Modifier ->
+            Sticky(m.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(b.point.date) }) {
+                Caption("Самый низкий")
+                val zone = budget.zoneOf(b.point.balance)
+                Amount(b.point.balance, MoneyText.big, color = zoneColor(zone), animate = true)
+                Caption(Words.dayMonth(b.point.date, withYear = b.point.date.year != home.today.year))
             }
-        },
-    )
+        }
+    }
+    val tiles = listOfNotNull(cards, low)
     if (com.akenory.planovo.ui.components.largeFont() || tiles.size == 1) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
     } else {
@@ -226,7 +226,6 @@ private fun HardDayRow(
     val hard = home.hardDay
     val n = LocalNotebook.current
     if (hard == null) return
-    }
     val semantic = LocalSemanticColors.current
     val pen = if (hard.critical) semantic.critical else semantic.warning
     Row(verticalAlignment = Alignment.Top) {
