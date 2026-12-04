@@ -91,6 +91,25 @@ fun Budget.move(op: Operation, date: LocalDate): Change = when (op.source) {
     OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
 }
 
+/**
+ * «Прошло» у операции из будущего (04.12, Дмитрий): отметить прошедшей и перенести на [date] (обычно — сегодня).
+ * [all] — у регулярной «этот и все следующие»: расписание сдвигается, как у [moveFrom] («10-го» → «4-го»);
+ * сдвинуть нельзя («каждый день», «пн, ср») — переносится только этот раз.
+ */
+fun Budget.doneOn(op: Operation, date: LocalDate, all: Boolean = false): Change {
+    val single = when (op.source) {
+        OperationSource.RULE -> editOccurrence(op) { it.copy(newDate = date, status = OpStatus.FACT) }
+        OperationSource.ONE_OFF -> editOneOff(op) { it.copy(date = date, status = OpStatus.FACT) }
+        OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
+    }
+    if (!all || op.source != OperationSource.RULE || !canMoveFrom(op, date)) return single
+    val moved = moveFrom(op, date)
+    val after: Budget = apply(moved)
+    val rule = moved.rules.values.filterNotNull().firstOrNull { it.start == date } ?: return single
+    val current = after.edits.firstOrNull { it.ruleId == rule.id && it.originalDate == date } ?: OccurrenceEdit(rule.id, date)
+    return moved + Change(edits = mapOf(EditKey(rule.id, date) to current.copy(status = OpStatus.FACT)))
+}
+
 /** Сумма только этого раза. У запланированной разовой план меняется вместе с суммой. */
 fun Budget.setAmount(op: Operation, amount: Money): Change = when (op.source) {
     OperationSource.RULE -> editOccurrence(op) { it.copy(newAmount = amount) }

@@ -56,7 +56,6 @@ import com.akenory.planovo.core.edit.editAll
 import com.akenory.planovo.core.edit.isRule
 import com.akenory.planovo.core.edit.move
 import com.akenory.planovo.core.edit.setStatus
-import com.akenory.planovo.core.edit.toggleDone
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.text.Words
@@ -143,9 +142,7 @@ fun FeedScreen(
     val actions = remember(editor, nav) {
         OpActions(
             open = { editor.openCard(it) },
-            toggleDone = { op ->
-                editor.apply(if (op.status == OpStatus.FACT) "Вернули в план" else "Прошло", op.date) { toggleDone(op) }
-            },
+            toggleDone = { op -> editor.markDone(op) },
             move = { op ->
                 nav.moveTarget = null
                 nav.moving = OpRef.of(op)

@@ -18,6 +18,8 @@ import com.akenory.planovo.core.edit.updateRule
 import com.akenory.planovo.core.edit.apply
 import com.akenory.planovo.core.edit.consequence
 import com.akenory.planovo.core.edit.setNote
+import com.akenory.planovo.core.edit.toggleDone
+import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.edit.deleteDebt
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
@@ -116,6 +118,22 @@ class Editor(
 
     /** Список «Не отмечено за прошлые дни» (ТЗ 5.1). */
     val uncheckedOpen: StateFlow<Boolean> = _uncheckedOpen.asStateFlow()
+
+    private val _early = MutableStateFlow<Operation?>(null)
+
+    /** «Прошло раньше срока?» — операция из будущего, которую отметили; null — вопроса нет. */
+    val early: StateFlow<Operation?> = _early.asStateFlow()
+
+    /** «Прошло» одним касанием (лента, главная): у операции из будущего — сначала спросить, перенести ли на сегодня. */
+    fun markDone(op: Operation) {
+        val day = today()
+        if (day != null && op.isEarlyDone(day)) _early.value = op
+        else apply(if (op.status == OpStatus.FACT) "Вернули в план" else "Прошло", op.date) { toggleDone(op) }
+    }
+
+    fun closeEarly() {
+        _early.value = null
+    }
 
     private val _undo = Channel<UndoEvent>(Channel.BUFFERED)
     val undoEvents: Flow<UndoEvent> = _undo.receiveAsFlow()

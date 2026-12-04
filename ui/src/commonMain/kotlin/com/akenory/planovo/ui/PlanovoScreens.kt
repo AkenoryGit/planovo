@@ -58,7 +58,6 @@ import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.edit.editAll
 import com.akenory.planovo.core.edit.setStatus
-import com.akenory.planovo.core.edit.toggleDone
 import com.akenory.planovo.core.io.CsvExport
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.text.Words
@@ -290,9 +289,7 @@ private fun MainScaffold(
     // На развороте Fold покупка открыта на правой странице, а не в шторке (ТЗ дизайна 8).
     val purchaseOnPage = wide && tab == Tab.PLAN && planPurchases
     BackHandler(enabled = purchaseOnPage && purchaseDraft != null) { editor.closePurchase() }
-    val markOp: (Operation) -> Unit = { op ->
-        editor.apply(if (op.status == OpStatus.FACT) "Вернули в план" else "Прошло", op.date) { toggleDone(op) }
-    }
+    val markOp: (Operation) -> Unit = { op -> editor.markDone(op) }
     val openDate: (kotlinx.datetime.LocalDate) -> Unit = { date ->
         feedNav.jumpTo(state.feed.clamp(date))
         tab = Tab.FEED
@@ -670,6 +667,14 @@ private fun MainScaffold(
                 editor.closeQuickAdd()
                 openImport()
             }) else null,
+        )
+    }
+    val early by editor.early.collectAsStateWithLifecycle()
+    early?.let { op ->
+        com.akenory.planovo.ui.edit.EarlyDoneDialog(
+            op, budget, state.today,
+            onDone = { label, at, build -> editor.closeEarly(); editor.apply(label, at, build = build) },
+            onDismiss = { editor.closeEarly() },
         )
     }
     card?.let { draft ->

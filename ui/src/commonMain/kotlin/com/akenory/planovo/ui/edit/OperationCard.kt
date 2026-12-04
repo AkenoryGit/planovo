@@ -110,7 +110,7 @@ fun OperationSheet(
 }
 
 /** Что спросить «только этот раз или все следующие». */
-private enum class Ask { AMOUNT, MOVE, DELETE }
+private enum class Ask { AMOUNT, MOVE, DELETE, EARLY }
 
 @Composable
 fun OperationCardContent(
@@ -304,7 +304,7 @@ fun OperationCardContent(
                             Text("В план")
                         }
                     } else {
-                        InkButton(onClick = { done("Прошло", op.date) { setStatus(op, OpStatus.FACT) } }, contentPadding = TightButton, modifier = m) {
+                        InkButton(onClick = { if (op.isEarlyDone(forecast.today)) ask = Ask.EARLY else done("Прошло", op.date) { setStatus(op, OpStatus.FACT) } }, contentPadding = TightButton, modifier = m) {
                             Text("Прошло")
                         }
                     }
@@ -406,6 +406,11 @@ fun OperationCardContent(
             allText = "Этот и все следующие",
             onThis = { ask = null; done("Удалено", op.date) { setStatus(op, OpStatus.SKIPPED) } },
             onAll = { ask = null; done("Регулярная удалена с ${Words.short(op.date)}", op.date) { delete(op) } },
+            onDismiss = { ask = null },
+        )
+        Ask.EARLY -> EarlyDoneDialog(
+            op, budget, forecast.today,
+            onDone = { label, at, build -> ask = null; done(label, at, build) },
             onDismiss = { ask = null },
         )
         null -> Unit
