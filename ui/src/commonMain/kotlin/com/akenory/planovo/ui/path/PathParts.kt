@@ -1,6 +1,13 @@
 package com.akenory.planovo.ui.path
 
 import androidx.compose.foundation.Canvas
+import com.akenory.planovo.ui.theme.MoneyText
+import com.akenory.planovo.ui.components.PlanovoIcons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,63 +124,64 @@ fun rankSince(date: LocalDate?, today: LocalDate): String? {
 }
 
 /**
- * Карточка ранга на главной (доска «Главная с рангом»): значок, «Ранг 1 из 10», название, шаги до следующего,
- * следующий значок полупрозрачным и ближайшая победа; «Мой путь». Касание значка — все ранги.
+ * Карточка ранга на главной — одной плиткой: значок, название ранга, «ещё N шагов до …» и полоса шагов.
+ * Касание — «Путь», касание значка — все ранги. [onOpenFriends] остался для совместимости (друзья — на «Пути»).
  */
 @Composable
-fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, modifier: Modifier = Modifier, onOpenFriends: (() -> Unit)? = null) {
+fun RankCard(
+    path: PathView,
+    onOpenPath: () -> Unit,
+    onOpenRanks: () -> Unit,
+    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") onOpenFriends: (() -> Unit)? = null,
+) {
     val n = LocalNotebook.current
-    // «Графит»: плитка; акцент — подпись ранга и шаги лаймом, текст — обычный.
-    val onInk = n.text
-    Column(
+    val next = path.next
+    val steps = path.steps?.takeIf { !path.paused && next != null }
+    Row(
         modifier
             .fillMaxWidth()
-            .background(n.sheet, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(n.sheet)
+            .clickable(onClickLabel = "мой путь", role = Role.Button, onClick = onOpenPath)
             .padding(16.dp)
             .semantics { paneTitle = "Ваш ранг" },
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "все ранги", role = Role.Button, onClick = onOpenRanks),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            RankBadge(path.rank, size = if (largeFont()) 64.dp else 80.dp)
-            Column(Modifier.weight(1f)) {
-                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.ink)
-                Text(path.name, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = onInk, modifier = Modifier.semantics { heading() })
-                rankSince(path.rankDate, path.today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil) }
+        RankBadge(
+            path.rank,
+            size = 56.dp,
+            modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "все ранги", role = Role.Button, onClick = onOpenRanks),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(path.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = n.text, modifier = Modifier.semantics { heading() })
+            val line = when {
+                path.levelUp != null -> "Новый ранг — откройте путь"
+                path.paused -> "Рост на паузе"
+                steps != null && next != null -> {
+                    val left = (steps.total - steps.done).coerceAtLeast(1)
+                    "ещё $left ${Words.plural(left, "шаг", "шага", "шагов")} до «${Ranks.name(next)}»"
+                }
+                next != null -> "дальше — «${Ranks.name(next)}»"
+                else -> "высший ранг"
             }
-        }
-        val next = path.next
-        if (path.levelUp != null) {
-            Text("Условия ранга «${Ranks.name(path.levelUp!!)}» выполнены!", style = HandText.note.hand(), color = n.ink)
-        } else if (next != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                path.stepLine?.let { Text(it.replaceFirstChar { c -> c.uppercaseChar() }, style = MaterialTheme.typography.titleSmall, color = onInk) }
-                path.steps?.takeIf { !path.paused }?.let { StepCubes(it, n.ink, cell = 14.dp, empty = n.pencil) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RankBadge(next, size = 36.dp, locked = true, describe = false)
-                    val win = path.steps?.nextWin
-                    val text = when {
-                        path.paused -> pauseText(path.tasks.first())
-                        win != null -> "Следующий значок — ${RankMetal.name(next)}. Ближайшая победа ${win.replaceFirst(":", " —")}."
-                        else -> "Следующий значок — ${RankMetal.name(next)}: ${Ranks.CONDITIONS[next]}."
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = if (path.levelUp != null) n.ink else n.pencil)
+            if (steps != null) {
+                Row(
+                    Modifier.clearAndSetSemantics { contentDescription = stepsSpoken(steps) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val part = ((steps.done + steps.partial) / steps.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    Box(Modifier.weight(1f).height(6.dp).background(n.border, RoundedCornerShape(3.dp))) {
+                        Box(Modifier.fillMaxWidth(part).height(6.dp).background(n.ink, RoundedCornerShape(3.dp)))
                     }
-                    Text(text, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.weight(1f))
+                    Text("${steps.done}/${steps.total}", style = MoneyText.caption, color = n.pencil)
                 }
             }
         }
-        if (path.levelUp != null) {
-            InkButton(onClick = onOpenPath, modifier = Modifier.fillMaxWidth()) { Text("Отпраздновать") }
-        } else if (onOpenFriends != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InkButton(onClick = onOpenPath, modifier = Modifier.weight(1f)) { Text("Мой путь") }
-                OutlineButton(onClick = onOpenFriends, modifier = Modifier.weight(1f)) { Text("Друзья") }
-            }
-        } else {
-            InkButton(onClick = onOpenPath, modifier = Modifier.fillMaxWidth()) { Text("Мой путь") }
-        }
+        Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(20.dp))
     }
 }
 

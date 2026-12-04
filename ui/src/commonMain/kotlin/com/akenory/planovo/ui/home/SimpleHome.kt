@@ -88,19 +88,13 @@ internal fun MoneyCard(
         home.daily?.let { DailyHero(it) }
         home.change?.let { ChangeLine(it) }
         MoneyTiles(budget, home, onAdjust, onOpenDate)
-        home.hardDay?.let { hard ->
-            val semantic = LocalSemanticColors.current
-            Sticky(Modifier.fillMaxWidth(), border = if (hard.critical) semantic.critical else semantic.warning) {
-                HardDayRow(budget, home, onOpenDate, onOpenOp)
-            }
-        }
+        HardDayTile(budget, home, onOpenDate)
     }
 }
 
 /**
- * «Можно тратить сегодня» — крупно; под суммой полоса «сколько из дневного уже потрачено» и «до дохода N дней».
- * Потратили сегодня больше — «сегодня уже больше на …, завтра — …» оранжевым. План периода уже израсходован —
- * так и пишем, без нуля крупно. TalkBack читает плитку одним узлом, суммы словами.
+ * «Можно тратить сегодня» — одна сумма крупно, полоса «сколько из дневного потрачено» и одна строка под ней.
+ * План до дохода израсходован — крупно 0 оранжевым. TalkBack читает плитку одним узлом, суммы словами.
  */
 @Composable
 private fun DailyHero(daily: DailyAllowance) {
@@ -109,37 +103,27 @@ private fun DailyHero(daily: DailyAllowance) {
     Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Text("Можно тратить сегодня", style = MaterialTheme.typography.titleSmall, color = n.pencil)
         val until = daily.daysToIncome?.let { "до дохода ${Words.days(it)}" } ?: "до конца месяца ${Words.days(daily.daysLeft)}"
-        if (daily.overPlan) {
-            Text(
-                "План до дохода уже потрачен: больше на ${sum(daily.spentBefore - daily.plan)}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            Caption("$until · дальше — по факту; план статей — во вкладке «План»")
-            return@Sticky
+        val left = if (daily.overPlan || daily.overToday) Money.ZERO else daily.todayLeft
+        Amount(
+            left,
+            MoneyText.hero.copy(fontSize = 44.sp, lineHeight = 52.sp),
+            color = if (daily.overPlan) semantic.warning else n.text,
+            animate = true,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        if (!daily.overPlan) {
+            val spent = if (daily.perDay > Money.ZERO) (daily.spentToday.kopecks.toFloat() / daily.perDay.kopecks).coerceIn(0f, 1f) else 0f
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(8.dp).background(n.border, RoundedCornerShape(4.dp))) {
+                Box(
+                    Modifier.fillMaxWidth(spent).height(8.dp)
+                        .background(if (daily.overToday) semantic.warning else n.ink, RoundedCornerShape(4.dp)),
+                )
+            }
         }
-        val left = if (daily.overToday) Money.ZERO else daily.todayLeft
-        Amount(left, MoneyText.hero.copy(fontSize = 44.sp, lineHeight = 52.sp), color = n.text, animate = true, modifier = Modifier.padding(top = 4.dp))
-        val spent = if (daily.perDay > Money.ZERO) (daily.spentToday.kopecks.toFloat() / daily.perDay.kopecks).coerceIn(0f, 1f) else 0f
-        Box(
-            Modifier.padding(top = 14.dp).fillMaxWidth().height(8.dp)
-                .background(n.border, RoundedCornerShape(4.dp)),
-        ) {
-            Box(
-                Modifier.fillMaxWidth(spent).height(8.dp)
-                    .background(if (daily.overToday) semantic.warning else n.ink, RoundedCornerShape(4.dp)),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)}", modifier = Modifier.weight(1f))
-            Caption(until)
-        }
-        if (daily.overToday) {
-            val tomorrow = daily.tomorrow
-            Caption(
-                "сегодня уже больше на ${sum(-daily.todayLeft)}" + (tomorrow?.let { " · завтра — ${sum(it)}" } ?: ""),
-                semantic.warning,
-            )
+        when {
+            daily.overPlan -> Caption("план до дохода потрачен · $until", semantic.warning, Modifier.padding(top = 6.dp))
+            daily.overToday -> Caption("сегодня больше на ${sum(-daily.todayLeft)} · $until", semantic.warning, Modifier.padding(top = 6.dp))
+            else -> Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)} · $until", modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -212,81 +196,70 @@ private fun ChangeLine(change: MonthChange) {
 }
 
 /**
- * Трудный день (принцип 3: проблема → действие): «Трудный день — 9 февраля. Чтобы пройти его спокойно,
- * отложите по 30 000 ₽ в декабре и январе» или перенести покупку. Красным — только если не хватит даже кредиток.
+ * Трудный день (принцип 3: проблема → действие) — одной плиткой: «Трудный день — 9 декабря» и что сделать, коротко
+ * («отложите по 16 900 ₽ в октябре и ноябре»). Касание — этот день в ленте, там подробности.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HardDayRow(
-    budget: Budget,
-    home: Home,
-    onOpenDate: (kotlinx.datetime.LocalDate) -> Unit,
-    onOpenOp: (Operation) -> Unit,
-) {
-    val hard = home.hardDay
+private fun HardDayTile(budget: Budget, home: Home, onOpenDate: (kotlinx.datetime.LocalDate) -> Unit) {
+    val hard = home.hardDay ?: return
     val n = LocalNotebook.current
-    if (hard == null) return
     val semantic = LocalSemanticColors.current
     val pen = if (hard.critical) semantic.critical else semantic.warning
-    Row(verticalAlignment = Alignment.Top) {
+    val movable = hard.movable
+    val action = when {
+        movable != null && hard.movingFixes -> "перенесите «${budget.labelOf(movable).title}» на после ${Words.dayMonth(hard.date)}"
+        hard.months.size == 1 && hard.months.single() == hard.date.yearMonth -> "отложите ${sum(hard.setAside)} до ${Words.dayMonth(hard.date)}"
+        hard.months.size > 3 -> "откладывайте по ${sum(hard.setAside)} в месяц"
+        else -> "отложите по ${sum(hard.setAside)} ${Words.inMonths(hard.months)}"
+    }
+    NoticeTile(onClickLabel = "открыть день", onClick = { onOpenDate(hard.date) }, border = pen) {
         Box(
-            Modifier.padding(top = 2.dp, end = 10.dp).size(32.dp)
-                .background(if (hard.critical) semantic.criticalContainer else semantic.warningContainer, CircleShape),
+            Modifier.size(32.dp).background(if (hard.critical) semantic.criticalContainer else semantic.warningContainer, CircleShape),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(PlanovoIcons.Flag, contentDescription = null, tint = pen, modifier = Modifier.size(18.dp))
-        }
+        ) { Icon(PlanovoIcons.Flag, contentDescription = null, tint = pen, modifier = Modifier.size(18.dp)) }
         Column(Modifier.weight(1f)) {
             Text(
                 "Трудный день — ${Words.dayMonth(hard.date, withYear = hard.date.year != home.today.year)}",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = n.text,
                 modifier = Modifier.semantics { heading() },
             )
-            val problem = when {
-                hard.critical -> "Не хватит даже кредиток: ${sum(hard.belowLimitBy!!)}."
-                budget.settings.minimum == Money.ZERO -> "На картах будет ${sum(hard.balance)} — в долг по кредиткам."
-                else -> "Остаток будет ниже минимума на ${sum(hard.shortfall)}."
-            }
-            Caption("${Words.inDays(hard.daysUntil).replaceFirstChar { it.uppercaseChar() }}. $problem", color = if (hard.critical) pen else n.pencil)
-            val movable = hard.movable
-            val calm = if (hard.critical) "Чтобы хватило" else "Чтобы пройти его спокойно"
-            val action = when {
-                movable != null && hard.movingFixes ->
-                    "$calm, перенесите «${budget.labelOf(movable).title}» на после ${Words.dayMonth(hard.date)}."
-                hard.months.size == 1 && hard.months.single() == hard.date.yearMonth ->
-                    "$calm, отложите ${sum(hard.setAside)} до ${Words.dayMonth(hard.date)}."
-                hard.months.size > 3 -> "$calm, откладывайте по ${sum(hard.setAside)} в месяц до ${Words.dayMonth(hard.date)}."
-                else -> "$calm, отложите по ${sum(hard.setAside)} ${Words.inMonths(hard.months)}."
-            }
-            Text(action, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                PenButton(onClick = { onOpenDate(hard.date) }) { Text("Открыть день →") }
-                movable?.let { op ->
-                    PenButton(onClick = { onOpenOp(op) }) {
-                        Text("Перенести «${budget.labelOf(op).title}»", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            Caption(action.replaceFirstChar { it.uppercaseChar() }, if (hard.critical) pen else n.pencil)
+        }
+    }
+}
+
+/** Плитка-строка: содержимое в ряд и шеврон справа; вся плитка — одно касание. */
+@Composable
+internal fun NoticeTile(
+    onClickLabel: String,
+    onClick: () -> Unit,
+    border: Color = Color.Unspecified,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val n = LocalNotebook.current
+    Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = onClickLabel, onClick = onClick), border = border) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            content()
+            Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 /**
- * Итоги месяца на главной 1–3 числа (доска «Итоги месяца»): «Ноябрь позади», насколько уменьшились долги и траты
- * против плана; касание — экран итогов. После «Отлично, дальше» карточка не показывается.
+ * Итоги месяца на главной 1–3 числа (доска «Итоги месяца»): «Ноябрь позади» и, если есть, «долги меньше на …»;
+ * касание — экран итогов. После «Отлично, дальше» карточка не показывается.
  */
 @Composable
 internal fun ResultsNote(results: MonthResults, onOpen: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = "посмотреть итоги", onClick = onOpen), border = semantic.good) {
-        Text(results.title, style = HandText.section.hand(), color = n.text, modifier = Modifier.semantics { heading() })
-        results.debtsPaid?.takeIf { it > Money.ZERO }?.let {
-            Text("Долги стали меньше на ${sum(it)}", style = MaterialTheme.typography.bodyLarge, color = semantic.good)
+    NoticeTile(onClickLabel = "посмотреть итоги", onClick = onOpen, border = semantic.good) {
+        Column(Modifier.weight(1f)) {
+            Text(results.title, style = MaterialTheme.typography.titleSmall, color = n.text, modifier = Modifier.semantics { heading() })
+            val paid = results.debtsPaid?.takeIf { it > Money.ZERO }
+            Caption(if (paid != null) "Долги меньше на ${sum(paid)}" else "Посмотреть итоги", if (paid != null) semantic.good else n.pencil)
         }
-        Text(expenseVsPlan(results), style = MaterialTheme.typography.bodyLarge)
-        Text("Посмотреть итоги →", style = MaterialTheme.typography.labelLarge, color = n.ink, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -304,31 +277,19 @@ internal fun expenseVsPlan(results: MonthResults, prefix: String = "Траты "
 /** «12 трат из банка ждут вас» — разбор выписки начат, но не внесён (этап 16); касание — экран разбора. */
 @Composable
 internal fun BankNote(waiting: Int, onOpen: () -> Unit) {
-    val n = LocalNotebook.current
-    val semantic = LocalSemanticColors.current
-    Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = "разобрать выписку", onClick = onOpen), border = semantic.warning) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$waiting ${Words.plural(waiting, "трата", "траты", "трат")} из банка ${Words.plural(waiting, "ждёт", "ждут", "ждут")} вас",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text("Разобрать", style = MaterialTheme.typography.labelLarge, color = n.ink)
-        }
+    NoticeTile(onClickLabel = "разобрать выписку", onClick = onOpen) {
+        Text(
+            "$waiting ${Words.plural(waiting, "трата", "траты", "трат")} из банка ${Words.plural(waiting, "ждёт", "ждут", "ждут")} вас",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
-/** «Разобрать неделю»: сколько прошлого плана без отметки — касание открывает недельный разбор. */
+/** «Разобрать неделю · 3» — прошлый план без отметки; касание открывает недельный разбор. */
 @Composable
 internal fun WeekNote(unchecked: Int, onOpen: () -> Unit) {
-    val n = LocalNotebook.current
-    Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = "разобрать неделю", onClick = onOpen), border = n.ink) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Разобрать неделю", style = MaterialTheme.typography.bodyLarge)
-                Caption("без отметки: ${Words.operations(unchecked)}")
-            }
-            Text("Разобрать", style = MaterialTheme.typography.labelLarge, color = n.ink)
-        }
+    NoticeTile(onClickLabel = "разобрать неделю", onClick = onOpen) {
+        Text("Разобрать неделю · $unchecked", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }

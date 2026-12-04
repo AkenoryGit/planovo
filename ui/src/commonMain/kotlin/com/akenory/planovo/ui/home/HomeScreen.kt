@@ -169,12 +169,13 @@ fun HomeScreen(
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
             } else {
+                // «Графит»: одна главная сумма, под ней — короткие плитки; пояснения — по касанию, на своих экранах.
+                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
+                path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
+                if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
-                path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks, onOpenFriends = onOpenFriends) }
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
-                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
-                if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
             }
         }
@@ -186,7 +187,8 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TodayBlock(budget, home, onOpenOp, onMarkOp)
-            UpcomingBlock(budget, home, onOpenDate)
+            // Подробный вид — ещё крупные операции на неделю; в простом они в ленте.
+            if (detailed) UpcomingBlock(budget, home, onOpenDate)
         }
         Spacer(Modifier.height(96.dp)) // под кнопкой «+»
     }
@@ -369,10 +371,9 @@ private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit
             modifier = Modifier.semantics { heading() },
         )
         if (ops.isEmpty()) {
-            Caption("на сегодня операций нет")
+            Caption("операций нет")
         } else {
-            if (waiting > 0) Caption("$waiting ${Words.plural(waiting, "ждёт", "ждут", "ждут")} отметки «прошло»", LocalSemanticColors.current.warning)
-            Spacer(Modifier.height(4.dp))
+            if (waiting > 0) Caption("$waiting ${Words.plural(waiting, "ждёт", "ждут", "ждут")} отметки", LocalSemanticColors.current.warning)
             ops.forEach { op -> OperationRow(op, budget, dense = true, onClick = { onOpenOp(op) }, onMark = { onMarkOp(op) }) }
         }
     }

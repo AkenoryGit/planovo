@@ -297,9 +297,9 @@ class AccessibilityTest {
                 onOpenDate = {}, onAdjust = {}, forecast = forecast,
             )
         }
-        // Трудный день — заголовок, действие — кнопка «Открыть день».
+        // Трудный день — заголовок, вся плитка — действие «открыть день».
         assertTrue(compose.onAllNodes(hasText("Трудный день", substring = true) and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodes(hasText("Открыть день", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(SemanticsMatcher("открыть день") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "открыть день" }).fetchSemanticsNodes().isNotEmpty())
         // «На картах сейчас» — словами; сверка — действие касания.
         assertTrue(
             compose.onAllNodes(hasContentDescription("минус сто семьдесят одна тысяча", substring = true)).fetchSemanticsNodes().isNotEmpty(),
@@ -402,7 +402,7 @@ class AccessibilityTest {
         // Значок словами, шаги — «пройдено N шагов из M».
         compose.onNode(hasContentDescription("Значок ранга 0: Новичок"), useUnmergedTree = true).assertExists()
         compose.onNode(hasContentDescription("Пройдено", substring = true), useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Мой путь") and hasClickAction()).performClick()
+        compose.onNode(SemanticsMatcher("мой путь") { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "мой путь" }).performClick()
         assertTrue(opened)
         compose.onNode(SemanticsMatcher("все ранги") { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "все ранги" }).performClick()
         assertTrue(ranks)
