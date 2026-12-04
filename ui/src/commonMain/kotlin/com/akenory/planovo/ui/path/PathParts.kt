@@ -124,7 +124,8 @@ fun rankSince(date: LocalDate?, today: LocalDate): String? {
 }
 
 /**
- * Карточка ранга на главной — одной плиткой: значок, название ранга, «ещё N шагов до …» и полоса шагов.
+ * Ранг на главной — компактной таблеткой по ширине текста (04.12, Дмитрий: «поуже, без лишнего места»):
+ * значок, название ранга и «ещё N шагов до …». Полоса прогресса — у «Ближайшей задачи» ниже.
  * Касание — «Путь», касание значка — все ранги. [onOpenFriends] остался для совместимости (друзья — на «Пути»).
  */
 @Composable
@@ -138,50 +139,41 @@ fun RankCard(
     val n = LocalNotebook.current
     val next = path.next
     val steps = path.steps?.takeIf { !path.paused && next != null }
+    val line = when {
+        path.levelUp != null -> "Новый ранг — откройте путь"
+        path.paused -> "Рост на паузе"
+        steps != null && next != null -> {
+            val left = (steps.total - steps.done).coerceAtLeast(1)
+            "ещё $left ${Words.plural(left, "шаг", "шага", "шагов")} до «${Ranks.name(next)}»"
+        }
+        next != null -> "дальше — «${Ranks.name(next)}»"
+        else -> "высший ранг"
+    }
     Row(
         modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(n.sheet)
             .clickable(onClickLabel = "мой путь", role = Role.Button, onClick = onOpenPath)
-            .padding(16.dp)
+            .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 12.dp)
             .semantics { paneTitle = "Ваш ранг" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         RankBadge(
             path.rank,
-            size = 56.dp,
+            size = 40.dp,
             modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "все ранги", role = Role.Button, onClick = onOpenRanks),
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(path.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = n.text, modifier = Modifier.semantics { heading() })
-            val line = when {
-                path.levelUp != null -> "Новый ранг — откройте путь"
-                path.paused -> "Рост на паузе"
-                steps != null && next != null -> {
-                    val left = (steps.total - steps.done).coerceAtLeast(1)
-                    "ещё $left ${Words.plural(left, "шаг", "шага", "шагов")} до «${Ranks.name(next)}»"
-                }
-                next != null -> "дальше — «${Ranks.name(next)}»"
-                else -> "высший ранг"
-            }
-            Text(line, style = MaterialTheme.typography.bodySmall, color = if (path.levelUp != null) n.ink else n.pencil)
-            if (steps != null) {
-                Row(
-                    Modifier.clearAndSetSemantics { contentDescription = stepsSpoken(steps) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val part = ((steps.done + steps.partial) / steps.total.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    Box(Modifier.weight(1f).height(6.dp).background(n.border, RoundedCornerShape(3.dp))) {
-                        Box(Modifier.fillMaxWidth(part).height(6.dp).background(n.ink, RoundedCornerShape(3.dp)))
-                    }
-                    Text("${steps.done}/${steps.total}", style = MoneyText.caption, color = n.pencil)
-                }
-            }
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(path.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = n.text, modifier = Modifier.semantics { heading() })
+            Text(
+                line,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (path.levelUp != null) n.ink else n.pencil,
+                modifier = if (steps != null) Modifier.clearAndSetSemantics { contentDescription = "$line. ${stepsSpoken(steps)}" } else Modifier,
+            )
         }
-        Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(20.dp))
+        Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(18.dp))
     }
 }
 
