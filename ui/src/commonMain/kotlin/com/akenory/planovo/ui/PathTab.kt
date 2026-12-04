@@ -91,7 +91,7 @@ internal fun PathTab(
     val advices = remember(state.forecast, state.goals, path, hiddenAdvice) { state.forecast.advices(state.goals, path, hiddenAdvice) }
     when (page) {
         null -> PaperColumn(maxWidth = if (wide) 1000.dp else 720.dp) {
-            ScreenTitle(if (familyNames != null) "Путь семьи" else "Мой путь", subtitle = path.title) {
+            ScreenTitle(if (familyNames != null) "Путь семьи" else "Мой путь") {
                 if (onOpenMore != null) InkIconButton(Icons.Filled.Menu, contentDescription = "Ещё: настройки, отчёты, семья", onClick = onOpenMore)
             }
             Column(Modifier.sheetText().padding(top = 8.dp, bottom = 16.dp)) {
@@ -102,16 +102,12 @@ internal fun PathTab(
                         onCushion = { onPage(PathPage.CUSHION) },
                         onLoans = { onPage(PathPage.LOANS) },
                         onLevelUp = { onPage(PathPage.LEVEL_UP) },
+                        adviceCount = advices.items.size,
+                        onAdvice = { onPage(PathPage.ADVICE) },
+                        onFriends = if (friends != null) ({ onPage(PathPage.FRIENDS) }) else null,
+                        onGoals = { onPage(PathPage.GOALS) },
                     ),
                 )
-                com.akenory.planovo.ui.components.MoreLink(
-                    if (advices.items.isEmpty()) "Советы" else "Советы: ${advices.items.size}",
-                    onClick = { onPage(PathPage.ADVICE) },
-                )
-                if (friends != null) {
-                    com.akenory.planovo.ui.components.MoreLink("Друзья: ранги без сумм", onClick = { onPage(PathPage.FRIENDS) })
-                }
-                com.akenory.planovo.ui.components.MoreLink("Цели подробно: долги, подушка, копилки", onClick = { onPage(PathPage.GOALS) })
                 Spacer(Modifier.height(24.dp))
             }
         }

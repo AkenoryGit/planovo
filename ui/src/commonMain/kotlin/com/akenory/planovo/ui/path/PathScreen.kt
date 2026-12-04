@@ -1,6 +1,21 @@
 package com.akenory.planovo.ui.path
 
 import androidx.compose.foundation.background
+import com.akenory.planovo.ui.components.PlanovoIcons
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,6 +89,11 @@ class PathActions(
     val onCushion: () -> Unit = {},
     val onLoans: () -> Unit = {},
     val onLevelUp: () -> Unit = {},
+    /** Входы снизу «Пути»: советы (с числом), друзья (null — нет семьи на сервере), «Цели» подробно. */
+    val adviceCount: Int = 0,
+    val onAdvice: () -> Unit = {},
+    val onFriends: (() -> Unit)? = null,
+    val onGoals: () -> Unit = {},
 )
 
 @Composable
@@ -90,166 +110,122 @@ private fun focusTitle(focus: PathFocus): Pair<String, String> = when (focus) {
 }
 
 /**
- * «Путь» — вкладка (доски «Путь» и «Путь v2»): ранг и значок, «сейчас главное» или старая задача, шаги кубиками,
- * победы, лестница рангов, ссылки на «Подушку» и «Кредиты».
+ * «Путь» — вкладка (холст «Графит», доска «Путь»): медаль и полоса шагов, один следующий шаг (или старая задача),
+ * ближайшие победы и входы-числа — кредиты, подушка, советы, друзья. Пояснения — на своих экранах.
  */
 @Composable
 fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActions) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Ранг — главная плитка: медаль крупно по центру, название, следующий.
+        // Ранг: медаль крупно, название, полоса шагов до следующего. Касание медали — все ранги.
+        val next = path.next
+        val steps = path.steps
         Sticky(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                RankBadge(path.rank, size = if (largeFont()) 96.dp else 128.dp)
-                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.ink)
-                Text(path.name, style = HandText.screen.hand(), color = n.text, modifier = Modifier.semantics { heading() })
-                rankSince(path.rankDate, path.today)?.let { Hint(it) }
-                path.next?.let { MoreLink("следующий — «${Ranks.name(it)}»", onClick = actions.onRanks) }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                RankBadge(
+                    path.rank,
+                    size = if (largeFont()) 96.dp else 128.dp,
+                    modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "все ранги", role = Role.Button, onClick = actions.onRanks),
+                )
+                Text(path.name, style = HandText.screen.hand(), color = n.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                Hint("ранг ${path.rank} из ${Ranks.MAX}" + (path.rankDate?.let { " · с ${Words.dayMonth(it, withYear = it.year != path.today.year)}" } ?: ""))
+                if (steps != null && next != null && !path.paused) {
+                    val part = ((steps.done + steps.partial) / steps.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    Box(
+                        Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(n.border, RoundedCornerShape(4.dp))
+                            .clearAndSetSemantics { contentDescription = stepsSpoken(steps) },
+                    ) { Box(Modifier.fillMaxWidth(part).height(8.dp).background(n.ink, RoundedCornerShape(4.dp))) }
+                    Hint("${steps.done} из ${steps.total} шагов до «${Ranks.name(next)}»")
+                }
             }
         }
 
         path.levelUp?.let { up ->
             Sticky(Modifier.fillMaxWidth(), border = semantic.good) {
-                Text("Новый ранг!", style = HandText.note.hand(), color = semantic.good)
-                Text("Условия ранга «${Ranks.name(up)}» выполнены: ${Ranks.CONDITIONS[up]}.", style = MaterialTheme.typography.bodyMedium)
-                InkButton(onClick = actions.onLevelUp, modifier = Modifier.padding(top = 8.dp)) { Text("Отпраздновать") }
+                Text("Новый ранг — «${Ranks.name(up)}»", style = MaterialTheme.typography.titleMedium, color = semantic.good, modifier = Modifier.semantics { heading() })
+                InkButton(onClick = actions.onLevelUp, modifier = Modifier.fillMaxWidth()) { Text("Отпраздновать") }
             }
         }
 
-        // Старая задача — главнее всего; иначе — фокус.
+        // Старая задача — главнее всего; иначе — следующий шаг одной строкой.
         val task = path.tasks.firstOrNull()
         if (task != null) {
-            Sticky(Modifier.fillMaxWidth(), border = semantic.warning, fill = semantic.warningContainer) {
-                Text("СНАЧАЛА ЭТО", style = MaterialTheme.typography.labelMedium, color = semantic.warning)
-                when (task) {
-                    is PathTask.ReturnCushion -> {
-                        Text("Вернуть подушку", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                        Text(
-                            "Ранг «${path.name}» остаётся. Пока в подушке меньше ${moneyText(path.norm)}, следующий ранг на паузе: " +
-                                "не хватает ${moneyText(task.need)}.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        PenButton(onClick = actions.onCushion) { Text("Открыть подушку") }
-                    }
-                    is PathTask.CloseDebts -> {
-                        Text("Закрыть новый кредит", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                        Text(
-                            "Ранг «${path.name}» остаётся, но сначала — закрыть ${task.names.joinToString(", ")}: осталось ${moneyText(task.left)}.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        PenButton(onClick = actions.onLoans) { Text("Открыть кредиты") }
-                    }
-                }
+            val (title, line, open) = when (task) {
+                is PathTask.ReturnCushion -> Triple("Вернуть подушку", "не хватает ${moneyText(task.need)}", actions.onCushion)
+                is PathTask.CloseDebts -> Triple("Закрыть новый кредит", "осталось ${moneyText(task.left)}", actions.onLoans)
             }
-        } else if (path.next != null) {
-            val (title, text) = focusTitle(path.focus)
+            EntryTile(label = "СНАЧАЛА ЭТО", title = title, line = line, color = semantic.warning, onClick = open)
+        } else if (steps != null && next != null) {
             Sticky(Modifier.fillMaxWidth()) {
-                Text("СЕЙЧАС ГЛАВНОЕ", style = MaterialTheme.typography.labelMedium, color = n.pencil)
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                Text(text, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-
-        // Шаги кубиками.
-        val steps = path.steps
-        val next = path.next
-        if (steps != null && next != null) {
-            Sticky(Modifier.fillMaxWidth()) {
-                SectionTitle("До «${Ranks.name(next)}»") {
-                    Text("кубик = ${moneyText(steps.size)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
-                }
-                StepCubes(steps, if (path.paused) n.pencil else n.ink)
+                Text("СЛЕДУЮЩИЙ ШАГ", style = MaterialTheme.typography.labelMedium, color = n.ink)
                 Text(
-                    "Шаг ${minOf(steps.done + 1, steps.total)} из ${steps.total} · осталось ${moneyText(steps.left)}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    if (steps.toNext > Money.ZERO) "Ещё ${moneyText(steps.toNext)}" else "Шаг ${minOf(steps.done + 1, steps.total)}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = n.text,
+                    modifier = Modifier.semantics { heading() },
                 )
-                if (path.paused) Hint("Шаги продолжатся, когда закроете задачу выше.")
-                else if (steps.toNext > Money.ZERO) {
-                    Text("До следующего кубика — ${moneyText(steps.toNext)}", style = HandText.note.hand(), color = n.text)
-                }
+                Hint("шаг ${minOf(steps.done + 1, steps.total)} из ${steps.total} · шаг — ${moneyText(steps.size)}")
             }
         }
 
-        // Долги на этой ступени: что и когда закроется.
-        if (path.focus == PathFocus.DEBTS || path.tasks.any { it is PathTask.CloseDebts }) {
-            val loans = goals.debts.filter { !it.closed && (it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD) }
-                .sortedBy { it.payoff ?: path.today.let { d -> kotlinx.datetime.LocalDate(d.year + 100, 1, 1) } }
-            if (loans.isNotEmpty()) {
-                Sticky(Modifier.fillMaxWidth()) {
-                    SectionTitle("Победы на этой ступени")
-                    loans.take(5).forEach { p ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            val payoff = p.payoff
-                            val left = payoff?.let { d -> p.points.count { it.date > path.today && it.date <= d } } ?: 0
-                            Text(
-                                when {
-                                    payoff == null -> "срок не ясен"
-                                    left in 1..3 -> "ещё ${Words.payments(left)}"
-                                    else -> Words.month(payoff.yearMonth).lowercase()
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (left in 1..3) semantic.good else n.pencil,
-                            )
-                        }
-                    }
-                    if (loans.size > 5) MoreLink("и ещё ${loans.size - 5}", onClick = actions.onLoans)
-                }
-            }
-        }
-
-        // Победы.
-        if (path.victories.isNotEmpty()) {
+        // Ближайшие победы: кредиты, которые закроются раньше всех.
+        val loans = goals.debts.filter { !it.closed && (it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD) && it.payoff != null }
+            .sortedBy { it.payoff }
+        if (loans.isNotEmpty()) {
             Sticky(Modifier.fillMaxWidth()) {
-                SectionTitle("Победы")
-                path.victories.take(6).forEach { v ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("✓ ", color = semantic.good, style = MaterialTheme.typography.bodyLarge)
-                        Text(v.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        v.date?.let { Hint(Words.dayMonth(it, withYear = it.year != path.today.year)) }
+                SectionTitle("Ближайшие победы")
+                loans.take(3).forEach { p ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        val payoff = p.payoff!!
+                        val left = p.points.count { it.date > path.today && it.date <= payoff }
+                        Text(
+                            if (left in 1..3) "ещё ${Words.payments(left)}" else Words.month(payoff.yearMonth).lowercase(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (left in 1..3) semantic.good else n.pencil,
+                        )
                     }
                 }
             }
         }
 
-        // Подушка и кредиты.
-        Sticky(Modifier.fillMaxWidth()) {
-            SectionTitle("Подушка") { Amount(path.cushion, MoneyText.list) }
-            Hint(if (path.norm > Money.ZERO) "Норма ранга — ${moneyText(path.norm)}." else "Подушка лежит отдельно и в «на картах» не входит.")
-            TwoButtons("Кредиты", actions.onLoans, "Подушка", actions.onCushion)
+        // Входы-числа.
+        val openLoans = goals.debts.count { !it.closed && it.debt.kind != DebtKind.FAMILY }
+        val cushionShare = if (path.norm > Money.ZERO) (path.cushion.kopecks * 100 / path.norm.kopecks).coerceAtLeast(0) else null
+        val entries = buildList<Triple<String, String, () -> Unit>> {
+            add(Triple(openLoans.toString(), "Кредиты", actions.onLoans))
+            add(Triple(cushionShare?.let { "$it %" } ?: moneyText(path.cushion), "Подушка", actions.onCushion))
+            add(Triple(actions.adviceCount.toString(), "Советы", actions.onAdvice))
+            actions.onFriends?.let { add(Triple("→", "Друзья", it)) }
+            add(Triple("→", "Цели", actions.onGoals))
         }
-
-        // Лестница: пройденные, текущий, следующие.
-        Sticky(Modifier.fillMaxWidth()) {
-            SectionTitle("Ранги")
-            val from = maxOf(0, path.rank - 1)
-            val to = minOf(Ranks.MAX, path.rank + 2)
-            for (r in from..to) RankLine(r, path.rank)
-            if (to < Ranks.MAX) MoreLink("все ${Ranks.MAX + 1} рангов", onClick = actions.onRanks)
+        entries.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (value, label, onClick) ->
+                    Sticky(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = label.lowercase(), role = Role.Button, onClick = onClick)) {
+                        Text(value, style = MoneyText.big, color = n.text)
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
 
-/** Ступень лестницы одной строкой: пройдена, сейчас или впереди. */
+/** Плитка-вход: метка сверху, название и одна строка, шеврон; вся плитка — касание. */
 @Composable
-private fun RankLine(rank: Int, current: Int) {
+private fun EntryTile(label: String, title: String, line: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     val n = LocalNotebook.current
-    val semantic = LocalSemanticColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        RankBadge(rank, size = 40.dp, locked = rank > current, describe = false)
-        Column(Modifier.weight(1f)) {
-            val state = when {
-                rank < current -> " · пройден"
-                rank == current -> " · сейчас"
-                else -> ""
+    Sticky(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick), border = color) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = color)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
+                Hint(line)
             }
-            Text("$rank. ${Ranks.name(rank)}$state", style = MaterialTheme.typography.bodyLarge, color = if (rank <= current) n.text else n.pencil)
-            Text(Ranks.CONDITIONS[rank], style = MaterialTheme.typography.bodySmall, color = if (rank < current) semantic.good else n.pencil)
+            Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(20.dp))
         }
     }
 }
