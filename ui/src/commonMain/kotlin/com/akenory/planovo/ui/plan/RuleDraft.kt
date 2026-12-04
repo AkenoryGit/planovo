@@ -51,6 +51,8 @@ data class RuleDraft(
     val lastAmount: String = "",
     val shift: WeekendShift = WeekendShift.NONE,
     val note: String = "",
+    /** «Запас на непредвиденное»: прошедшие дни без отметки исчезают сами. */
+    val reserve: Boolean = false,
 ) {
     /** Ошибки по полям (ТЗ 6: подсказка под полем, «Сохранить» неактивна). */
     val errors: Map<Field, String> by lazy { validate() }
@@ -115,6 +117,7 @@ data class RuleDraft(
             weekendShift = shift,
             title = title.trim(),
             note = note.trim(),
+            reserve = reserve,
         )
     }
 
@@ -165,6 +168,7 @@ data class RuleDraft(
                 lastAmount = rule.lastAmount?.let { AmountInput.display(AmountInput.of(it)) } ?: "",
                 shift = rule.weekendShift,
                 note = rule.note,
+                reserve = rule.reserve,
             )
         }
     }

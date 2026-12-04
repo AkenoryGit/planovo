@@ -39,7 +39,7 @@ import androidx.room.RoomDatabaseConstructor
         RecordMetaEntity::class,
         SyncStateEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @ConstructedBy(PlanovoDatabaseConstructor::class)
@@ -52,7 +52,7 @@ abstract class PlanovoDatabase : RoomDatabase() {
         const val NAME = "planovo.db"
 
         /** Текущая версия схемы — та же, что в аннотации @Database. */
-        const val VERSION = 6
+        const val VERSION = 7
 
         /** Таблицы бюджета — за ними следит поток данных бюджета (журнал — не бюджет, за ним не следит). */
         val TABLES = arrayOf(
@@ -106,5 +106,10 @@ object SchemaChanges {
         "ALTER TABLE `debts` ADD COLUMN `issued` TEXT DEFAULT NULL",
         "ALTER TABLE `debts` ADD COLUMN `months` INTEGER DEFAULT NULL",
         "ALTER TABLE `debts` ADD COLUMN `payment` INTEGER DEFAULT NULL",
+    )
+
+    /** 6 → 7 (0.14.2): «Запас» у регулярной. У прежних — выключен. */
+    val TO_7 = listOf(
+        "ALTER TABLE `rules` ADD COLUMN `reserve` INTEGER NOT NULL DEFAULT 0",
     )
 }

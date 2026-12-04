@@ -21,5 +21,12 @@ private object Migration5To6 : Migration(5, 6) {
     }
 }
 
+/** 6 → 7 (0.14.2): «Запас» у регулярной. */
+private object Migration6To7 : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        SchemaChanges.TO_7.forEach { connection.execSQL(it) }
+    }
+}
+
 /** Переходы iPhone: 4 → 5… */
-val PlanovoDatabase.Companion.IOS_MIGRATIONS: Array<Migration> get() = arrayOf(Migration4To5, Migration5To6)
+val PlanovoDatabase.Companion.IOS_MIGRATIONS: Array<Migration> get() = arrayOf(Migration4To5, Migration5To6, Migration6To7)

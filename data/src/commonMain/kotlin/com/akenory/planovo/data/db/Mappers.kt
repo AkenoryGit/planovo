@@ -207,6 +207,7 @@ private fun RuleEntity.toRule(): Rule {
         weekendShift = Codes.shift(weekendShift),
         title = title,
         note = note,
+        reserve = reserve,
     )
 }
 
@@ -242,6 +243,7 @@ internal fun Rule.toEntity(now: Long): RuleEntity {
         weekendShift = Codes.code(weekendShift),
         title = title,
         note = note,
+        reserve = reserve,
         createdAt = now,
         updatedAt = now,
     )

@@ -103,6 +103,8 @@ data class RuleEntity(
     val note: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Запас на непредвиденное (схема 7): прошедшие дни без отметки не считаются. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val reserve: Boolean = false,
 )
 
 /** Исключение вхождения: ключ — правило и номинальная дата по расписанию. */

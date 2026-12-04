@@ -260,6 +260,7 @@ fun OperationCardContent(
                         }
                     }
                 }
+                if (rule?.reserve == true) InfoRow("Запас", "не потратили — исчезнет после этого дня")
                 op.plannedAmount?.takeIf { it != op.amount }?.let { InfoRow("По плану", it.format(withKopecks = true)) }
                 op.purchaseId?.let { id -> budget.purchases.firstOrNull { it.id == id } }?.let { p ->
                     InfoRow("Покупка", "${p.title} · «План» → «Покупки»")

@@ -240,6 +240,7 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
     // Одна строка под названием — как часто; остальное — в редакторе регулярной.
     val details = buildList {
         add(Words.schedule(rule))
+        if (rule.reserve) add("запас")
         if (r.upcoming) add("с ${Words.date(rule.start)}")
         if (r.finished) rule.lastNominalDate()?.let { add("последний ${Words.date(it)}") }
     }.joinToString(" · ")

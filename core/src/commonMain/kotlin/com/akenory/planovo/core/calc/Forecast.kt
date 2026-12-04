@@ -146,6 +146,8 @@ class Forecast(
             val kind = budget.kindOf(rule.categoryId)
             for (occ in rule.occurrences(horizonEnd, editsByRule[rule.id].orEmpty(), calendar)) {
                 if (occ.date > horizonEnd) continue
+                // Запас: прошедший день без отметки «прошло» — не потратили, деньги остались.
+                if (rule.reserve && occ.date < today && occ.status != OpStatus.FACT) continue
                 result += Operation(
                     date = occ.date,
                     amount = occ.amount,

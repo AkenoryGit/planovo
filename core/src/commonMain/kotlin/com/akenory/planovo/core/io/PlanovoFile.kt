@@ -222,6 +222,7 @@ internal data class RuleDto(
     val weekendShift: String = "none",
     val title: String = "",
     val note: String = "",
+    val reserve: Boolean = false,
 )
 
 @Serializable
@@ -468,6 +469,7 @@ internal fun RuleDto.toModel(): Rule {
         weekendShift = shift(weekendShift),
         title = title,
         note = note,
+        reserve = reserve,
     )
 }
 
@@ -483,6 +485,7 @@ internal fun Rule.toDto() = RuleDto(
     weekendShift = weekendShift.code(),
     title = title,
     note = note,
+    reserve = reserve,
 )
 
 internal fun EditDto.toModel(): OccurrenceEdit {

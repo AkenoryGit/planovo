@@ -109,6 +109,11 @@ data class Rule(
     val weekendShift: WeekendShift = WeekendShift.NONE,
     val title: String = "",
     val note: String = "",
+    /**
+     * Запас (04.12): деньги, отложенные на непредвиденное. В прогнозе — на сегодня и вперёд; прошедший день без
+     * отметки «прошло» исчезает сам (не потратили — деньги остались). Сами траты — разовыми, своей суммой.
+     */
+    val reserve: Boolean = false,
 ) {
     init {
         val e = end

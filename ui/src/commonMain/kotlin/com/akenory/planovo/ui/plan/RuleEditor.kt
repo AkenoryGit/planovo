@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import com.akenory.planovo.core.edit.setStatus
 import kotlinx.datetime.minus
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -237,6 +240,8 @@ fun RuleEditor(draft: RuleDraft, forecast: Forecast, editor: Editor) {
                 }
             }
 
+            if (!draft.income) ReserveRow(draft.reserve) { on -> edit { it.copy(reserve = on) } }
+
             WriteField(
                 value = draft.note,
                 onValueChange = { v -> edit { it.copy(note = v) } },
@@ -398,6 +403,56 @@ fun RuleEditor(draft: RuleDraft, forecast: Forecast, editor: Editor) {
             ),
             onDismiss = { askDelete = false },
         )
+    }
+}
+
+/**
+ * «Запас на непредвиденное» (04.12): переключатель и одна строка; что это и зачем — по «Что это?» (глубже, чтобы
+ * не перегружать форму).
+ */
+@Composable
+private fun ReserveRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val n = LocalNotebook.current
+    var more by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Запас на непредвиденное", style = MaterialTheme.typography.bodyLarge)
+                Text("не потратили — день исчезнет сам", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+            }
+            Switch(checked = checked, onCheckedChange = null)
+        }
+        Text(
+            if (more) "Скрыть" else "Что это?",
+            style = MaterialTheme.typography.labelLarge,
+            color = n.ink,
+            modifier = Modifier.clickable(onClickLabel = if (more) "скрыть пояснение" else "показать пояснение") { more = !more }
+                .heightIn(min = 40.dp).padding(vertical = 10.dp),
+        )
+        if (more) {
+            Sticky(Modifier.fillMaxWidth(), fill = n.highlight) {
+                Text("Запас — деньги, которые вы заранее держите на случай: лекарства, ремонт, подарок, штраф.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Прогноз считает их потраченными на каждый день впереди — так видно, сколько остаётся на самом деле, " +
+                        "и «Самый низкий» не обманывает.",
+                    style = MaterialTheme.typography.bodySmall, color = n.pencil,
+                )
+                Text(
+                    "Если день прошёл и вы ничего не отметили — запас за этот день исчезает сам: деньги остались у вас. " +
+                        "Удалять его каждый день не нужно.",
+                    style = MaterialTheme.typography.bodySmall, color = n.pencil,
+                )
+                Text(
+                    "Случилась непредвиденная трата — запишите её обычной тратой своей суммой. Захотите откладывать больше — " +
+                        "поменяйте сумму запаса.",
+                    style = MaterialTheme.typography.bodySmall, color = n.pencil,
+                )
+            }
+        }
     }
 }
 

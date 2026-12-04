@@ -14,6 +14,7 @@ import com.akenory.planovo.core.edit.reachRank
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
 import com.akenory.planovo.core.edit.takeFromCushion
+import com.akenory.planovo.core.edit.updateRule
 import com.akenory.planovo.core.model.Cushion
 import com.akenory.planovo.core.model.CushionReason
 import com.akenory.planovo.core.model.DebtKind
@@ -26,6 +27,7 @@ import com.akenory.planovo.data.db.MIGRATION_2_3
 import com.akenory.planovo.data.db.MIGRATION_3_4
 import com.akenory.planovo.data.db.MIGRATION_4_5
 import com.akenory.planovo.data.db.MIGRATION_5_6
+import com.akenory.planovo.data.db.MIGRATION_6_7
 import com.akenory.planovo.data.db.PlanovoDatabase
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -270,6 +272,46 @@ class MigrationTest {
             assertEquals(CushionReason.HEALTH, after.cushionMoves.single().reason)
             assertEquals(12, after.debts.single().months)
             assertEquals(Money.rub(70_000), after.cushionOn(day))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migration6to7AddsReserve() {
+        // Версия 0.14 (схема 6): регулярная — после перехода «Запас» выключен, включается и сохраняется.
+        helper.createDatabase(dbName, 6).apply {
+            execSQL(
+                "INSERT INTO account (id, startDate, startBalance, creditLimit, horizonMonths, minimum, largeOperation, createdAt, updatedAt, cushion, cushionDate) " +
+                    "VALUES (1, '2026-10-05', 1000000, 0, 24, 2000000, 500000, 1, 1, 0, NULL)",
+            )
+            execSQL("INSERT INTO sections (id, name, kind, sortOrder, createdAt, updatedAt) VALUES (2, 'Повседневные', 'expense', 1, 1, 1)")
+            execSQL(
+                "INSERT INTO categories (id, sectionId, name, parentId, icon, color, sortOrder, archived, createdAt, updatedAt) " +
+                    "VALUES (104, 2, 'Непредвиденное', NULL, NULL, NULL, 0, 0, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO rules (id, categoryId, amount, scheduleType, scheduleDay, scheduleWeekdays, scheduleEvery, scheduleMonth, start, " +
+                    "endDate, endCount, lastAmount, weekendShift, title, note, createdAt, updatedAt) " +
+                    "VALUES (5, 104, 50000, 'daily', NULL, NULL, NULL, NULL, '2026-10-05', NULL, NULL, NULL, 'none', '', '', 1, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 7, true, PlanovoDatabase.MIGRATION_6_7).close()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.databaseBuilder(context, PlanovoDatabase::class.java, dbName)
+            .addMigrations(*PlanovoDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repository = BudgetRepository(db)
+            val budget = assertNotNull(runBlocking { repository.load() })
+            val rule = budget.rules.single()
+            assertEquals(false, rule.reserve)
+            runBlocking { repository.apply(budget.updateRule(rule, rule.copy(reserve = true), rule.start)) }
+            val after = assertNotNull(runBlocking { repository.load() })
+            assertTrue(after.rules.all { it.reserve })
         } finally {
             db.close()
         }
