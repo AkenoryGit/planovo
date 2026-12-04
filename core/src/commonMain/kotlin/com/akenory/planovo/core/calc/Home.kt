@@ -47,9 +47,12 @@ fun Budget.dayOrder(): Comparator<Operation> = compareBy<Operation>(
     { it.sourceId },
 )
 
-/** Операции дня [date] в порядке для экрана. */
+/**
+ * Операции дня [date] в порядке для экрана. Пропущенных и удалённых «только этот раз» здесь нет (решение 04.12):
+ * трата либо есть, либо её нет — зачёркнутых строк в ленте не держим. Вернуть такой раз — в «Плане».
+ */
 fun Forecast.dayOperations(date: LocalDate): List<Operation> =
-    operationsOn(date).sortedWith(budget.dayOrder())
+    operationsOn(date).filter { it.status != OpStatus.SKIPPED }.sortedWith(budget.dayOrder())
 
 /** Длинный день, свёрнутый для ленты: [visible] видны, [hidden] — строкой «ещё 3 · −1 574». */
 data class CollapsedDay(val visible: List<Operation>, val hidden: List<Operation>) {

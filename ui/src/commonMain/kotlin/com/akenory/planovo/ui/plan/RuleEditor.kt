@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import com.akenory.planovo.core.edit.setStatus
+import kotlinx.datetime.minus
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -302,6 +305,26 @@ fun RuleEditor(draft: RuleDraft, forecast: Forecast, editor: Editor) {
                 enabled = draft.isValid,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Сохранить") }
+
+            // Удалённые «только этот раз» и пропущенные в ленте не видны (решение 04.12) — вернуть их можно здесь.
+            val removed = remember(forecast, draft.ruleId) {
+                val id = draft.ruleId
+                if (id == null) emptyList() else forecast.operations.filter {
+                    it.source == com.akenory.planovo.core.calc.OperationSource.RULE && it.sourceId == id &&
+                        it.status == com.akenory.planovo.core.model.OpStatus.SKIPPED && it.date >= today.minus(60, kotlinx.datetime.DateTimeUnit.DAY)
+                }
+            }
+            if (removed.isNotEmpty()) {
+                Label("Удалённые разы")
+                removed.forEach { op ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Words.dayMonth(op.date, withYear = op.date.year != today.year), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        OutlineButton(onClick = {
+                            editor.apply("Вернули ${Words.short(op.date)}", op.date) { setStatus(op, com.akenory.planovo.core.model.OpStatus.PLAN) }
+                        }) { Text("Вернуть") }
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
     }

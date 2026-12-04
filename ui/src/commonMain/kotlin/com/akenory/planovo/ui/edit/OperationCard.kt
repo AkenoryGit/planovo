@@ -403,7 +403,7 @@ fun OperationCardContent(
             text = "Прошлые разы останутся в истории.",
             thisText = "Только этот раз",
             allText = "Этот и все следующие",
-            onThis = { ask = null; done("Пропущено", op.date) { setStatus(op, OpStatus.SKIPPED) } },
+            onThis = { ask = null; done("Удалено", op.date) { setStatus(op, OpStatus.SKIPPED) } },
             onAll = { ask = null; done("Регулярная удалена с ${Words.short(op.date)}", op.date) { delete(op) } },
             onDismiss = { ask = null },
         )
