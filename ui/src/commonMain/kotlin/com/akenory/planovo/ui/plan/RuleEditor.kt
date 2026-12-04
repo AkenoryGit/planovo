@@ -435,14 +435,14 @@ private fun MonthPicker(month: Int, modifier: Modifier, onPick: (Int) -> Unit) {
         OutlineButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(MONTHS[month - 1], fontWeight = FontWeight.Normal)
         }
-        // Меню — листочек с рамкой чернилами, как диалоги.
+        // Меню — плитка с тонкой рамкой.
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            shape = RoundedCornerShape(4.dp),
+            shape = RoundedCornerShape(16.dp),
             containerColor = LocalNotebook.current.sheet,
             tonalElevation = 0.dp,
-            border = BorderStroke(1.5.dp, LocalNotebook.current.ink),
+            border = BorderStroke(1.dp, LocalNotebook.current.border),
         ) {
             MONTHS.forEachIndexed { i, name ->
                 DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPick(i + 1) })

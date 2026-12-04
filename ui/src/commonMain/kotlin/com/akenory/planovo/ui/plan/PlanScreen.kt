@@ -48,6 +48,7 @@ import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.sheetText
+import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.edit.Editor
 import com.akenory.planovo.ui.theme.HandText
@@ -137,7 +138,7 @@ private fun PlanList(
     }
 }
 
-/** «Регулярные»: разделы заголовками Caveat с «≈ в месяц», строки на бумаге, «Завершённые» — ссылкой. */
+/** «Регулярные»: разделы плитками с «≈ в месяц», «Завершённые» — ссылкой. */
 @Composable
 private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> Unit, selectedId: Long?) {
     val budget = forecast.budget
@@ -154,15 +155,18 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
         }
         plan.sections.filter { it.rules.isNotEmpty() }.forEach { s ->
             val income = s.section.kind == SectionKind.INCOME
-            SectionTitle(s.section.name, Modifier.padding(top = 8.dp)) {
-                Text(
-                    "≈ ${moneyText(s.monthly)} в месяц",
-                    style = MoneyText.caption,
-                    color = if (income) LocalSemanticColors.current.good else n.pencil,
-                )
-            }
-            s.rules.forEach { r ->
-                RuleRow(budget, r, income, selected = r.rule.id == selectedId) { onOpen(r.rule) }
+            // «Графит»: раздел — плитка, сверху название и «≈ в месяц».
+            Sticky(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                SectionTitle(s.section.name) {
+                    Text(
+                        "≈ ${moneyText(s.monthly)} в месяц",
+                        style = MoneyText.caption,
+                        color = if (income) LocalSemanticColors.current.good else n.pencil,
+                    )
+                }
+                s.rules.forEach { r ->
+                    RuleRow(budget, r, income, selected = r.rule.id == selectedId) { onOpen(r.rule) }
+                }
             }
         }
         if (plan.finished.isNotEmpty()) {
@@ -213,14 +217,14 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(4.dp)) else Modifier)
+            .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(16.dp)) else Modifier)
             .clickable(onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CategoryBadge(budget, rule.categoryId, size = 32.dp)
+        CategoryBadge(budget, rule.categoryId, size = 40.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 title,

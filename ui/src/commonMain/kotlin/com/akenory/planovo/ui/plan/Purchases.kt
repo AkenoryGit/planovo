@@ -3,7 +3,6 @@
 package com.akenory.planovo.ui.plan
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,8 +122,11 @@ fun PurchasesContent(forecast: Forecast, editor: Editor, selectedId: Long? = nul
                 color = n.pencil,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
+            // «Графит»: каждая покупка — плиткой: ответ «можно с …» виден сразу.
             list.active.forEach { item ->
-                PurchaseRow(budget, item, forecast.today, selected = item.purchase.id == selectedId) { editor.openPurchase(item.purchase) }
+                Sticky(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    PurchaseRow(budget, item, forecast.today, selected = item.purchase.id == selectedId) { editor.openPurchase(item.purchase) }
+                }
             }
         }
         if (list.done.isNotEmpty()) {
@@ -152,14 +154,14 @@ private fun PurchaseRow(budget: Budget, item: PurchaseItem, today: LocalDate, se
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(4.dp)) else Modifier)
+            .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(16.dp)) else Modifier)
             .clickable(onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CategoryBadge(budget, p.categoryId, size = 32.dp)
+        CategoryBadge(budget, p.categoryId, size = 40.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Метка приоритета — рядом с названием, а если не влезает (длинное название, крупный шрифт) — строкой ниже.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -183,7 +185,7 @@ private fun PurchaseRow(budget: Budget, item: PurchaseItem, today: LocalDate, se
     }
 }
 
-/** Приоритет словом цветным «маркером» в тонкой рамке (без красного — он только для «ниже лимитов»). */
+/** Приоритет словом на цветной «таблетке» (без красного — он только для «ниже лимитов»). */
 @Composable
 fun PriorityLabel(priority: Int) {
     val palette = LocalSemanticColors.current.categories
@@ -193,15 +195,14 @@ fun PriorityLabel(priority: Int) {
         3 -> palette[2]
         else -> palette[6]
     }
-    val shape = RoundedCornerShape(2.dp)
+    val shape = RoundedCornerShape(50)
     Text(
         priorityTitle(priority),
         style = MaterialTheme.typography.labelMedium,
         color = color,
         modifier = Modifier
             .background(color.copy(alpha = 0.16f), shape)
-            .border(1.dp, color.copy(alpha = 0.6f), shape)
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -274,7 +275,7 @@ fun PurchaseEditorContent(draft: PurchaseDraft, forecast: Forecast, editor: Edit
                 Text(
                     if (original == null) "Новая покупка" else "Покупка",
                     style = MaterialTheme.typography.titleLarge,
-                    color = n.ink,
+                    color = n.text,
                     modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                 )
             }

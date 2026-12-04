@@ -88,7 +88,7 @@ fun marginDate(date: LocalDate): String = "${date.dayOfMonth}.${date.monthNumber
 private const val MARGIN_SCALE_MAX = 1.2f
 
 /**
- * Строка листа: слева — поля (48 dp) с пометкой [margin], текст — с 60 dp, справа — 16 dp.
+ * Строка: слева — колонка (48 dp) с пометкой [margin], текст — с 56 dp (без пометки — с 16 dp), справа — 16 dp.
  * На правой странице разворота ([LocalMarginRight]) — наоборот: поля и пометка справа.
  * Пометка выравнивается по [marginAlignment] относительно высоты строки.
  */
@@ -107,8 +107,10 @@ fun MarginRow(
         },
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val start = (if (right) Sheet.End else Sheet.TextStart).roundToPx()
-        val end = (if (right) Sheet.TextStart else Sheet.End).roundToPx()
+        // «Графит»: колонка пометки (48 dp) — только у строк с пометкой, иначе текст от края с отступом 16 dp.
+        val noteColumn = if (margin != null) (Sheet.Margin + 8.dp).roundToPx() else Sheet.TextStart.roundToPx()
+        val start = if (right) Sheet.End.roundToPx() else noteColumn
+        val end = if (right) noteColumn else Sheet.End.roundToPx()
         val marginWidth = Sheet.Margin.roundToPx()
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth.coerceAtLeast(start + end)
         val text = measurables[1].measure(
