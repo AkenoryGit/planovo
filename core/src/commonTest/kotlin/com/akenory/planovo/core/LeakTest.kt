@@ -12,6 +12,7 @@ import com.akenory.planovo.core.calc.path
 import com.akenory.planovo.core.edit.apply
 import com.akenory.planovo.core.edit.setCushion
 import com.akenory.planovo.core.edit.takeFromCushion
+import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.Category
 import com.akenory.planovo.core.model.CushionReason
 import com.akenory.planovo.core.model.OneOff
@@ -28,10 +29,10 @@ class LeakTest {
     private val CAFE = 30L
     private val SHOP = 31L
 
-    private fun spends(cat: Long, from: Long, amount: Money, count: Int) =
+    private fun spends(cat: Long, from: Long, amount: Money, count: Int): List<OneOff> =
         (0 until count).map { i -> OneOff(from + i, d("2026-07-25").plusDays(i * 7), amount, cat, OpStatus.FACT) }
 
-    private val base = TestData.budget("2026-06-01", rub(200_000)).let { b ->
+    private val base: Budget = TestData.budget("2026-06-01", rub(200_000)).let { b ->
         b.copy(
             path = com.akenory.planovo.core.model.PathState(cushionOne = rub(100_000), cushionThree = rub(1_100_000)),
             categories = b.categories + Category(CAFE, 2, "Кафе") + Category(SHOP, 2, "Продукты"),
@@ -44,9 +45,8 @@ class LeakTest {
         )
     }
 
-    private val budget = base.apply(base.setCushion(rub(100_000), d("2026-07-01"))).let { b ->
-        b.apply(b.takeFromCushion(rub(71_000), d("2026-10-01"), CushionReason.BREAKDOWN))
-    }
+    private val withCushion: Budget = base.apply(base.setCushion(rub(100_000), d("2026-07-01")))
+    private val budget: Budget = withCushion.apply(withCushion.takeFromCushion(rub(71_000), d("2026-10-01"), CushionReason.BREAKDOWN))
 
     @Test
     fun cafeSpeedsUpReturningTheCushion() {
