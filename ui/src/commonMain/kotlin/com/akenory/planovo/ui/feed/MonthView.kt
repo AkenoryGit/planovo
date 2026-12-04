@@ -178,7 +178,7 @@ private fun MonthGrid(
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, GRID_FONT_MAX))) {
     // Сетка — правее красной линии полей.
-    Column(Modifier.fillMaxWidth().padding(start = Sheet.Margin + 6.dp, end = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = Sheet.End, end = 8.dp)) {
         Row(Modifier.fillMaxWidth().height(WEEKDAY_ROW), verticalAlignment = Alignment.CenterVertically) {
             Words.WEEKDAYS_SHORT.forEachIndexed { i, name ->
                 Text(

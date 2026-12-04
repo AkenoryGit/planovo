@@ -261,7 +261,7 @@ fun FeedScreen(
 @Composable
 private fun SelectionBar(count: Int, onClose: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
     Sticky(
-        Modifier.fillMaxWidth().padding(start = Sheet.Margin + 6.dp, end = Sheet.End, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = Sheet.End, end = Sheet.End, top = 8.dp, bottom = 8.dp),
         fill = LocalNotebook.current.highlight,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -534,12 +534,13 @@ private fun FeedDayRow(
             .clickable(onClick = onClick)
             .alpha(if (day.date < today) 0.62f else 1f),
     ) {
-        MarginRow(
-            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
-            margin = if (largeFont()) null else { { DayNumber(day.date) } },
-        ) {
+        // «Графит»: число дня — в строке заголовка, операции — во всю ширину плитки.
+        MarginRow(modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)) {
             Column {
-                DayHeader(day.date, today, day.totals)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!largeFont()) DayNumber(day.date)
+                    Box(Modifier.weight(1f)) { DayHeader(day.date, today, day.totals) }
+                }
                 day.holiday?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = 1)
                 }
@@ -556,7 +557,6 @@ private fun FeedDayRow(
                     MoreLink(
                         if (expanded) "свернуть" else "ещё ${c.hidden.size} · ${moneyText(c.hiddenEffect, showPlus = true)}",
                         onClick = onToggle,
-                        modifier = Modifier.padding(start = 48.dp),
                     )
                 }
                 DayTotal(day, budget)
@@ -584,9 +584,12 @@ fun DayPanel(day: FeedDay?, budget: Budget, today: LocalDate, modifier: Modifier
 @Composable
 fun DayDetails(day: FeedDay, budget: Budget, today: LocalDate, actions: OpActions? = null, modifier: Modifier = Modifier) {
     val n = LocalNotebook.current
-    MarginRow(modifier = modifier, margin = if (largeFont()) null else { { DayNumber(day.date) } }) {
+    MarginRow(modifier = modifier) {
         Column {
-            DayHeader(day.date, today, day.totals)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!largeFont()) DayNumber(day.date)
+                Box(Modifier.weight(1f)) { DayHeader(day.date, today, day.totals) }
+            }
             Text(Words.dayMonth(day.date, withYear = day.date.year != today.year), style = MaterialTheme.typography.bodySmall, color = n.pencil)
             day.holiday?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil) }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {

@@ -88,9 +88,8 @@ fun marginDate(date: LocalDate): String = "${date.dayOfMonth}.${date.monthNumber
 private const val MARGIN_SCALE_MAX = 1.2f
 
 /**
- * Строка: слева — колонка (48 dp) с пометкой [margin], текст — с 56 dp (без пометки — с 16 dp), справа — 16 dp.
- * На правой странице разворота ([LocalMarginRight]) — наоборот: поля и пометка справа.
- * Пометка выравнивается по [marginAlignment] относительно высоты строки.
+ * Строка экрана («Графит»: полей нет): отступы 16 dp по бокам; пометка [margin] (кнопка «назад», число дня) —
+ * в той же строке перед содержимым и по своей ширине, без пустой колонки.
  */
 @Composable
 fun MarginRow(
@@ -99,36 +98,19 @@ fun MarginRow(
     marginAlignment: Alignment.Vertical = Alignment.Top,
     content: @Composable () -> Unit,
 ) {
-    val right = LocalMarginRight.current
-    Layout(
-        content = {
-            Box(contentAlignment = Alignment.Center) { margin?.invoke() }
-            Box { content() }
-        },
-        modifier = modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        // «Графит»: колонка пометки (48 dp) — только у строк с пометкой, иначе текст от края с отступом 16 dp.
-        val noteColumn = if (margin != null) (Sheet.Margin + 8.dp).roundToPx() else Sheet.TextStart.roundToPx()
-        val start = if (right) Sheet.End.roundToPx() else noteColumn
-        val end = if (right) noteColumn else Sheet.End.roundToPx()
-        val marginWidth = Sheet.Margin.roundToPx()
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth.coerceAtLeast(start + end)
-        val text = measurables[1].measure(
-            Constraints(minWidth = 0, maxWidth = (width - start - end).coerceAtLeast(0), minHeight = 0, maxHeight = constraints.maxHeight),
-        )
-        val note = measurables[0].measure(Constraints(minWidth = marginWidth, maxWidth = marginWidth, minHeight = 0, maxHeight = constraints.maxHeight))
-        val height = maxOf(text.height, note.height, constraints.minHeight)
-        layout(width, height) {
-            text.place(start, 0)
-            note.place(if (right) width - marginWidth else 0, marginAlignment.align(note.height, height))
-        }
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Sheet.End),
+        verticalAlignment = marginAlignment,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (margin != null) Box(contentAlignment = Alignment.Center) { margin() }
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 
 /**
- * Строка с короткой пометкой на полях — датой «9.10» или словом — красной ручкой.
- * [spoken] — как пометку читает TalkBack (null — украшение, не читается: то же сказано в строке).
- * При шрифте от 150 % поля пустые, а пометка встаёт строкой над содержимым (ТЗ дизайна 9).
+ * Строка с короткой пометкой — датой «9.10» или словом: пометка мелким серым над содержимым (колонки полей нет,
+ * текст строки — во всю ширину). [spoken] — как пометку читает TalkBack (null — украшение, не читается).
  */
 @Composable
 fun MarginRow(
@@ -138,15 +120,9 @@ fun MarginRow(
     color: Color = LocalNotebook.current.pencil,
     content: @Composable () -> Unit,
 ) {
-    val inline = largeFont()
     val noteModifier = if (spoken == null) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = spoken }
-    MarginRow(
-        modifier = modifier,
-        margin = if (note == null || inline) null else {
-            { MarginNote(note, color, noteModifier.padding(top = 12.dp)) }
-        },
-    ) {
-        if (note != null && inline) {
+    MarginRow(modifier = modifier) {
+        if (note != null) {
             Column {
                 MarginNote(note, color, noteModifier, textAlign = TextAlign.Start)
                 content()
