@@ -28,6 +28,7 @@ import com.akenory.planovo.ui.components.MarkerProgress
 import com.akenory.planovo.ui.components.MoreLink
 import com.akenory.planovo.ui.components.SectionTitle
 import com.akenory.planovo.ui.components.Sticky
+import com.akenory.planovo.ui.components.categoryColor
 import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.theme.HandText
@@ -56,7 +57,7 @@ fun MonthResultsContent(
     results.debtsPaid?.takeIf { it > Money.ZERO }?.let { paid ->
         Sticky(Modifier.fillMaxWidth(), border = semantic.good) {
             Text("Долги стали меньше на", style = MaterialTheme.typography.bodyLarge, color = semantic.good)
-            Amount(paid, MoneyText.big, color = semantic.good)
+            Amount(paid, MoneyText.hero, color = semantic.good)
         }
     }
 
@@ -90,7 +91,7 @@ fun MonthResultsContent(
 
     // Куда ушло больше всего — полосы от самой большой статьи.
     if (results.top.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth()) {
+        Sticky(Modifier.fillMaxWidth()) {
             SectionTitle("Куда ушло больше всего")
             val max = results.top.first().amount.kopecks.coerceAtLeast(1L)
             val hide = LocalHideAmounts.current
@@ -109,7 +110,7 @@ fun MonthResultsContent(
                     }
                     MarkerProgress(
                         t.amount.kopecks.toFloat() / max,
-                        n.ink,
+                        categoryColor(budget, t.categoryId),
                         description = "$name: " + if (hide) "скрыто" else Spoken.money(t.amount),
                         modifier = Modifier.height(6.dp),
                     )
@@ -119,7 +120,7 @@ fun MonthResultsContent(
     }
 
     // Одна идея на следующий месяц.
-    Sticky(Modifier.fillMaxWidth(), border = n.ink) {
+    Sticky(Modifier.fillMaxWidth(), fill = n.highlight) {
         Text(
             "Одна идея на ${Words.monthName(results.month.plusMonths(1).month)}",
             style = HandText.note.hand(),

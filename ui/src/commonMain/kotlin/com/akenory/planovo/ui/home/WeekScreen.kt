@@ -24,6 +24,7 @@ import com.akenory.planovo.ui.components.MarginRow
 import com.akenory.planovo.ui.components.OperationRow
 import com.akenory.planovo.ui.components.OutlineButton
 import com.akenory.planovo.ui.components.SectionTitle
+import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.TotalRow
 import com.akenory.planovo.ui.components.dayTitle
 import com.akenory.planovo.ui.components.hand
@@ -61,7 +62,7 @@ fun WeekContent(
             Text(
                 "Всё отмечено — сверьте остаток с банком, и неделя закрыта.",
                 style = HandText.note.hand(),
-                color = n.pencil,
+                color = LocalSemanticColors.current.good,
                 modifier = Modifier.padding(vertical = 12.dp),
             )
         }
@@ -100,7 +101,7 @@ fun WeekContent(
 
     // ——— Повседневное за неделю ———
     if (week.everydayPlan > Money.ZERO || week.everydaySpent > Money.ZERO) {
-        Column(Modifier.sheetText()) {
+        Sticky(Modifier.sheetText().fillMaxWidth().padding(top = 12.dp)) {
             SectionTitle("Повседневное за неделю")
             Row2("По плану", week.everydayPlan)
             Row2("Потрачено", week.everydaySpent)
@@ -109,7 +110,7 @@ fun WeekContent(
     }
 
     // ——— Сверка с банком ———
-    Column(Modifier.sheetText()) {
+    Sticky(Modifier.sheetText().fillMaxWidth().padding(top = 12.dp)) {
         SectionTitle("Сверка с банком")
         val check = week.lastCheck
         Hint(
@@ -138,7 +139,7 @@ private fun Days(ops: List<Operation>, forecast: Forecast, onMark: ((Operation) 
         MarginRow(note = marginDate(date), spoken = Words.dayMonth(date), modifier = Modifier.padding(top = 4.dp)) {
             Column {
                 Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(dayTitle(date, today), style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.ink)
+                    Text(dayTitle(date, today), style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.text)
                 }
                 dayOps.forEach { op ->
                     OperationRow(
