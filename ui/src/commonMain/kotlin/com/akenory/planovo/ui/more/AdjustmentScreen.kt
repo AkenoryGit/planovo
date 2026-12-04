@@ -99,7 +99,7 @@ fun AdjustmentContent(forecast: Forecast, draft: AdjustmentDraft?, editor: Edito
             color = n.pencil,
         )
         if (editing) {
-            Text("Правка сверки от ${Words.date(d.date)}", style = MaterialTheme.typography.titleMedium, color = n.ink)
+            Text("Правка сверки от ${Words.date(d.date)}", style = MaterialTheme.typography.titleMedium, color = n.text)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

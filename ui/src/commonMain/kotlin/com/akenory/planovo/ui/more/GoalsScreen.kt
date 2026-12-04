@@ -247,7 +247,7 @@ private fun DebtsBlock(forecast: Forecast, goals: Goals, editor: Editor) {
             val plans = goals.debts.filter { it.debt.kind == kind }
             val suggestions = goals.suggestions.filter { it.kind == kind }
             if (plans.isEmpty() && suggestions.isEmpty()) continue
-            Text(title, style = MaterialTheme.typography.titleSmall, color = n.ink, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() })
+            Text(title, style = MaterialTheme.typography.titleSmall, color = n.text, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() })
             plans.filter { !it.closed }.forEach { DebtRow(budget, it, goals.today) { editor.openDebt(budget, it.debt.categoryId) } }
             suggestions.forEach { s ->
                 SuggestionRow(budget, s.category.id, s.category.name, s.next?.let { "платёж ${moneyText(it.amount)} · ${Words.short(it.date)}" }) {
@@ -351,7 +351,7 @@ private fun SuggestionRow(budget: Budget, categoryId: Long, name: String, next: 
             Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 "впишите остаток",
-                style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
+                style = MaterialTheme.typography.labelLarge,
                 color = n.ink,
             )
             next?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil) }
@@ -535,7 +535,7 @@ private fun LadderBlock(goals: Goals) {
             color = if (state == LevelState.LATER) n.pencil else markColor,
             modifier = Modifier
                 .padding(vertical = 2.dp)
-                .then(if (state == LevelState.NOW) Modifier.background(n.highlight, RoundedCornerShape(4.dp)) else Modifier)
+                .then(if (state == LevelState.NOW) Modifier.background(n.highlight, RoundedCornerShape(16.dp)) else Modifier)
                 .clearAndSetSemantics {
                     contentDescription = listOfNotNull("Уровень $number", title, goal, mark, extra).joinToString(". ")
                 },
@@ -585,7 +585,7 @@ fun DebtEditorContent(draft: DebtDraft, forecast: Forecast, editor: Editor) {
     Column(Modifier.fillMaxWidth().paper(rememberPaper(scroll)).verticalScroll(scroll).padding(bottom = 24.dp)) {
         MarginRow(modifier = Modifier.padding(top = 4.dp)) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                Text(category.name, style = MaterialTheme.typography.titleLarge, color = n.ink, modifier = Modifier.semantics { heading() })
+                Text(category.name, style = MaterialTheme.typography.titleLarge, color = n.text, modifier = Modifier.semantics { heading() })
                 Text(if (draft.existing) "Сверка с банком" else "Остаток долга", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
             }
         }

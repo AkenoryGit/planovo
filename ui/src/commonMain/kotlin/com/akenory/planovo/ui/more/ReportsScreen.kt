@@ -492,7 +492,7 @@ fun CategoryMonthContent(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CategoryBadge(budget, categoryId, size = 40.dp)
                 Column {
-                    Text(budget.category(categoryId).name, style = MaterialTheme.typography.titleLarge, color = n.ink, modifier = Modifier.semantics { heading() })
+                    Text(budget.category(categoryId).name, style = MaterialTheme.typography.titleLarge, color = n.text, modifier = Modifier.semantics { heading() })
                     Text(Words.month(month), style = MaterialTheme.typography.bodyMedium, color = n.pencil)
                 }
             }

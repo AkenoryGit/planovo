@@ -99,8 +99,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -217,7 +215,7 @@ private fun SectionBlock(budget: Budget, section: Section, editor: Editor, onAsk
                     DropdownMenu(
                         expanded = menu,
                         onDismissRequest = { menu = false },
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(16.dp),
                         containerColor = n.sheet,
                         tonalElevation = 0.dp,
                         border = BorderStroke(1.5.dp, n.ink),
@@ -254,7 +252,7 @@ private fun SectionBlock(budget: Budget, section: Section, editor: Editor, onAsk
                         .onSizeChanged { heights[id] = it.height }
                         .zIndex(if (isDragged) 1f else 0f)
                         .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                        .then(if (isDragged) Modifier.background(n.highlight, RoundedCornerShape(4.dp)) else Modifier),
+                        .then(if (isDragged) Modifier.background(n.highlight, RoundedCornerShape(16.dp)) else Modifier),
                 ) {
                     CategoryRow(
                         budget, c, indent = false,
@@ -444,7 +442,7 @@ private fun ReorderDialog(budget: Budget, items: List<Category>, onDismiss: () -
                                 .height(56.dp)
                                 .zIndex(if (isDragged) 1f else 0f)
                                 .graphicsLayer { translationY = if (isDragged) offset else 0f }
-                                .background(if (isDragged) LocalNotebook.current.highlight else Color.Transparent, RoundedCornerShape(4.dp)),
+                                .background(if (isDragged) LocalNotebook.current.highlight else Color.Transparent, RoundedCornerShape(16.dp)),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -536,7 +534,7 @@ fun CategoryEditorContent(draft: CategoryDraft, budget: Budget, editor: Editor) 
                 Text(
                     if (isTop) "Статья" else "Подкатегория · ${budget.category(c.parentId!!).name}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = n.ink,
+                    color = n.text,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(budget.section(c.sectionId).name, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
@@ -573,7 +571,7 @@ fun CategoryEditorContent(draft: CategoryDraft, budget: Budget, editor: Editor) 
             palette.forEachIndexed { i, color ->
                 val argb = color.toArgb().toLong() and 0xFFFFFFFFL
                 Cell(selected = draft.color == argb, label = "цвет ${i + 1}", onClick = { edit { it.copy(color = argb) } }) {
-                    Box(Modifier.size(24.dp).background(color, RoundedCornerShape(2.dp)))
+                    Box(Modifier.size(24.dp).background(color, RoundedCornerShape(8.dp)))
                 }
             }
         }
@@ -588,7 +586,7 @@ fun CategoryEditorContent(draft: CategoryDraft, budget: Budget, editor: Editor) 
 
         if (isTop) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Подкатегории", style = MaterialTheme.typography.titleLarge, color = n.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                Text("Подкатегории", style = MaterialTheme.typography.titleLarge, color = n.text, modifier = Modifier.weight(1f).semantics { heading() })
                 if (subs.size > 1) PenButton(onClick = { ask = SheetAsk.REORDER_SUBS }) { Text("Порядок") }
                 PenButton(onClick = { ask = SheetAsk.NEW_SUB }) { Text("Добавить") }
             }
@@ -667,38 +665,22 @@ fun CategoryEditorContent(draft: CategoryDraft, budget: Budget, editor: Editor) 
     }
 }
 
-/** Сетка клеток 48 dp, разлинованная карандашом, как клетка тетради: значки и цвета статьи. */
+/** Сетка клеток 48 dp без линий («Графит»): значки и цвета статьи. */
 @Composable
 private fun CellGrid(content: @Composable () -> Unit) {
-    val line = LocalNotebook.current.pencil.copy(alpha = 0.35f)
-    FlowRow(
-        Modifier.drawBehind {
-            // Верх и левый край сетки; правые и нижние края рисует каждая клетка.
-            val w = 1.dp.toPx()
-            val cell = CELL.toPx()
-            val full = (size.width / cell).toInt() * cell
-            drawLine(line, Offset(0f, w / 2f), Offset(full, w / 2f), w)
-            drawLine(line, Offset(w / 2f, 0f), Offset(w / 2f, size.height), w)
-        },
-    ) { content() }
+    FlowRow { content() }
 }
 
 private val CELL = 48.dp
 
-/** Клетка выбора: значок или цвет; выбранное обведено овалом от руки чернилами, TalkBack — «выбрано». */
+/** Клетка выбора: значок или цвет; выбранное — на подложке цвета акцента, TalkBack — «выбрано». */
 @Composable
 private fun Cell(selected: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val n = LocalNotebook.current
-    val line = n.pencil.copy(alpha = 0.35f)
     val seed = label.hashCode()
     Box(
         Modifier
             .size(CELL)
-            .drawBehind {
-                val w = 1.dp.toPx()
-                drawLine(line, Offset(size.width - w / 2f, 0f), Offset(size.width - w / 2f, size.height), w)
-                drawLine(line, Offset(0f, size.height - w / 2f), Offset(size.width, size.height - w / 2f), w)
-            }
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .selectedWords(selected)
             .semantics { contentDescription = label },

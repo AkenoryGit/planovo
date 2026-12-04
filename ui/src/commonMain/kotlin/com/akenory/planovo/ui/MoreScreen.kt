@@ -1,5 +1,8 @@
 package com.akenory.planovo.ui
 
+import androidx.compose.ui.draw.clip
+import com.akenory.planovo.ui.components.PlanovoIcons
+import com.akenory.planovo.ui.components.Sticky
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,16 +15,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -40,8 +39,8 @@ import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.MoneyText
 
 /**
- * «Ещё» как оглавление тетради (ТЗ дизайна 7): пункт · пунктир · стрелка, под ним пояснение карандашом;
- * «Данные» и «Резервная копия» — разделы с заголовками Caveat. [selected] — раздел, открытый на правой
+ * «Ещё» («Графит»): меню плиткой — пункт, пояснение серым, шеврон; «Данные», «Резервная копия» и
+ * «О приложении» — свои плитки. [selected] — раздел, открытый на правой
  * странице разворота Fold (пункт выделен).
  */
 @Composable
@@ -77,7 +76,7 @@ fun MoreScreen(
     val s = budget.stats
     val n = LocalNotebook.current
 
-    Column {
+    Sticky(Modifier.fillMaxWidth()) {
         if (onOpenGoals != null) {
             TocItem("Цели", goalsHint ?: "Когда закроются кредиты, подушка, копилки и лестница уровней", selected == MorePage.GOALS, onOpenGoals)
         }
@@ -102,7 +101,7 @@ fun MoreScreen(
         }
     }
 
-    Column {
+    Sticky(Modifier.fillMaxWidth()) {
         SectionTitle("Данные")
         DataLine("На старте, ${Fmt.date(s.startDate)}", s.startBalance.format(), money = true)
         DataLine("Лимиты кредиток", budget.account.creditLimit.format(), money = true)
@@ -112,7 +111,7 @@ fun MoreScreen(
         DataLine("Последняя сверка с банком", s.lastAdjustment?.let { Fmt.date(it) } ?: "не было")
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Sticky(Modifier.fillMaxWidth()) {
         SectionTitle("Резервная копия")
         Text(
             "Файл со всеми данными — в память телефона или в облако (${if (files.iPhone) "iCloud Drive" else "Google Диск"}, Яндекс Диск): " +
@@ -122,7 +121,7 @@ fun MoreScreen(
         )
         InkButton(onClick = files.saveCopy, modifier = Modifier.fillMaxWidth()) { Text("Сохранить копию") }
         OutlineButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Операции в CSV для Excel") }
-        Text("Загрузить из файла", style = MaterialTheme.typography.titleMedium, color = n.ink, modifier = Modifier.padding(top = 12.dp))
+        Text("Загрузить из файла", style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.padding(top = 12.dp))
         Text(
             "Файл из таблицы «Финансы по дням» или резервная копия. Сначала покажу, что в файле; " +
                 "текущие данные перед заменой сохранятся в копию ниже.",
@@ -133,7 +132,7 @@ fun MoreScreen(
     }
 
     if (copies.isNotEmpty()) {
-        Column {
+        Sticky(Modifier.fillMaxWidth()) {
             SectionTitle("Копии перед заменой")
             Text("Хранятся в приложении, последние 10.", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
             copies.forEach { copy ->
@@ -148,7 +147,7 @@ fun MoreScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Sticky(Modifier.fillMaxWidth()) {
         SectionTitle("О приложении")
         Text(
             "Planovo $version · ширина экрана $widthDp dp",
@@ -170,44 +169,29 @@ fun MoreScreen(
 }
 
 /**
- * Пункт оглавления: название чернилами · пунктир карандашом · стрелка; ниже — пояснение карандашом.
- * Выбранный (открыт справа на Fold) — цветом выделения. Пунктир и стрелка — украшение, TalkBack их не читает.
+ * Пункт меню («Графит»): название, ниже — пояснение серым, справа — шеврон. Выбранный (открыт справа на Fold) —
+ * подложкой выделения. Шеврон — украшение, TalkBack его не читает.
  */
 @Composable
 private fun TocItem(title: String, hint: String, selected: Boolean, onClick: () -> Unit) {
     val n = LocalNotebook.current
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(n.highlight, RoundedCornerShape(4.dp)) else Modifier)
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (selected) Modifier.background(n.highlight) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .selectedWords(selected)
             .heightIn(min = 64.dp)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = n.ink)
-            // Пунктир от названия до стрелки — по нижней части строки, точками через 6 dp.
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(20.dp)
-                    .padding(horizontal = 6.dp)
-                    .drawBehind {
-                        val step = 6.dp.toPx()
-                        val r = 1.dp.toPx()
-                        val y = size.height * 0.72f
-                        var x = r
-                        while (x < size.width - r) {
-                            drawCircle(n.pencil, r, Offset(x, y))
-                            x += step
-                        }
-                    },
-            )
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = n.ink, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = n.text)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 2.dp))
         }
-        Text(hint, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 2.dp, end = 26.dp))
+        Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
 }
 
