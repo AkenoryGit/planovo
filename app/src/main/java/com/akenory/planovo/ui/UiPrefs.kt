@@ -58,6 +58,8 @@ class UiPrefs(context: Context) : PrefsStore {
     override fun setResultsSeen(month: String) = prefs.edit().putString(RESULTS_SEEN, month).apply()
     override fun setOwnAccounts(keys: Set<String>) = prefs.edit().putStringSet(OWN_ACCOUNTS, keys).apply()
     override fun setAdviceHidden(entries: Set<String>) = prefs.edit().putStringSet(ADVICE_HIDDEN, entries).apply()
+    override fun importDraft(): String? = prefs.getString(IMPORT_DRAFT, null)
+    override fun setImportDraft(text: String?) = prefs.edit().putString(IMPORT_DRAFT, text).apply()
     override fun setReminder(kind: ReminderKind, on: Boolean) = prefs.edit().putBoolean(REMINDER_ON + kind.name, on).apply()
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = prefs.edit().putInt(REMINDER_TIME + kind.name, minutes).apply()
     fun setBackupFolder(uri: String?) = prefs.edit().putString(BACKUP_FOLDER, uri).apply()
@@ -94,5 +96,6 @@ class UiPrefs(context: Context) : PrefsStore {
         const val RESULTS_SEEN = "month_results_seen"
         const val OWN_ACCOUNTS = "statement_own_accounts"
         const val ADVICE_HIDDEN = "advice_hidden"
+        const val IMPORT_DRAFT = "statement_draft"
     }
 }

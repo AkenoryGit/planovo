@@ -75,6 +75,10 @@ interface PrefsStore {
     fun setResultsSeen(month: String)
     fun setOwnAccounts(keys: Set<String>)
     fun setAdviceHidden(entries: Set<String>)
+
+    /** Незаконченный разбор выписки (текст [com.akenory.planovo.core.statement.ImportDraft]); null — нет. */
+    fun importDraft(): String? = null
+    fun setImportDraft(text: String?) {}
 }
 
 /**
@@ -120,6 +124,8 @@ class PlanovoModel(
         .map { f -> if (f == null) AppState.Empty else ready(f) }
         // Новый прогноз — виджеты и «Угроза» (ТЗ 8).
         .onEach { if (it is AppState.Ready) effects.onForecast(it.forecast) }
+        // Сохранённый разбор выписки ждал данных бюджета — пересчитать.
+        .onEach { if (it is AppState.Ready) statements.refresh() }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), AppState.Loading)
 
@@ -238,13 +244,15 @@ class PlanovoModel(
     override val statements = StatementImport(
         scope = scope,
         load = { repository.load() },
-        today = { (state.value as? AppState.Ready)?.today },
+        today = { (state.value as? AppState.Ready)?.today ?: today.value },
         ownAccounts = { prefs.device().ownAccounts },
         setOwnAccounts = { keys ->
             prefs.setOwnAccounts(keys)
             refreshDevice()
         },
         editor = editor,
+        saved = prefs.importDraft(),
+        save = prefs::setImportDraft,
     )
 
     private val _hideAmounts = MutableStateFlow(prefs.hideAmounts)

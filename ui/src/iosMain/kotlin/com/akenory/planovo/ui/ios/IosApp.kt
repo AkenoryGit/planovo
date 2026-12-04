@@ -478,6 +478,8 @@ internal class IosPrefs : PrefsStore {
     override fun setResultsSeen(month: String) = d.setObject(month, RESULTS_SEEN)
     override fun setOwnAccounts(keys: Set<String>) = d.setObject(keys.joinToString("\n"), OWN_ACCOUNTS)
     override fun setAdviceHidden(entries: Set<String>) = d.setObject(entries.joinToString("\n"), ADVICE_HIDDEN)
+    override fun importDraft(): String? = d.stringForKey(IMPORT_DRAFT)
+    override fun setImportDraft(text: String?) = if (text == null) d.removeObjectForKey(IMPORT_DRAFT) else d.setObject(text, IMPORT_DRAFT)
     override fun setReminder(kind: ReminderKind, on: Boolean) = d.setBool(on, REMINDER_ON + kind.name)
     override fun setReminderTime(kind: ReminderKind, minutes: Int) = d.setInteger(minutes.toLong(), REMINDER_TIME + kind.name)
 
@@ -496,6 +498,7 @@ internal class IosPrefs : PrefsStore {
         const val RESULTS_SEEN = "monthResultsSeen"
         const val OWN_ACCOUNTS = "statementOwnAccounts"
         const val ADVICE_HIDDEN = "adviceHidden"
+        const val IMPORT_DRAFT = "statementDraft"
         const val REMINDER_ON = "reminderOn_"
         const val REMINDER_TIME = "reminderTime_"
         const val BACKUP_FOLDER = "backupFolder"

@@ -170,8 +170,9 @@ fun HomeScreen(
                 forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
             } else {
                 // «Графит»: одна главная сумма, под ней — короткие плитки; пояснения — по касанию, на своих экранах.
-                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
+                // Сверху — свой ранг и путь (04.12, Дмитрий): кто я, куда иду и сколько шагов до следующего.
                 path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
+                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)

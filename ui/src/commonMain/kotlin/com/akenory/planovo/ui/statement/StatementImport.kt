@@ -3,6 +3,7 @@ package com.akenory.planovo.ui.statement
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.statement.BankNotice
 import com.akenory.planovo.core.statement.ImportAnswer
+import com.akenory.planovo.core.statement.ImportDraft
 import com.akenory.planovo.core.statement.ImportReview
 import com.akenory.planovo.core.statement.Reconcile
 import com.akenory.planovo.core.statement.Statement
@@ -50,10 +51,36 @@ class StatementImport(
     private val ownAccounts: () -> Set<String>,
     private val setOwnAccounts: (Set<String>) -> Unit,
     private val editor: Editor,
+    /** Незаконченный разбор с прошлого запуска ([ImportDraft]) и куда его сохранять (null — разбора нет). */
+    saved: String? = null,
+    private val save: (String?) -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val statements = ArrayList<Statement>()
     private val _state = MutableStateFlow<ImportUi?>(null)
+
+    init {
+        // Разбор пережил выгрузку приложения из памяти: выписки и ответы — на месте, «ждут вас» — на главной.
+        saved?.let(ImportDraft::decode)?.let { (list, answers) ->
+            if (list.isNotEmpty()) {
+                statements += list
+                _state.value = ImportUi(answers = answers, reading = true)
+                scope.launch { mutex.withLock { recount(null) } }
+            }
+        }
+    }
+
+    /** Состояние разбора изменилось — сохранить (выписки и ответы). */
+    private fun persist() {
+        val answers = _state.value?.answers.orEmpty()
+        save(if (statements.isEmpty()) null else ImportDraft.encode(statements.toList(), answers))
+    }
+
+    /** Пересчитать разбор, когда данные бюджета готовы (после запуска сохранённый разбор ждёт их). */
+    fun refresh() {
+        if (statements.isEmpty() || _state.value?.review != null) return
+        scope.launch { mutex.withLock { recount(_state.value?.error) } }
+    }
 
     /** null — разбора нет. */
     val state: StateFlow<ImportUi?> = _state.asStateFlow()
@@ -115,6 +142,7 @@ class StatementImport(
 
     fun answer(id: Int, answer: ImportAnswer?) {
         _state.update { s -> s?.copy(answers = if (answer == null) s.answers - id else s.answers + (id to answer)) }
+        persist()
     }
 
     /** «Мой счёт»: перевод не трата, и этот телефон запомнит его для следующих выписок. */
@@ -143,6 +171,7 @@ class StatementImport(
     fun close() {
         statements.clear()
         _state.value = null
+        save(null)
     }
 
     private suspend fun recount(error: String?) {
@@ -162,5 +191,6 @@ class StatementImport(
                 reading = false,
             )
         }
+        persist()
     }
 }
