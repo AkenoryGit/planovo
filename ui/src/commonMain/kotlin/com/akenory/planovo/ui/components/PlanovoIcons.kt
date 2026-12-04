@@ -54,4 +54,10 @@ object PlanovoIcons {
     val Flag: ImageVector by lazy { icon("Flag", "M14.4,6L14,4H5v17h2v-7h5.6l0.4,2h7V6z") }
 
     val DragHandle: ImageVector by lazy { icon("DragHandle", "M20,9H4v2h16V9zM4,15h16v-2H4V15z") }
+
+    /** Рост — «лучше, чем месяц назад». */
+    val TrendingUp: ImageVector by lazy { icon("TrendingUp", "M16,6l2.29,2.29l-4.88,4.88l-4,-4L2,16.59L3.41,18l6,-6l4,4l6.3,-6.29L22,12V6z") }
+
+    /** Стрелка «дальше» в строке-входе. */
+    val Chevron: ImageVector by lazy { icon("Chevron", "M10,6L8.59,7.41L13.17,12l-4.58,4.59L10,18l6,-6z") }
 }

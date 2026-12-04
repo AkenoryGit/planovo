@@ -313,8 +313,8 @@ class AccessibilityTest {
         show {
             HomeScreen(budget = budget, home = f.home(), wide = false, hideAmounts = false, onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f)
         }
-        // 2 150 ₽ в день — словами, одним узлом с подписью «На повседневное».
-        val nodes = compose.onAllNodes(hasText("На повседневное", substring = true)).fetchSemanticsNodes()
+        // 2 150 ₽ на сегодня — словами, одним узлом с подписью «Можно тратить сегодня».
+        val nodes = compose.onAllNodes(hasText("Можно тратить сегодня", substring = true)).fetchSemanticsNodes()
         assertEquals(1, nodes.size)
         val said = (nodes.single().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
             nodes.single().config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")

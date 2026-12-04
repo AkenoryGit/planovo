@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -68,8 +72,9 @@ private fun Caption(text: String, color: Color = LocalNotebook.current.pencil, m
 }
 
 /**
- * «Деньги» (доска «Главная — новая»): одним листочком — «На картах сейчас» и лучше ли, чем месяц назад; сумма на день;
- * трудный день с действием (или «трудных дней впереди нет»). Касание суммы — сверка с банком.
+ * Главная «Графита» (этап 22, холст «Графит», доска «Главная»): плитка «Можно тратить сегодня» с полосой
+ * «потрачено», строка «лучше, чем месяц назад», две плитки — «На картах» (касание — сверка с банком) и самый
+ * низкий день впереди; трудный день — отдельной плиткой с действием.
  */
 @Composable
 internal fun MoneyCard(
@@ -79,64 +84,113 @@ internal fun MoneyCard(
     onOpenDate: (kotlinx.datetime.LocalDate) -> Unit,
     onOpenOp: (Operation) -> Unit,
 ) {
+    Column(Modifier.fillMaxWidth().semantics { paneTitle = "Деньги" }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        home.daily?.let { DailyHero(it) }
+        home.change?.let { ChangeLine(it) }
+        MoneyTiles(budget, home, onAdjust, onOpenDate)
+        home.hardDay?.let { hard ->
+            val semantic = LocalSemanticColors.current
+            Sticky(Modifier.fillMaxWidth(), border = if (hard.critical) semantic.critical else semantic.warning) {
+                HardDayRow(budget, home, onOpenDate, onOpenOp)
+            }
+        }
+    }
+}
+
+/**
+ * «Можно тратить сегодня» — крупно; под суммой полоса «сколько из дневного уже потрачено» и «до дохода N дней».
+ * Потратили сегодня больше — «сегодня уже больше на …, завтра — …» оранжевым. План периода уже израсходован —
+ * так и пишем, без нуля крупно. TalkBack читает плитку одним узлом, суммы словами.
+ */
+@Composable
+private fun DailyHero(daily: DailyAllowance) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    val critical = home.hardDay?.critical == true
-    Sticky(
-        Modifier.fillMaxWidth().semantics { paneTitle = "Деньги" },
-        border = if (critical) semantic.critical else n.ink,
-        fill = if (critical) semantic.criticalContainer else n.sheet,
-    ) {
-        MoneyBlock(budget, home, onAdjust)
-        home.daily?.let {
-            Divider()
-            DailyRow(it)
-        }
-        Divider()
-        HardDayRow(budget, home, onOpenDate, onOpenOp)
-    }
-}
-
-/** Тонкая черта между частями листочка — линией клетки. */
-@Composable
-private fun Divider() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(LocalNotebook.current.grid))
-}
-
-/** «На картах сейчас»: крупная сумма в цвете зоны, лучше ли, чем месяц назад, и когда сверялись с банком. */
-@Composable
-private fun MoneyBlock(budget: Budget, home: Home, onAdjust: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
-        Text("На картах сейчас", style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
-        val balance = home.balance
-        if (balance != null) {
-            val zone = budget.zoneOf(balance)
-            val color = zoneColor(zone)
-            Amount(
-                balance,
-                MoneyText.hero,
-                Modifier.handUnderline(color, seed = 7, fraction = 0.94f).padding(bottom = 8.dp),
-                color = color,
-                animate = true,
+    Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text("Можно тратить сегодня", style = MaterialTheme.typography.titleSmall, color = n.pencil)
+        val until = daily.daysToIncome?.let { "до дохода ${Words.days(it)}" } ?: "до конца месяца ${Words.days(daily.daysLeft)}"
+        if (daily.overPlan) {
+            Text(
+                "План до дохода уже потрачен: больше на ${sum(daily.spentBefore - daily.plan)}",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 6.dp),
             )
-            when (zone) {
-                Zone.OK -> Unit
-                Zone.BELOW_MINIMUM -> Caption(if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума", color)
-                Zone.BELOW_LIMIT -> Caption("ниже лимитов кредиток", color)
-            }
-            home.change?.let { ChangeLine(it) }
-        } else {
-            Text("Расчёт начнётся с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
+            Caption("$until · дальше — по факту; план статей — во вкладке «План»")
+            return@Sticky
         }
-        val check = home.lastCheck
-        Caption(
-            (if (check.isAdjustment) "сверка с банком " else "сумма на старте ") +
-                "${Words.short(check.date)} · ${Words.daysAgo(check.daysAgo)}",
-        )
+        val left = if (daily.overToday) Money.ZERO else daily.todayLeft
+        Amount(left, MoneyText.hero.copy(fontSize = 44.sp, lineHeight = 52.sp), color = n.text, animate = true, modifier = Modifier.padding(top = 4.dp))
+        val spent = if (daily.perDay > Money.ZERO) (daily.spentToday.kopecks.toFloat() / daily.perDay.kopecks).coerceIn(0f, 1f) else 0f
+        Box(
+            Modifier.padding(top = 14.dp).fillMaxWidth().height(8.dp)
+                .background(n.border, RoundedCornerShape(4.dp)),
+        ) {
+            Box(
+                Modifier.fillMaxWidth(spent).height(8.dp)
+                    .background(if (daily.overToday) semantic.warning else n.ink, RoundedCornerShape(4.dp)),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)}", modifier = Modifier.weight(1f))
+            Caption(until)
+        }
+        if (daily.overToday) {
+            val tomorrow = daily.tomorrow
+            Caption(
+                "сегодня уже больше на ${sum(-daily.todayLeft)}" + (tomorrow?.let { " · завтра — ${sum(it)}" } ?: ""),
+                semantic.warning,
+            )
+        }
     }
 }
 
-/** «на 12 300 ₽ лучше, чем месяц назад» — зелёным; хуже — спокойно, карандашом (без красного). */
+/** Две плитки: «На картах» (касание — сверка с банком) и самый низкий день впереди (касание — этот день в ленте). */
+@Composable
+private fun MoneyTiles(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenDate: (kotlinx.datetime.LocalDate) -> Unit) {
+    val n = LocalNotebook.current
+    val tiles: List<@Composable (Modifier) -> Unit> = listOfNotNull(
+        { m: Modifier ->
+            Sticky(m.clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
+                Caption("На картах")
+                val balance = home.balance
+                if (balance != null) {
+                    val zone = budget.zoneOf(balance)
+                    Amount(balance, MoneyText.big, color = zoneColor(zone), animate = true)
+                    val check = home.lastCheck
+                    Caption(
+                        when (zone) {
+                            Zone.OK -> (if (check.isAdjustment) "сверка " else "старт ") + Words.daysAgo(check.daysAgo)
+                            Zone.BELOW_MINIMUM -> if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума"
+                            Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
+                        },
+                        if (zone == Zone.OK) n.pencil else zoneColor(zone),
+                    )
+                } else {
+                    Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        },
+        home.bottom?.let { bottom ->
+            { m: Modifier ->
+                Sticky(m.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(bottom.point.date) }) {
+                    Caption("Самый низкий")
+                    val zone = budget.zoneOf(bottom.point.balance)
+                    Amount(bottom.point.balance, MoneyText.big, color = zoneColor(zone), animate = true)
+                    Caption(Words.dayMonth(bottom.point.date, withYear = bottom.point.date.year != home.today.year))
+                }
+            }
+        },
+    )
+    if (com.akenory.planovo.ui.components.largeFont() || tiles.size == 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
+    } else {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+        }
+    }
+}
+
+/** «на 12 300 ₽ лучше, чем месяц назад» — зелёным со стрелкой вверх; хуже — спокойно, серым (без красного). */
 @Composable
 private fun ChangeLine(change: MonthChange) {
     val hide = LocalHideAmounts.current
@@ -148,51 +202,17 @@ private fun ChangeLine(change: MonthChange) {
         else -> "на ${sum(-total)} хуже, чем месяц назад"
     }
     val debts = if (change.debts > Money.ZERO && !hide) " · долги меньше на ${sum(change.debts)}" else ""
-    Text(
-        (if (change.better) "↗ " else "") + text + debts,
-        style = MaterialTheme.typography.bodyLarge,
-        color = if (change.better) LocalSemanticColors.current.good else LocalNotebook.current.pencil,
-    )
-}
-
-/**
- * Сумма на день: «На повседневное — 1 200 ₽ в день, до дохода 9 дней». Потратили сегодня больше — «сегодня уже
- * больше на 300 ₽, завтра — 1 150 ₽». План периода уже израсходован — так и пишем, без нуля крупно.
- */
-@Composable
-private fun DailyRow(daily: DailyAllowance) {
-    val n = LocalNotebook.current
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-        Text("На повседневное", style = MaterialTheme.typography.titleSmall, color = n.text)
-        val until = daily.daysToIncome?.let { "до дохода ${Words.days(it)}" } ?: "до конца месяца ${Words.days(daily.daysLeft)}"
-        if (daily.overPlan) {
-            Text(
-                "План до дохода уже потрачен: больше на ${sum(daily.spentBefore - daily.plan)}",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Caption("$until · дальше — по факту; план статей — во вкладке «План»")
-            return@Column
+    val color = if (change.better) LocalSemanticColors.current.good else LocalNotebook.current.pencil
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (change.better) {
+            Icon(PlanovoIcons.TrendingUp, contentDescription = null, tint = color, modifier = Modifier.size(20.dp).padding(end = 2.dp))
         }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Amount(daily.perDay, MoneyText.big, color = n.text, animate = true)
-            Text(" в день", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 2.dp))
-        }
-        Caption(until)
-        when {
-            daily.overToday -> {
-                val tomorrow = daily.tomorrow
-                Caption(
-                    "сегодня уже больше на ${sum(-daily.todayLeft)}" + (tomorrow?.let { " · завтра — ${sum(it)}" } ?: ""),
-                    LocalSemanticColors.current.warning,
-                )
-            }
-            daily.spentToday > Money.ZERO -> Caption("сегодня осталось ${sum(daily.todayLeft)}")
-        }
+        Text(text + debts, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
 /**
- * Трудный день вместо «дна» (принцип 3: проблема → действие): «Трудный день — 9 февраля. Чтобы пройти его спокойно,
+ * Трудный день (принцип 3: проблема → действие): «Трудный день — 9 февраля. Чтобы пройти его спокойно,
  * отложите по 30 000 ₽ в декабре и январе» или перенести покупку. Красным — только если не хватит даже кредиток.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -205,10 +225,7 @@ private fun HardDayRow(
 ) {
     val hard = home.hardDay
     val n = LocalNotebook.current
-    if (hard == null) {
-        val extra = home.extra?.takeIf { it.allowed }
-        Caption("Трудных дней впереди нет" + (extra?.let { " · сверх плана можно ${sum(it.amount)}" } ?: ""))
-        return
+    if (hard == null) return
     }
     val semantic = LocalSemanticColors.current
     val pen = if (hard.critical) semantic.critical else semantic.warning
@@ -265,7 +282,7 @@ internal fun ResultsNote(results: MonthResults, onOpen: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
     Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = "посмотреть итоги", onClick = onOpen), border = semantic.good) {
-        Text(results.title, style = HandText.note.hand(), color = n.ink, modifier = Modifier.semantics { heading() })
+        Text(results.title, style = HandText.section.hand(), color = n.text, modifier = Modifier.semantics { heading() })
         results.debtsPaid?.takeIf { it > Money.ZERO }?.let {
             Text("Долги стали меньше на ${sum(it)}", style = MaterialTheme.typography.bodyLarge, color = semantic.good)
         }

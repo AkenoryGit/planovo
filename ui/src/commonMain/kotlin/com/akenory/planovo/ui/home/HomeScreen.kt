@@ -69,6 +69,8 @@ import com.akenory.planovo.ui.components.PaperColumn
 import com.akenory.planovo.ui.components.ScreenTitle
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.InkIconButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.akenory.planovo.ui.components.marginDate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -157,7 +159,7 @@ fun HomeScreen(
             onToggleHide,
             onOpenMore,
         )
-        Column(Modifier.sheetText().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             update?.let { UpdateNote(it, onDownloadUpdate, onUpdateLater) }
             if (detailed) {
                 FreeMoney(budget, home, onAdjust)
@@ -179,8 +181,13 @@ fun HomeScreen(
     }
     // Правая страница (или низ листа): сегодня по плану, ближайшие 7 дней.
     val days: @Composable () -> Unit = {
-        Column(Modifier.sheetText().padding(top = if (wide) 16.dp else 8.dp)) { TodayBlock(budget, home, onOpenOp, onMarkOp) }
-        UpcomingBlock(budget, home, onOpenDate)
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(top = if (wide) 16.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TodayBlock(budget, home, onOpenOp, onMarkOp)
+            UpcomingBlock(budget, home, onOpenDate)
+        }
         Spacer(Modifier.height(96.dp)) // под кнопкой «+»
     }
     if (wide) {
@@ -197,20 +204,28 @@ fun HomeScreen(
     }
 }
 
+/** Шапка: дата мелко, «Привет, Паша!» крупно; справа — «глаз» и меню «Ещё» в серых кругах. */
 @Composable
 private fun Header(today: LocalDate, title: String, hideAmounts: Boolean, onToggleHide: () -> Unit, onOpenMore: (() -> Unit)?) {
-    ScreenTitle(
-        title,
-        subtitle = "${Words.weekday(today.dayOfWeek)}, ${Words.dayMonth(today)}",
-        note = marginDate(today),
+    val n = LocalNotebook.current
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${Words.weekday(today.dayOfWeek)}, ${Words.dayMonth(today)}".replaceFirstChar { it.uppercaseChar() },
+                style = MaterialTheme.typography.bodyMedium,
+                color = n.pencil,
+            )
+            Text(title, style = HandText.screen.hand(), color = n.text, modifier = Modifier.semantics { heading() })
+        }
         InkIconButton(
             if (hideAmounts) PlanovoIcons.VisibilityOff else PlanovoIcons.Visibility,
             contentDescription = if (hideAmounts) "Показать суммы" else "Скрыть суммы",
             onClick = onToggleHide,
         )
         if (onOpenMore != null) {
-            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
             InkIconButton(
                 androidx.compose.material.icons.Icons.Filled.Menu,
                 contentDescription = "Ещё: настройки, отчёты, семья",
@@ -340,34 +355,47 @@ private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
     }
 }
 
+/** «Сегодня»: плитка — сколько записей и сколько ждёт отметки, ниже — сами операции с кружком «прошло». */
 @Composable
 private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit, onMarkOp: (Operation) -> Unit) {
-    SectionTitle("Сегодня по плану")
-    if (home.todayOperations.isEmpty()) {
-        Text("На сегодня операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
-    } else {
-        home.todayOperations.forEach { op -> OperationRow(op, budget, onClick = { onOpenOp(op) }, onMark = { onMarkOp(op) }) }
+    val n = LocalNotebook.current
+    val ops = home.todayOperations
+    Sticky(Modifier.fillMaxWidth()) {
+        val waiting = ops.count { it.needsCheck }
+        Text(
+            if (ops.isEmpty()) "Сегодня" else "Сегодня · ${Words.plural(ops.size, "запись", "записи", "записей").let { "${ops.size} $it" }}",
+            style = MaterialTheme.typography.titleMedium,
+            color = n.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (ops.isEmpty()) {
+            Caption("на сегодня операций нет")
+        } else {
+            if (waiting > 0) Caption("$waiting ${Words.plural(waiting, "ждёт", "ждут", "ждут")} отметки «прошло»", LocalSemanticColors.current.warning)
+            Spacer(Modifier.height(4.dp))
+            ops.forEach { op -> OperationRow(op, budget, dense = true, onClick = { onOpenOp(op) }, onMark = { onMarkOp(op) }) }
+        }
     }
 }
 
-/** «Ближайшие 7 дней»: дата на полях красной ручкой, день чернилами, крупные операции строками. */
+/** «Ближайшие 7 дней»: крупные операции; слева — день мелко, справа — сумма; касание — день в ленте. */
 @Composable
 private fun UpcomingBlock(budget: Budget, home: Home, onOpenDate: (LocalDate) -> Unit) {
-    Column(Modifier.sheetText().padding(top = 8.dp)) {
-        SectionTitle("Ближайшие 7 дней")
+    val n = LocalNotebook.current
+    Sticky(Modifier.fillMaxWidth()) {
+        Text("Ближайшие 7 дней", style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
         Caption("крупные операции, от ${budget.settings.largeOperation.format()}")
         if (home.upcoming.isEmpty()) {
-            Text("Крупных операций нет", style = HandText.note.hand(), color = LocalNotebook.current.pencil, modifier = Modifier.padding(vertical = 8.dp))
+            Caption("крупных операций нет")
         }
-    }
-    home.upcoming.groupBy { it.date }.forEach { (date, lines) ->
-        MarginRow(note = marginDate(date), spoken = Words.dayMonth(date), modifier = Modifier.padding(top = 4.dp)) {
-            Column {
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(dayTitle(date, home.today), style = MaterialTheme.typography.labelLarge, color = LocalNotebook.current.ink)
-                }
-                lines.forEach { UpcomingRow(budget, it, onClick = { onOpenDate(date) }) }
-            }
+        home.upcoming.groupBy { it.date }.forEach { (date, lines) ->
+            Text(
+                dayTitle(date, home.today),
+                style = MaterialTheme.typography.labelMedium,
+                color = n.pencil,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            lines.forEach { UpcomingRow(budget, it, onClick = { onOpenDate(date) }) }
         }
     }
 }

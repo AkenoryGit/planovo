@@ -87,7 +87,7 @@ fun Amount(
     val spoken = spokenMoney(money, showPlus)
     val described = modifier.clearAndSetSemantics { contentDescription = spoken }
     val resolved = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color
-    val strikeColor = LocalSemanticColors.current.critical
+    val strikeColor = com.akenory.planovo.ui.theme.LocalNotebook.current.pencil
     val draw: @Composable (String) -> Unit = { t ->
         var shrink by remember(t, style) { mutableFloatStateOf(1f) }
         var ready by remember(t, style) { mutableStateOf(false) }
@@ -105,7 +105,7 @@ fun Amount(
                 if (r.didOverflowWidth && canShrink && shrink > MIN_SHRINK) shrink *= 0.9f else ready = true
             },
             // Пока подбирается размер — не рисуем, чтобы сумма не мигала обрезанной. Пропущенная — зачёркнута
-            // красным маркером от руки (как название).
+            // серой чертой (как название).
             modifier = Modifier
                 .drawWithContent { if (ready) drawContent() }
                 .then(if (strike) Modifier.handStrike(strikeColor, seed = t.hashCode()) { layout } else Modifier),
