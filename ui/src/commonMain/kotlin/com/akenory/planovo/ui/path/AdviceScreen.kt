@@ -124,9 +124,10 @@ private fun AdviceCard(a: Advice, actions: AdviceActions) {
                     )
                     val months = { m: Int -> "$m ${Words.plural(m, "месяц", "месяца", "месяцев")}" }
                     val earlier = a.monthsEarlier
+                    val now = a.monthsNow
                     Text(
                         "Тратить на ${moneyText(a.cut)} меньше и откладывать разницу — " +
-                            (if (earlier != null && a.monthsNow != null) "${a.goalName} через ${months(a.monthsWith)} вместо ${months(a.monthsNow)}."
+                            (if (earlier != null && now != null) "${a.goalName} через ${months(a.monthsWith)} вместо ${months(now)}."
                             else "${a.goalName} через ${months(a.monthsWith)}."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
