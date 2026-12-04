@@ -40,7 +40,7 @@ internal object WidgetArt {
     @Volatile private var caveat: Typeface? = null
 
     private fun caveat(context: Context): Typeface =
-        caveat ?: runCatching { context.resources.getFont(com.akenory.planovo.ui.R.font.caveat_bold) }.getOrDefault(Typeface.DEFAULT_BOLD).also { caveat = it }
+        caveat ?: runCatching { context.resources.getFont(com.akenory.planovo.ui.R.font.inter_semibold) }.getOrDefault(Typeface.DEFAULT_BOLD).also { caveat = it }
 
     private fun bitmap(width: Dp, height: Dp, scale: Float, draw: DrawScope.() -> Unit): Bitmap {
         val w = (width.value * scale).roundToInt().coerceAtLeast(1)

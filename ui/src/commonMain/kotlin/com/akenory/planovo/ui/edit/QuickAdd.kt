@@ -61,13 +61,9 @@ import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.PaperSheet
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
-import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.Sticky
-import com.akenory.planovo.ui.components.hand
-import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -140,7 +136,7 @@ fun QuickAddContent(
                 Modifier
                     .then(if (pinned) Modifier.weight(1f, fill = false).paper(rememberPaper(scroll)).verticalScroll(scroll) else Modifier)
                     .fillMaxWidth()
-                    .sheetText()
+                    .padding(horizontal = 20.dp)
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -230,13 +226,13 @@ fun QuickAddContent(
                 )
             }
 
-            // Закреплённый низ: своя бумага, сверху — черта карандашом (верх листа под ней прокручивается).
+            // Закреплённый низ: свой фон, сверху — тонкая черта (верх листа под ней прокручивается).
             Column(
                 Modifier
                     .fillMaxWidth()
                     .then(if (pinned) Modifier.paper(rememberStillPaper()) else Modifier)
-                    .drawBehind { drawLine(n.pencil.copy(alpha = 0.6f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
-                    .sheetText()
+                    .drawBehind { drawLine(n.grid, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+                    .padding(horizontal = 20.dp)
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -351,7 +347,7 @@ fun CategoryPickerDialog(
     }
 }
 
-/** Содержимое выбора статьи — белый листочек с рамкой чернилами; отдельно, чтобы нарисовать в снимке. */
+/** Содержимое выбора статьи — плитка; отдельно, чтобы нарисовать в снимке. */
 @Composable
 fun CategoryPickerContent(budget: Budget, kind: SectionKind, onPick: (root: Long, sub: Long?) -> Unit, modifier: Modifier = Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -361,12 +357,11 @@ fun CategoryPickerContent(budget: Budget, kind: SectionKind, onPick: (root: Long
     val n = LocalNotebook.current
     Column(
         modifier
-            .background(n.sheet, RoundedCornerShape(4.dp))
-            .border(1.5.dp, n.ink, RoundedCornerShape(4.dp))
+            .background(n.sheet, RoundedCornerShape(28.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Статья", style = MaterialTheme.typography.titleLarge, color = n.ink)
+        Text("Статья", style = MaterialTheme.typography.titleLarge, color = n.text)
         WriteField(
             value = query,
             onValueChange = { query = it },
@@ -387,8 +382,8 @@ fun CategoryPickerContent(budget: Budget, kind: SectionKind, onPick: (root: Long
                     item(key = "s${section.id}") {
                         Text(
                             section.name,
-                            style = HandText.note.hand(),
-                            color = n.text,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = n.pencil,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
