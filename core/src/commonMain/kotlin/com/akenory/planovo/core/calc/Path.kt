@@ -59,6 +59,36 @@ sealed interface PathTask {
     data class CloseDebts(val names: List<String>, val left: Money) : PathTask
 }
 
+/**
+ * Ближайшая задача на главной (04.12, Дмитрий): что делать сейчас и сколько уже сделано — [have] из [goal]
+ * (у кредитов — шагами [stepNo] из [stepTotal]). [urgent] — «сначала это»; суммы словами пишет экран (их можно скрыть).
+ */
+data class NextTask(
+    val kind: Kind,
+    val have: Money = Money.ZERO,
+    val goal: Money = Money.ZERO,
+    /** До следующего шага подушки. */
+    val stepLeft: Money? = null,
+    val stepNo: Int? = null,
+    val stepTotal: Int? = null,
+    /** Ближайшая победа на отрезке кредитов. */
+    val note: String? = null,
+    /** Ранг, к которому ведёт шаг. */
+    val rankName: String = "",
+) {
+    enum class Kind { RETURN_CUSHION, CLOSE_DEBTS, RETURN_TAKEN, CUSHION_STEP, DEBT_STEP }
+
+    val urgent: Boolean get() = kind == Kind.RETURN_CUSHION || kind == Kind.CLOSE_DEBTS || kind == Kind.RETURN_TAKEN
+
+    /** Сколько сделано, 0…1; null — без полосы. */
+    val progress: Float?
+        get() = when (kind) {
+            Kind.CLOSE_DEBTS -> null
+            Kind.DEBT_STEP -> if ((stepTotal ?: 0) == 0) 1f else ((stepNo ?: 1) - 1).toFloat() / stepTotal!!
+            else -> if (goal.kopecks <= 0) 1f else (have.kopecks.toFloat() / goal.kopecks).coerceIn(0f, 1f)
+        }
+}
+
 /** Победа: закрыт кредит, подушка сработала. [date] — когда (null — не знаем). */
 data class Victory(val title: String, val date: LocalDate?)
 
@@ -98,6 +128,7 @@ data class PathView(
     val cushion: Money,
     val norm: Money,
     val levelUp: Int?,
+    val task: NextTask? = null,
 ) {
     val name: String get() = Ranks.name(rank)
     val next: Int? get() = (rank + 1).takeIf { it <= Ranks.MAX }
@@ -172,7 +203,57 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
         if (rank > 0) add(Victory("Ранг «${Ranks.name(rank)}»", path.rankDate))
     }.sortedByDescending { it.date }
 
-    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp)
+    val task = nextTask(today, tasks, steps, focus, cushionNow, norms, target)
+    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp, task)
+}
+
+/**
+ * Ближайшая задача: сначала «старые задачи» ранга; потом — вернуть взятое из подушки (за полгода, если ещё не
+ * вернули); потом — следующий шаг к рангу (подушка или кредиты).
+ */
+private fun Budget.nextTask(
+    today: LocalDate,
+    tasks: List<PathTask>,
+    steps: PathSteps?,
+    focus: PathFocus,
+    cushionNow: Money,
+    norms: Norms,
+    target: Int,
+): NextTask? {
+    when (val t = tasks.firstOrNull()) {
+        is PathTask.ReturnCushion -> return NextTask(NextTask.Kind.RETURN_CUSHION, have = cushionNow, goal = cushionNow + t.need)
+        is PathTask.CloseDebts -> return NextTask(NextTask.Kind.CLOSE_DEBTS, goal = t.left, note = t.names.joinToString(", "))
+        null -> Unit
+    }
+    // Взяли из подушки (не «хочу купить») и ещё не вернули — это первая задача.
+    val taken = cushionMoves.filter { it.taken && it.reason != CushionReason.WANT && it.date <= today && it.date > today.plusDays(-183) }
+        .maxByOrNull { it.date }
+    if (taken != null) {
+        val before = cushionOn(taken.date.plusDays(-1))
+        if (cushionNow < before) {
+            val back = cushionNow - (before - taken.amount)
+            return NextTask(NextTask.Kind.RETURN_TAKEN, have = if (back < Money.ZERO) Money.ZERO else back, goal = taken.amount)
+        }
+    }
+    val s = steps ?: return null
+    val rankName = Ranks.name(target.coerceAtMost(Ranks.MAX))
+    return when (focus) {
+        PathFocus.CUSHION, PathFocus.BIG_CUSHION -> NextTask(
+            NextTask.Kind.CUSHION_STEP,
+            have = cushionNow,
+            goal = if (focus == PathFocus.CUSHION) norms.one else norms.three,
+            stepLeft = s.toNext.takeIf { it > Money.ZERO },
+            rankName = rankName,
+        )
+        PathFocus.DEBTS -> NextTask(
+            NextTask.Kind.DEBT_STEP,
+            stepNo = minOf(s.done + 1, s.total),
+            stepTotal = s.total,
+            note = s.nextWin,
+            rankName = rankName,
+        )
+        PathFocus.SAVINGS -> null
+    }
 }
 
 /** Сколько в месяц уходит в подушку по плану (возврат или пополнение за ближайшие 90 дней). */

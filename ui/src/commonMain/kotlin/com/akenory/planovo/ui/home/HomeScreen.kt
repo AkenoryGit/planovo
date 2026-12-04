@@ -173,6 +173,7 @@ fun HomeScreen(
                 // Сверху — свой ранг и путь (04.12, Дмитрий): кто я, куда иду и сколько шагов до следующего.
                 path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
                 MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
+                path?.task?.let { NextTaskTile(it, onOpenPath) }
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)

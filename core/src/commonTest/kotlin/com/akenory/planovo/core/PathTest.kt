@@ -24,6 +24,7 @@ import com.akenory.planovo.core.edit.reachRank
 import com.akenory.planovo.core.edit.returnPlan
 import com.akenory.planovo.core.edit.saveDebt
 import com.akenory.planovo.core.edit.setCushion
+import com.akenory.planovo.core.calc.NextTask
 import com.akenory.planovo.core.edit.suggestReturn
 import com.akenory.planovo.core.edit.takeFromCushion
 import com.akenory.planovo.core.edit.thinkFirst
@@ -177,5 +178,24 @@ class PathTest {
         assertEquals(full.path, PlanovoFile.decode(file).path)
         assertEquals(3, PlanovoFile.versionFor(full))
         assertEquals(1, PlanovoFile.versionFor(budget.copy(path = com.akenory.planovo.core.model.PathState())))
+    }
+
+    @Test
+    fun nextTaskReturnsTakenCushion() {
+        // Новичок с подушкой 100 тыс.: взяли 71 тыс. на ремонт машины — ближайшая задача «вернуть взятое».
+        val b = budget.apply(budget.setCushion(rub(100_000), today))
+        val took = b.apply(b.takeFromCushion(rub(71_000), d("2026-10-21"), CushionReason.BREAKDOWN))
+        val t = assertNotNull(took.path(d("2026-10-22")).task)
+        assertEquals(NextTask.Kind.RETURN_TAKEN, t.kind)
+        assertEquals(rub(71_000), t.goal)
+        assertEquals(0f, t.progress)
+        // Вернули 21 тыс. — задача та же, прогресс растёт.
+        val back = took.apply(took.putToCushion(rub(21_000), d("2026-10-25")))
+        val t2 = assertNotNull(back.path(d("2026-10-26")).task)
+        assertEquals(NextTask.Kind.RETURN_TAKEN, t2.kind)
+        assertEquals(rub(21_000), t2.have)
+        // Вернули всё — задача снова «шаг к рангу».
+        val all = back.apply(back.putToCushion(rub(50_000), d("2026-10-27")))
+        assertTrue(all.path(d("2026-10-28")).task?.kind != NextTask.Kind.RETURN_TAKEN)
     }
 }

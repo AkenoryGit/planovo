@@ -297,3 +297,41 @@ internal fun WeekNote(unchecked: Int, onOpen: () -> Unit) {
         Text("Разобрать неделю · $unchecked", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }
+
+/**
+ * «Ближайшая задача» (04.12, Дмитрий): что делать сейчас ради следующего ранга и сколько уже сделано — полосой.
+ * Срочное («вернуть взятое из подушки») — оранжевой меткой «Сначала это». Касание — «Путь».
+ */
+@Composable
+internal fun NextTaskTile(task: com.akenory.planovo.core.calc.NextTask, onOpen: () -> Unit) {
+    val n = LocalNotebook.current
+    val semantic = LocalSemanticColors.current
+    val K = com.akenory.planovo.core.calc.NextTask.Kind
+    val title = when (task.kind) {
+        K.RETURN_CUSHION -> "Вернуть подушку"
+        K.CLOSE_DEBTS -> "Закрыть новый кредит"
+        K.RETURN_TAKEN -> "Вернуть взятое из подушки"
+        K.CUSHION_STEP -> "Подушка до «${task.rankName}»"
+        K.DEBT_STEP -> "Кредиты до «${task.rankName}»"
+    }
+    val line = when (task.kind) {
+        K.RETURN_CUSHION -> "${sum(task.have)} из ${sum(task.goal)} · не хватает ${sum(task.goal - task.have)}"
+        K.CLOSE_DEBTS -> "осталось ${sum(task.goal)}" + (task.note?.let { " · $it" } ?: "")
+        K.RETURN_TAKEN -> "вернули ${sum(task.have)} из ${sum(task.goal)}"
+        K.CUSHION_STEP -> "${sum(task.have)} из ${sum(task.goal)}" + (task.stepLeft?.let { " · до шага ещё ${sum(it)}" } ?: "")
+        K.DEBT_STEP -> "шаг ${task.stepNo} из ${task.stepTotal}" + (task.note?.let { " · $it" } ?: "")
+    }
+    val color = if (task.urgent) semantic.warning else n.ink
+    NoticeTile(onClickLabel = "открыть путь", onClick = onOpen) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (task.urgent) "СНАЧАЛА ЭТО" else "БЛИЖАЙШАЯ ЗАДАЧА", style = MaterialTheme.typography.labelMedium, color = color)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
+            task.progress?.let { p ->
+                Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(6.dp).background(n.border, RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth(p).height(6.dp).background(color, RoundedCornerShape(3.dp)))
+                }
+            }
+            Caption(line)
+        }
+    }
+}

@@ -156,6 +156,12 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 is PathTask.CloseDebts -> Triple("Закрыть новый кредит", "осталось ${moneyText(task.left)}", actions.onLoans)
             }
             EntryTile(label = "СНАЧАЛА ЭТО", title = title, line = line, color = semantic.warning, onClick = open)
+        } else if (path.task?.kind == com.akenory.planovo.core.calc.NextTask.Kind.RETURN_TAKEN) {
+            val t = path.task!!
+            EntryTile(
+                label = "СНАЧАЛА ЭТО", title = "Вернуть взятое из подушки",
+                line = "вернули ${moneyText(t.have)} из ${moneyText(t.goal)}", color = semantic.warning, onClick = actions.onCushion,
+            )
         } else if (steps != null && next != null) {
             Sticky(Modifier.fillMaxWidth()) {
                 Text("СЛЕДУЮЩИЙ ШАГ", style = MaterialTheme.typography.labelMedium, color = n.ink)
@@ -295,8 +301,11 @@ fun CushionContent(forecast: Forecast, path: PathView, actions: CushionActions) 
                 }
             }
         val task = path.tasks.filterIsInstance<PathTask.ReturnCushion>().firstOrNull()
+        val takenBack = path.task?.takeIf { it.kind == com.akenory.planovo.core.calc.NextTask.Kind.RETURN_TAKEN }
         if (task != null) {
-            ReturnTask(forecast, path, task.need, actions)
+            ReturnTask(forecast, "Вернуть подушку", path.cushion, path.norm, task.need, actions)
+        } else if (takenBack != null) {
+            ReturnTask(forecast, "Вернуть взятое", takenBack.have, takenBack.goal, takenBack.goal - takenBack.have, actions)
         } else if (path.norm > Money.ZERO) {
             Hint("Норма ранга — ${moneyText(path.norm)}: подушка на месте.")
         }
@@ -312,22 +321,22 @@ fun CushionContent(forecast: Forecast, path: PathView, actions: CushionActions) 
 
 /** «Сначала это: вернуть подушку» — кубиками и с темпом. */
 @Composable
-private fun ReturnTask(forecast: Forecast, path: PathView, need: Money, actions: CushionActions) {
+private fun ReturnTask(forecast: Forecast, title: String, have: Money, goal: Money, need: Money, actions: CushionActions) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
     val pace = remember(forecast, need) { forecast.suggestReturn(need) }
     val planned = forecast.budget.cushionMoves.any { !it.taken && it.date > forecast.today }
     Sticky(Modifier.fillMaxWidth(), border = semantic.warning) {
         Text("СНАЧАЛА ЭТО", style = MaterialTheme.typography.labelMedium, color = semantic.warning)
-        Text("Вернуть подушку", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Amount(path.cushion, MoneyText.big)
-            Text("из ${moneyText(path.norm)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+            Amount(have, MoneyText.big)
+            Text("из ${moneyText(goal)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         }
         MarkerProgress(
-            if (path.norm.kopecks == 0L) 1f else (path.cushion.kopecks.toFloat() / path.norm.kopecks),
+            if (goal.kopecks == 0L) 1f else (have.kopecks.toFloat() / goal.kopecks).coerceIn(0f, 1f),
             n.ink,
-            "в подушке ${(path.cushion.kopecks * 100 / maxOf(1L, path.norm.kopecks))} процентов нормы",
+            "сделано ${(have.kopecks * 100 / maxOf(1L, goal.kopecks))} процентов",
             Modifier.padding(vertical = 8.dp),
         )
         when {
