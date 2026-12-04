@@ -175,7 +175,7 @@ private fun FriendRow(place: Int, c: FriendCard, actions: FriendsActions) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .background(if (c.me) n.highlight else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(12.dp))
+            .background(if (c.me) n.highlight else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,

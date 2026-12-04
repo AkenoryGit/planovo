@@ -291,6 +291,7 @@ fun Sticky(
             .background(fill, shape)
             .then(if (border.isSpecified && border != LocalNotebook.current.ink) Modifier.border(1.5.dp, border, shape) else Modifier)
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }

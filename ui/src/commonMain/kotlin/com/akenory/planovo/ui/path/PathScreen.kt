@@ -1,6 +1,7 @@
 package com.akenory.planovo.ui.path
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,13 +97,13 @@ private fun focusTitle(focus: PathFocus): Pair<String, String> = when (focus) {
 fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActions) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Ранг: значок крупно, название, следующий.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            RankBadge(path.rank, size = if (largeFont()) 72.dp else 96.dp)
-            Column(Modifier.weight(1f)) {
-                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.pencil)
-                Text(path.name, style = HandText.section.hand(), color = n.text, modifier = Modifier.semantics { heading() })
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Ранг — главная плитка: медаль крупно по центру, название, следующий.
+        Sticky(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                RankBadge(path.rank, size = if (largeFont()) 96.dp else 128.dp)
+                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.ink)
+                Text(path.name, style = HandText.screen.hand(), color = n.text, modifier = Modifier.semantics { heading() })
                 rankSince(path.rankDate, path.today)?.let { Hint(it) }
                 path.next?.let { MoreLink("следующий — «${Ranks.name(it)}»", onClick = actions.onRanks) }
             }
@@ -154,7 +155,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
         val steps = path.steps
         val next = path.next
         if (steps != null && next != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Sticky(Modifier.fillMaxWidth()) {
                 SectionTitle("До «${Ranks.name(next)}»") {
                     Text("кубик = ${moneyText(steps.size)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
                 }
@@ -175,7 +176,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
             val loans = goals.debts.filter { !it.closed && (it.debt.kind == DebtKind.LOAN || it.debt.kind == DebtKind.CARD) }
                 .sortedBy { it.payoff ?: path.today.let { d -> kotlinx.datetime.LocalDate(d.year + 100, 1, 1) } }
             if (loans.isNotEmpty()) {
-                Column {
+                Sticky(Modifier.fillMaxWidth()) {
                     SectionTitle("Победы на этой ступени")
                     loans.take(5).forEach { p ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +201,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
 
         // Победы.
         if (path.victories.isNotEmpty()) {
-            Column {
+            Sticky(Modifier.fillMaxWidth()) {
                 SectionTitle("Победы")
                 path.victories.take(6).forEach { v ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -213,14 +214,14 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
         }
 
         // Подушка и кредиты.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Sticky(Modifier.fillMaxWidth()) {
             SectionTitle("Подушка") { Amount(path.cushion, MoneyText.list) }
             Hint(if (path.norm > Money.ZERO) "Норма ранга — ${moneyText(path.norm)}." else "Подушка лежит отдельно и в «на картах» не входит.")
             TwoButtons("Кредиты", actions.onLoans, "Подушка", actions.onCushion)
         }
 
         // Лестница: пройденные, текущий, следующие.
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Sticky(Modifier.fillMaxWidth()) {
             SectionTitle("Ранги")
             val from = maxOf(0, path.rank - 1)
             val to = minOf(Ranks.MAX, path.rank + 2)
@@ -257,7 +258,7 @@ private fun RankLine(rank: Int, current: Int) {
 @Composable
 fun RanksContent(current: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Hint("С каждым рангом форма богаче, металл дороже: бумага, чернила, бронза, серебро, золото, камни. Звезда сверху — вторая ступень того же металла.")
+        Hint("С каждым рангом медаль растёт: форма богаче, металл дороже (бумага, чернила, бронза, серебро, золото, камни), звёзд сверху больше; с 6-го — свечение, с 8-го — лавры.")
         for (r in 0..Ranks.MAX) RankRow(r, current)
     }
 }
@@ -492,8 +493,8 @@ fun CushionTakeContent(forecast: Forecast, path: PathView, actions: TakeActions)
 fun LevelUpContent(rank: Int, nextStep: Money?, onForward: () -> Unit, onShare: () -> Unit) {
     val n = LocalNotebook.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("РАНГ $rank ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelLarge, color = n.pencil)
-        RankBadge(rank, size = if (largeFont()) 140.dp else 176.dp)
+        Text("РАНГ $rank ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelLarge, color = n.ink)
+        RankBadge(rank, size = if (largeFont()) 160.dp else 208.dp)
         Text("Новый ранг!", style = HandText.screen.hand(), color = n.text, textAlign = TextAlign.Center)
         Text(Ranks.name(rank), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(RankMetal.MEANING[rank] + ".", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
@@ -519,14 +520,14 @@ fun LevelUpContent(rank: Int, nextStep: Money?, onForward: () -> Unit, onShare: 
 }
 
 /**
- * Картинка «Поделиться» (без сумм): значок, «Паша и Аня теперь — Хозяин бюджета», ранг. Рисуется в тетради и
+ * Картинка «Поделиться» (без сумм): значок, «Паша и Аня теперь — Хозяин бюджета», ранг. Рисуется плиткой и
  * отправляется системным «Поделиться».
  */
 @Composable
 fun ShareCard(rank: Int, who: String?, modifier: Modifier = Modifier) {
     val n = LocalNotebook.current
     Column(
-        modifier.fillMaxWidth().background(n.paper).padding(24.dp),
+        modifier.fillMaxWidth().background(n.paper).padding(24.dp).background(n.sheet, RoundedCornerShape(28.dp)).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

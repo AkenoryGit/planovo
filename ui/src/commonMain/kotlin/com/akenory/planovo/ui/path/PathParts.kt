@@ -123,12 +123,13 @@ fun rankSince(date: LocalDate?, today: LocalDate): String? {
 @Composable
 fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, modifier: Modifier = Modifier, onOpenFriends: (() -> Unit)? = null) {
     val n = LocalNotebook.current
-    val onInk = n.onInk
+    // «Графит»: плитка; акцент — подпись ранга и шаги лаймом, текст — обычный.
+    val onInk = n.text
     Column(
         modifier
             .fillMaxWidth()
-            .background(n.ink, RoundedCornerShape(12.dp))
-            .padding(14.dp)
+            .background(n.sheet, RoundedCornerShape(24.dp))
+            .padding(16.dp)
             .semantics { paneTitle = "Ваш ранг" },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -139,18 +140,18 @@ fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, mo
         ) {
             RankBadge(path.rank, size = if (largeFont()) 64.dp else 80.dp)
             Column(Modifier.weight(1f)) {
-                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = onInk.copy(alpha = 0.75f))
+                Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.ink)
                 Text(path.name, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = onInk, modifier = Modifier.semantics { heading() })
-                rankSince(path.rankDate, path.today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = onInk.copy(alpha = 0.85f)) }
+                rankSince(path.rankDate, path.today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil) }
             }
         }
         val next = path.next
         if (path.levelUp != null) {
-            Text("Условия ранга «${Ranks.name(path.levelUp!!)}» выполнены!", style = HandText.note.hand(), color = onInk)
+            Text("Условия ранга «${Ranks.name(path.levelUp!!)}» выполнены!", style = HandText.note.hand(), color = n.ink)
         } else if (next != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 path.stepLine?.let { Text(it.replaceFirstChar { c -> c.uppercaseChar() }, style = MaterialTheme.typography.titleSmall, color = onInk) }
-                path.steps?.takeIf { !path.paused }?.let { StepCubes(it, onInk, cell = 14.dp, empty = onInk) }
+                path.steps?.takeIf { !path.paused }?.let { StepCubes(it, n.ink, cell = 14.dp, empty = n.pencil) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RankBadge(next, size = 36.dp, locked = true, describe = false)
                     val win = path.steps?.nextWin
@@ -159,29 +160,22 @@ fun RankCard(path: PathView, onOpenPath: () -> Unit, onOpenRanks: () -> Unit, mo
                         win != null -> "Следующий значок — ${RankMetal.name(next)}. Ближайшая победа ${win.replaceFirst(":", " —")}."
                         else -> "Следующий значок — ${RankMetal.name(next)}: ${Ranks.CONDITIONS[next]}."
                     }
-                    Text(text, style = MaterialTheme.typography.bodySmall, color = onInk.copy(alpha = 0.9f), modifier = Modifier.weight(1f))
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.weight(1f))
                 }
             }
         }
         if (path.levelUp != null) {
-            InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.fillMaxWidth()) { Text("Отпраздновать") }
+            InkButton(onClick = onOpenPath, modifier = Modifier.fillMaxWidth()) { Text("Отпраздновать") }
         } else if (onOpenFriends != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.weight(1f)) { Text("Мой путь") }
-                InkButton(onClick = onOpenFriends, colors = inverseButton(), modifier = Modifier.weight(1f)) { Text("Друзья") }
+                InkButton(onClick = onOpenPath, modifier = Modifier.weight(1f)) { Text("Мой путь") }
+                OutlineButton(onClick = onOpenFriends, modifier = Modifier.weight(1f)) { Text("Друзья") }
             }
         } else {
-            InkButton(onClick = onOpenPath, colors = inverseButton(), modifier = Modifier.fillMaxWidth()) { Text("Мой путь") }
+            InkButton(onClick = onOpenPath, modifier = Modifier.fillMaxWidth()) { Text("Мой путь") }
         }
     }
 }
-
-/** Кнопка на чернильной карточке: заливка бумагой, текст чернилами. */
-@Composable
-private fun inverseButton() = androidx.compose.material3.ButtonDefaults.buttonColors(
-    containerColor = LocalNotebook.current.onInk,
-    contentColor = LocalNotebook.current.ink,
-)
 
 /** «Сначала — вернуть в подушку 30 000 ₽» — что закрыть, чтобы рост продолжился. */
 @Composable
@@ -199,7 +193,8 @@ fun RankRow(rank: Int, current: Int, modifier: Modifier = Modifier) {
     val got = rank <= current
     Sticky(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        border = if (here) n.ink else n.grid,
+        // Рамка цветом акцента — «вы здесь» (ровно `ink` плитка не рисует: так звали рамку «Тетради»).
+        border = if (here) n.ink.copy(alpha = 0.99f) else Color.Unspecified,
         fill = if (here) n.highlight else n.sheet,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
