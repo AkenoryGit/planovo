@@ -12,9 +12,9 @@ import androidx.compose.ui.platform.LocalDensity
 val LocalPaperGrid = staticCompositionLocalOf { true }
 
 /**
- * Тема «Тетрадь» (ТЗ дизайна): днём — белая бумага и синие чернила, ночью — тёмно-синяя бумага
- * и светлые чернила. Динамические цвета Android (под обои) не используем: тетрадь всегда сине-белая.
- * Цвета — [Palette], шрифты — [Fonts], [MoneyText], [HandText]; [grid] — рисовать ли клетку.
+ * Тема «Графит» (этап 22): днём — светло-серый фон и белые плитки, ночью — графит; один яркий цвет — салатовый.
+ * Динамические цвета Android (под обои) не используем. Цвета — [Palette], шрифты — [Fonts], [MoneyText],
+ * [HandText]; [grid] — настройка «клетки» от «Тетради», в «Графите» не рисуется (уберём в 22.10).
  */
 @Composable
 fun PlanovoTheme(dark: Boolean = isSystemInDarkTheme(), grid: Boolean = true, content: @Composable () -> Unit) {

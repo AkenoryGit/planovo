@@ -355,7 +355,7 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
             color = n.pencil,
         )
         Text(
-            "Шрифты: Caveat, Golos Text, JetBrains Mono — SIL Open Font License 1.1.",
+            "Шрифты: Inter, Space Grotesk — SIL Open Font License 1.1.",
             style = MaterialTheme.typography.bodyMedium,
             color = n.pencil,
         )

@@ -8,30 +8,37 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Цвета тетради (ТЗ дизайна, раздел 3): бумага, клетка, поля и ручки.
- * Клетка и поля — украшение и нарочно бледные; весь текст — не ниже 4,5 : 1 к бумаге и листочку
- * (проверяет `ThemeContrastTest`). В экранах цвета напрямую не задаём — только отсюда и из схемы Material.
+ * Цвета «Графита» (этап 22, `docs/decisions.md` → «Дизайн «Графит»»): фон, плитки, один яркий салатовый.
+ * Имена полей остались от «Тетради» (уберём в 22.10): paper — фон, sheet — плитка, highlight — вторая плитка
+ * и выбранное, ink — салатовый для текста и значков, accent — салатовая заливка. Весь текст — не ниже 4,5 : 1
+ * к фону и плиткам (проверяет `ThemeContrastTest`). В экранах цвета напрямую не задаём — только отсюда.
  */
 @Immutable
 data class NotebookColors(
     /** Фон экранов. */
     val paper: Color,
-    /** Листочек, поле ввода, шторка поверх бумаги. */
+    /** Плитка, поле ввода, шторка. */
     val sheet: Color,
-    /** Линии клетки. */
+    /** Тонкие линии между строками. */
     val grid: Color,
-    /** Красная линия полей — бледная, не путать с тревожным красным. */
+    /** Было — красная линия полей; в «Графите» её нет (прозрачная). */
     val margin: Color,
-    /** Синие чернила: заголовки, выбранное, кнопки. */
+    /** Салатовый для текста и значков: выбранное, «прошло», ссылки. */
     val ink: Color,
     /** Обычный текст. */
     val text: Color,
-    /** «Карандаш»: подписи и второстепенное. */
+    /** Второстепенный текст и подписи. */
     val pencil: Color,
-    /** Выделение маркером: сегодня, выбранный день, выбранные строки. */
+    /** Вторая плитка (внутри плитки), выбранная строка, сегодня. */
     val highlight: Color,
-    /** Текст на заливке чернилами (основная кнопка, выбранный чип). */
+    /** Текст на заливке [ink]. */
     val onInk: Color,
+    /** Салатовая заливка — главная кнопка, «прошло», малый виджет; одинакова в обеих темах. */
+    val accent: Color = Color(0xFFC6F36B),
+    /** Текст на [accent]. */
+    val onAccent: Color = Color(0xFF121410),
+    /** Рамки, пустые полосы прогресса, контур отметки «план». */
+    val border: Color,
 )
 
 /**
@@ -64,7 +71,7 @@ object Palette {
         Color(0xFF2A7596), Color(0xFF667236), Color(0xFF8E5537), Color(0xFF5F6675),
     )
 
-    /** Тот же оттенок, светлее: контраст к тёмной бумаге ≈ 5,5 : 1. */
+    /** Тот же оттенок, светлее: контраст к тёмному фону ≥ 3 : 1. */
     private val CategoryPencilsDark = listOf(
         Color(0xFF6991CB), Color(0xFF399D98), Color(0xFF689C41), Color(0xFFAD8B22),
         Color(0xFFD17838), Color(0xFFC6788A), Color(0xFFAB7EC4), Color(0xFF8588D3),
@@ -72,58 +79,60 @@ object Palette {
     )
 
     val LightNotebook = NotebookColors(
-        paper = Color(0xFFFCFCFA),
+        paper = Color(0xFFF1F2EE),
         sheet = Color(0xFFFFFFFF),
-        grid = Color(0xFFDCE6F4),
-        margin = Color(0xFFE9A3A3),
-        ink = Color(0xFF1D3C8F),
-        text = Color(0xFF1F2430),
-        pencil = Color(0xFF5D6475),
-        highlight = Color(0xFFEAF0FB),
+        grid = Color(0xFFE2E4DE),
+        margin = Color.Transparent,
+        ink = Color(0xFF3D6A00),
+        text = Color(0xFF121410),
+        pencil = Color(0xFF5B6168),
+        highlight = Color(0xFFE7E9E3),
         onInk = Color(0xFFFFFFFF),
+        border = Color(0xFFD3D6CE),
     )
 
     val DarkNotebook = NotebookColors(
-        paper = Color(0xFF13161D),
-        sheet = Color(0xFF1B2029),
-        grid = Color(0xFF1F2633),
-        margin = Color(0xFF5A2E33),
-        ink = Color(0xFF8FB0FF),
-        text = Color(0xFFE6E8EE),
-        pencil = Color(0xFFA0A7B5),
-        highlight = Color(0xFF1C2640),
-        onInk = Color(0xFF0F1A33),
+        paper = Color(0xFF0E0F11),
+        sheet = Color(0xFF1A1C20),
+        grid = Color(0xFF26292E),
+        margin = Color.Transparent,
+        ink = Color(0xFFC6F36B),
+        text = Color(0xFFF2F3F5),
+        pencil = Color(0xFF9AA0A8),
+        highlight = Color(0xFF2A2D33),
+        onInk = Color(0xFF121410),
+        border = Color(0xFF3A3E45),
     )
 
     val LightSemantic = SemanticColors(
-        good = Color(0xFF217A44),
-        warning = Color(0xFFA65300),
-        critical = Color(0xFFBA2B2A),
-        warningContainer = Color(0xFFFFF1E0),
-        criticalContainer = Color(0xFFFBE6E5),
+        good = Color(0xFF176A46),
+        warning = Color(0xFF9A4D00),
+        critical = Color(0xFFB71C1C),
+        warningContainer = Color(0xFFFBEBDA),
+        criticalContainer = Color(0xFFFBE3E3),
         categories = CategoryPalette,
         categoryPencils = CategoryPalette,
     )
 
     val DarkSemantic = SemanticColors(
-        good = Color(0xFF6CD39A),
-        warning = Color(0xFFFFB25C),
-        critical = Color(0xFFFF7A70),
-        warningContainer = Color(0xFF3A2A12),
-        criticalContainer = Color(0xFF3D1C1C),
+        good = Color(0xFF5FD3A0),
+        warning = Color(0xFFF4A259),
+        critical = Color(0xFFFF7A7A),
+        warningContainer = Color(0xFF33261A),
+        criticalContainer = Color(0xFF3A1E1E),
         categories = CategoryPalette,
         categoryPencils = CategoryPencilsDark,
     )
 
     /**
-     * Схема Material, перенастроенная на тетрадь: фон и поверхности — бумага, главный цвет — чернила,
-     * «контейнеры» — листочек и чуть затенённая бумага (пока на экранах остаются карточки Material).
+     * Схема Material на цветах «Графита»: фон — [NotebookColors.paper], поверхности — плитки,
+     * главный цвет — салатовый [NotebookColors.ink] (переключатели и системные окна выбора даты).
      */
     val LightScheme: ColorScheme = scheme(LightNotebook, LightSemantic, dark = false)
     val DarkScheme: ColorScheme = scheme(DarkNotebook, DarkSemantic, dark = true)
 
     private fun scheme(n: NotebookColors, s: SemanticColors, dark: Boolean): ColorScheme {
-        val onHighlight = if (dark) Color(0xFFDDE6FF) else n.ink
+        val onHighlight = n.text
         return if (dark) darkColorScheme(
             primary = n.ink,
             onPrimary = n.onInk,
@@ -142,25 +151,25 @@ object Palette {
             onBackground = n.text,
             surface = n.paper,
             onSurface = n.text,
-            surfaceVariant = Color(0xFF2E3442),
+            surfaceVariant = n.highlight,
             onSurfaceVariant = n.pencil,
             surfaceTint = n.paper,
             inverseSurface = n.text,
-            inverseOnSurface = Color(0xFF1F2430),
+            inverseOnSurface = n.paper,
             error = s.critical,
             onError = n.paper,
             errorContainer = s.criticalContainer,
             onErrorContainer = s.critical,
-            outline = Color(0xFF7D8597),
-            outlineVariant = Color(0xFF2F3644),
+            outline = Color(0xFF7A808A),
+            outlineVariant = n.border,
             scrim = Color(0xFF000000),
-            surfaceBright = Color(0xFF262C38),
+            surfaceBright = n.highlight,
             surfaceDim = n.paper,
-            surfaceContainerLowest = Color(0xFF0F1218),
+            surfaceContainerLowest = n.paper,
             surfaceContainerLow = n.sheet,
-            surfaceContainer = Color(0xFF1F2430),
-            surfaceContainerHigh = Color(0xFF262C38),
-            surfaceContainerHighest = Color(0xFF2E3442),
+            surfaceContainer = n.sheet,
+            surfaceContainerHigh = n.sheet,
+            surfaceContainerHighest = n.highlight,
         ) else lightColorScheme(
             primary = n.ink,
             onPrimary = n.onInk,
@@ -179,25 +188,25 @@ object Palette {
             onBackground = n.text,
             surface = n.paper,
             onSurface = n.text,
-            surfaceVariant = Color(0xFFEEF1F5),
+            surfaceVariant = n.highlight,
             onSurfaceVariant = n.pencil,
             surfaceTint = n.paper,
             inverseSurface = n.text,
-            inverseOnSurface = Color(0xFFF2F3F5),
+            inverseOnSurface = n.paper,
             error = s.critical,
             onError = n.sheet,
             errorContainer = s.criticalContainer,
             onErrorContainer = s.critical,
-            outline = Color(0xFF6E7486),
-            outlineVariant = Color(0xFFD5DCE8),
+            outline = Color(0xFF7A808A),
+            outlineVariant = n.border,
             scrim = Color(0xFF000000),
             surfaceBright = n.sheet,
-            surfaceDim = Color(0xFFE4E8EE),
+            surfaceDim = n.highlight,
             surfaceContainerLowest = n.sheet,
-            surfaceContainerLow = Color(0xFFF8F9FB),
-            surfaceContainer = Color(0xFFF4F5F8),
-            surfaceContainerHigh = Color(0xFFF1F3F6),
-            surfaceContainerHighest = Color(0xFFEEF1F5),
+            surfaceContainerLow = n.sheet,
+            surfaceContainer = n.sheet,
+            surfaceContainerHigh = n.sheet,
+            surfaceContainerHighest = n.highlight,
         )
     }
 }

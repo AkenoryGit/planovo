@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalPaperGrid
 import com.akenory.planovo.ui.theme.NotebookColors
-import kotlin.math.floor
 import androidx.compose.ui.composed
 
 /** Размеры листа (ТЗ дизайна 5): всё стоит на клетке 24 dp. */
@@ -162,10 +160,10 @@ fun Modifier.sheetText(): Modifier = composed {
 }
 
 /**
- * Рисует лист: [dy] — сдвиг клетки по вертикали (прокрутка), [dx] — по горизонтали (заплатка не у края листа).
- * Линии клетки — 1 px, по целым пикселям, чтобы не расплывались. [marginRight] — поля у правого края листа
- * шириной [sheetWidth].
+ * Рисует фон экрана. В «Графите» (этап 22) — только цвет фона: клетки и линии полей нет. Параметры остались
+ * от «Тетради», пока экраны переходят на плитки (уберём в 22.10).
  */
+@Suppress("UNUSED_PARAMETER")
 internal fun DrawScope.drawPaper(
     colors: NotebookColors,
     grid: Boolean,
@@ -176,38 +174,6 @@ internal fun DrawScope.drawPaper(
     sheetWidth: Float = size.width,
 ) {
     drawRect(colors.paper)
-    val cell = Sheet.Cell.toPx()
-    if (grid && cell > 1f) {
-        var y = -positiveRem(dy, cell)
-        while (y <= size.height) {
-            if (y >= -0.5f) {
-                val py = floor(y) + 0.5f
-                drawLine(colors.grid, Offset(0f, py), Offset(size.width, py), strokeWidth = 1f)
-            }
-            y += cell
-        }
-        // Вертикали клетки — от края листа со стороны полей: линия полей ложится на клетку.
-        val anchor = if (marginRight) sheetWidth else 0f
-        var x = positiveRem(anchor - dx, cell) - cell
-        while (x <= size.width) {
-            if (x >= -0.5f) {
-                val px = floor(x) + 0.5f
-                drawLine(colors.grid, Offset(px, 0f), Offset(px, size.height), strokeWidth = 1f)
-            }
-            x += cell
-        }
-    }
-    if (margin) {
-        val line = Sheet.MarginLine.toPx()
-        val from = if (marginRight) sheetWidth - Sheet.Margin.toPx() else Sheet.Margin.toPx()
-        val mx = from - dx - line / 2f
-        if (mx + line > 0f && mx < size.width) drawRect(colors.margin, Offset(mx, 0f), Size(line, size.height))
-    }
-}
-
-private fun positiveRem(a: Float, b: Float): Float {
-    val r = a % b
-    return if (r < 0f) r + b else r
 }
 
 /**

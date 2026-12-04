@@ -21,7 +21,7 @@ import platform.posix.memcpy
 
 /** Файлы приложения на iPhone: ресурсы в пакете (шрифты, лицензии) и папка «Документы» (данные). */
 internal object Bundle {
-    /** Байты файла из пакета приложения: `font/caveat_bold.ttf` → name = caveat_bold, ext = ttf, dir = font. */
+    /** Байты файла из пакета приложения: `font/inter_bold.ttf` → name = inter_bold, ext = ttf, dir = font. */
     fun bytes(name: String, ext: String, dir: String): ByteArray? {
         val path = NSBundle.mainBundle.pathForResource(name, ext, dir) ?: return null
         val data = NSData.dataWithContentsOfFile(path) ?: return null

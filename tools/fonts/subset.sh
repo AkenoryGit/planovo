@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Шрифты «Тетради» (ТЗ дизайна, раздел 4): берём TTF из npm-пакетов @expo-google-fonts (SIL OFL 1.1),
+# Шрифты «Графита» (этап 22, docs/decisions.md → «Дизайн «Графит»»): Inter — текст и заголовки, Space Grotesk — суммы
+# (в Space Grotesk нет кириллицы — только цифры и знаки; буквы в суммах телефон берёт из системного шрифта);: берём TTF из npm-пакетов @expo-google-fonts (SIL OFL 1.1),
 # урезаем до латиницы, кириллицы и нужных знаков и кладём в ui/src/androidMain/res/font (общий модуль экранов).
 # Нужны: npm, python3 с fonttools (pip install fonttools). Запуск из корня репозитория:
 #   bash tools/fonts/subset.sh
@@ -34,19 +35,20 @@ subset() { # исходный файл, имя ресурса
   echo "$2.ttf: $(wc -c < "$OUT/$2.ttf") байт"
 }
 
-fetch @expo-google-fonts/caveat 0.4.2 caveat
-fetch @expo-google-fonts/golos-text 0.4.2 golos
-fetch @expo-google-fonts/jetbrains-mono 0.4.1 jbm
+fetch @expo-google-fonts/inter 0.4.2 inter
+fetch @expo-google-fonts/space-grotesk 0.4.1 grotesk
 
-subset "$WORK/caveat/package/500Medium/Caveat_500Medium.ttf" caveat_medium
-subset "$WORK/caveat/package/700Bold/Caveat_700Bold.ttf" caveat_bold
-subset "$WORK/golos/package/400Regular/GolosText_400Regular.ttf" golos_regular
-subset "$WORK/golos/package/500Medium/GolosText_500Medium.ttf" golos_medium
-subset "$WORK/golos/package/600SemiBold/GolosText_600SemiBold.ttf" golos_semibold
-subset "$WORK/jbm/package/600SemiBold/JetBrainsMono_600SemiBold.ttf" jetbrains_mono_semibold
-subset "$WORK/jbm/package/700Bold/JetBrainsMono_700Bold.ttf" jetbrains_mono_bold
+rm -f "$OUT"/caveat_*.ttf "$OUT"/golos_*.ttf "$OUT"/jetbrains_mono_*.ttf
+rm -f "$LIC/Caveat-OFL.txt" "$LIC/GolosText-OFL.txt" "$LIC/JetBrainsMono-OFL.txt"
 
-cp "$WORK/caveat/package/LICENSE_FONT" "$LIC/Caveat-OFL.txt"
-cp "$WORK/golos/package/LICENSE_FONT" "$LIC/GolosText-OFL.txt"
-cp "$WORK/jbm/package/LICENSE_FONT" "$LIC/JetBrainsMono-OFL.txt"
+subset "$WORK/inter/package/400Regular/Inter_400Regular.ttf" inter_regular
+subset "$WORK/inter/package/500Medium/Inter_500Medium.ttf" inter_medium
+subset "$WORK/inter/package/600SemiBold/Inter_600SemiBold.ttf" inter_semibold
+subset "$WORK/inter/package/700Bold/Inter_700Bold.ttf" inter_bold
+subset "$WORK/grotesk/package/500Medium/SpaceGrotesk_500Medium.ttf" space_grotesk_medium
+subset "$WORK/grotesk/package/600SemiBold/SpaceGrotesk_600SemiBold.ttf" space_grotesk_semibold
+subset "$WORK/grotesk/package/700Bold/SpaceGrotesk_700Bold.ttf" space_grotesk_bold
+
+cp "$WORK/inter/package/LICENSE_FONT" "$LIC/Inter-OFL.txt"
+cp "$WORK/grotesk/package/LICENSE_FONT" "$LIC/SpaceGrotesk-OFL.txt"
 echo "Готово: $(du -ch "$OUT"/*.ttf | tail -1)"

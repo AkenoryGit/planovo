@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ТЗ дизайна 3: весь текст тетради читается — не меньше 4,5 : 1 (WCAG AA) к бумаге, листочку и выделению
+ * Этап 22 («Графит»): весь текст читается — не меньше 4,5 : 1 (WCAG AA) к бумаге, листочку и выделению
  * в обеих темах; значки статей «цветным карандашом» — не меньше 3 : 1 к бумаге.
  */
 class ThemeContrastTest {
@@ -27,8 +27,7 @@ class ThemeContrastTest {
             "доход" to t.s.good, "ниже минимума" to t.s.warning, "ниже лимита" to t.s.critical,
         )
         val papers = mapOf(
-            "бумага" to t.n.paper, "листочек" to t.n.sheet, "выделение" to t.n.highlight,
-            // Карточки Material, пока они остаются на экранах (уходят в шагах 3–10).
+            "фон" to t.n.paper, "плитка" to t.n.sheet, "вторая плитка" to t.n.highlight,
             "surfaceContainerLow" to t.m.surfaceContainerLow, "surfaceContainerHighest" to t.m.surfaceContainerHighest,
         )
         inks.forEach { (ink, fg) -> papers.forEach { (paper, bg) -> check(t, "$ink на «$paper»", fg, bg, 4.5) } }
@@ -37,6 +36,7 @@ class ThemeContrastTest {
     @Test
     fun textOnFills() = themes.forEach { t ->
         check(t, "текст на заливке чернилами", t.n.onInk, t.n.ink, 4.5)
+        check(t, "текст на салатовой кнопке", t.n.onAccent, t.n.accent, 4.5)
         check(t, "«ниже минимума» на своей плашке", t.s.warning, t.s.warningContainer, 4.5)
         check(t, "«ниже лимита» на своей плашке", t.s.critical, t.s.criticalContainer, 4.5)
         check(t, "текст на выделении", t.m.onPrimaryContainer, t.m.primaryContainer, 4.5)
@@ -57,9 +57,9 @@ class ThemeContrastTest {
 
     @Test
     fun decorationsStayPale() = themes.forEach { t ->
-        // Клетка — украшение: заметна, но не спорит с текстом.
+        // Линии между строками — тонкие, не спорят с текстом.
         val grid = contrast(t.n.grid, t.n.paper)
-        assertTrue("${t.name}: клетка ${fmt(grid)} — слишком ярко", grid < 1.6)
+        assertTrue("${t.name}: линии ${fmt(grid)} — слишком ярко", grid < 1.6)
     }
 
     private fun check(t: Theme, what: String, fg: Color, bg: Color, min: Double) {
