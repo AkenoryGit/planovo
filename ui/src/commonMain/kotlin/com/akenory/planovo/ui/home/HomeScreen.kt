@@ -145,6 +145,9 @@ fun HomeScreen(
     path: com.akenory.planovo.core.calc.PathView? = null,
     onOpenPath: () -> Unit = {},
     onOpenRanks: () -> Unit = {},
+    /** Личный разбор (этап 23): главная «утечка» — строкой под ближайшей задачей; касание — «Советы». */
+    leak: com.akenory.planovo.core.calc.Advice.Leak? = null,
+    onOpenAdvice: () -> Unit = {},
     /** «Друзья» (этап 21); null — кнопки нет (без семьи на сервере). */
     onOpenFriends: (() -> Unit)? = null,
     /** Меню ☰ «Ещё» в заголовке (вкладки снизу — Главная · Лента · План · Путь); null — кнопки нет. */
@@ -174,6 +177,7 @@ fun HomeScreen(
                 path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
                 MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
                 path?.task?.let { NextTaskTile(it, onOpenPath) }
+                leak?.let { LeakNote(it, onOpenAdvice) }
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)

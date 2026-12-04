@@ -196,6 +196,10 @@ internal fun PathTab(
                         when (a) {
                             is Advice.Freed -> editor.apply("Платёж — на «${a.to.name}»", a.freeFrom) { a.change }
                             is Advice.Cushion -> editor.apply("Подушка — в плане", a.pace.first) { a.change }
+                            is Advice.Leak -> editor.apply(
+                                if (a.goal == com.akenory.planovo.core.calc.LeakGoal.CUSHION) "Разница — в подушку" else "Разница — досрочно на кредит",
+                                today,
+                            ) { a.change }
                             is Advice.Overspend -> {
                                 val from = today.yearMonth.plusMonths(1).firstDay
                                 editor.apply("План «${a.name}» поменян", from) {

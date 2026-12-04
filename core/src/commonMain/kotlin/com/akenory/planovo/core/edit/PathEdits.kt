@@ -95,6 +95,20 @@ fun Forecast.suggestReturn(need: Money): ReturnPace? {
     return chosen
 }
 
+/**
+ * Темп «по [perMonth] в месяц, пока не наберётся [need]» (этап 23): число — как у [suggestReturn] (день самого
+ * крупного дохода ближайшего месяца, нет — 10-е); не больше 24 раз.
+ */
+fun Forecast.paceFor(perMonth: Money, need: Money): ReturnPace? {
+    if (perMonth <= Money.ZERO || need <= Money.ZERO) return null
+    val income = operations.filter { it.kind == com.akenory.planovo.core.model.SectionKind.INCOME && it.date > today && it.date <= today.plusDays(31) }
+        .maxByOrNull { it.amount }
+    val day = income?.date?.dayOfMonth ?: 10
+    val count = ((need.kopecks + perMonth.kopecks - 1) / perMonth.kopecks).toInt().coerceIn(1, 24)
+    val dates = returnDates(today, day, count)
+    return ReturnPace(perMonth, day, count, dates.first(), dates.last())
+}
+
 /** Поставить возврат в план: разовые «В подушку» по темпу [pace], последняя — остаток [need]. */
 fun Budget.returnPlan(need: Money, pace: ReturnPace): Change {
     var left = need.kopecks

@@ -39,6 +39,7 @@ import com.akenory.planovo.core.calc.HardDay
 import com.akenory.planovo.core.calc.Home
 import com.akenory.planovo.core.calc.MonthChange
 import com.akenory.planovo.core.calc.MonthResults
+import com.akenory.planovo.core.calc.NextTask
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.calc.Zone
 import com.akenory.planovo.core.calc.zoneOf
@@ -303,23 +304,22 @@ internal fun WeekNote(unchecked: Int, onOpen: () -> Unit) {
  * Срочное («вернуть взятое из подушки») — оранжевой меткой «Сначала это». Касание — «Путь».
  */
 @Composable
-internal fun NextTaskTile(task: com.akenory.planovo.core.calc.NextTask, onOpen: () -> Unit) {
+internal fun NextTaskTile(task: NextTask, onOpen: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    val K = com.akenory.planovo.core.calc.NextTask.Kind
     val title = when (task.kind) {
-        K.RETURN_CUSHION -> "Вернуть подушку"
-        K.CLOSE_DEBTS -> "Закрыть новый кредит"
-        K.RETURN_TAKEN -> "Вернуть взятое из подушки"
-        K.CUSHION_STEP -> "Подушка до «${task.rankName}»"
-        K.DEBT_STEP -> "Кредиты до «${task.rankName}»"
+        NextTask.Kind.RETURN_CUSHION -> "Вернуть подушку"
+        NextTask.Kind.CLOSE_DEBTS -> "Закрыть новый кредит"
+        NextTask.Kind.RETURN_TAKEN -> "Вернуть взятое из подушки"
+        NextTask.Kind.CUSHION_STEP -> "Подушка до «${task.rankName}»"
+        NextTask.Kind.DEBT_STEP -> "Кредиты до «${task.rankName}»"
     }
     val line = when (task.kind) {
-        K.RETURN_CUSHION -> "${sum(task.have)} из ${sum(task.goal)} · не хватает ${sum(task.goal - task.have)}"
-        K.CLOSE_DEBTS -> "осталось ${sum(task.goal)}" + (task.note?.let { " · $it" } ?: "")
-        K.RETURN_TAKEN -> "вернули ${sum(task.have)} из ${sum(task.goal)}"
-        K.CUSHION_STEP -> "${sum(task.have)} из ${sum(task.goal)}" + (task.stepLeft?.let { " · до шага ещё ${sum(it)}" } ?: "")
-        K.DEBT_STEP -> "шаг ${task.stepNo} из ${task.stepTotal}" + (task.note?.let { " · $it" } ?: "")
+        NextTask.Kind.RETURN_CUSHION -> "${sum(task.have)} из ${sum(task.goal)} · не хватает ${sum(task.goal - task.have)}"
+        NextTask.Kind.CLOSE_DEBTS -> "осталось ${sum(task.goal)}" + (task.note?.let { " · $it" } ?: "")
+        NextTask.Kind.RETURN_TAKEN -> "вернули ${sum(task.have)} из ${sum(task.goal)}"
+        NextTask.Kind.CUSHION_STEP -> "${sum(task.have)} из ${sum(task.goal)}" + (task.stepLeft?.let { " · до шага ещё ${sum(it)}" } ?: "")
+        NextTask.Kind.DEBT_STEP -> "шаг ${task.stepNo} из ${task.stepTotal}" + (task.note?.let { " · $it" } ?: "")
     }
     val color = if (task.urgent) semantic.warning else n.ink
     NoticeTile(onClickLabel = "открыть путь", onClick = onOpen) {
@@ -332,6 +332,24 @@ internal fun NextTaskTile(task: com.akenory.planovo.core.calc.NextTask, onOpen: 
                 }
             }
             Caption(line)
+        }
+    }
+}
+
+/** Личный разбор (этап 23) одной строкой: «Кафе −2 000 ₽ в месяц → на 2 месяца раньше»; касание — «Советы». */
+@Composable
+internal fun LeakNote(leak: com.akenory.planovo.core.calc.Advice.Leak, onOpen: () -> Unit) {
+    val n = LocalNotebook.current
+    val earlier = leak.monthsEarlier
+    val months = { m: Int -> "$m ${Words.plural(m, "месяц", "месяца", "месяцев")}" }
+    NoticeTile(onClickLabel = "открыть советы", onClick = onOpen) {
+        Column(Modifier.weight(1f)) {
+            Text("«${leak.name}» на ${sum(leak.cut)} меньше в месяц", style = MaterialTheme.typography.titleSmall, color = n.text)
+            Caption(
+                if (earlier != null && earlier > 0) "${leak.goalName} на ${months(earlier)} раньше"
+                else "${leak.goalName} через ${months(leak.monthsWith)}",
+                LocalSemanticColors.current.good,
+            )
         }
     }
 }

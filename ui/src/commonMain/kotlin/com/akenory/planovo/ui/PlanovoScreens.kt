@@ -1,5 +1,6 @@
 package com.akenory.planovo.ui
 
+import com.akenory.planovo.core.calc.leaks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -449,6 +450,13 @@ private fun MainScaffold(
                         path = state.path,
                         onOpenPath = openPath,
                         onOpenRanks = openRanks,
+                        leak = remember(state.forecast, state.goals, state.path, device) {
+                            state.forecast.leaks(state.goals, state.path, device.hiddenAdvice(state.today)).firstOrNull()
+                        },
+                        onOpenAdvice = {
+                            pathPage = PathPage.ADVICE
+                            tab = Tab.PATH
+                        },
                         onOpenFriends = if (familyModel != null && inFamily) ({
                             pathPage = PathPage.FRIENDS
                             tab = Tab.PATH

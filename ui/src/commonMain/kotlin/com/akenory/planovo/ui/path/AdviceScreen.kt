@@ -64,6 +64,17 @@ fun AdviceContent(advices: Advices, actions: AdviceActions) {
         }
         advices.items.forEach { AdviceCard(it, actions) }
 
+        // Личный разбор (этап 23): где утекают деньги и что даст «тратить меньше».
+        if (advices.leaks.isNotEmpty()) {
+            SectionTitle("Где утекают деньги")
+            Text(
+                "Необязательные траты за последние месяцы. Если тратить на них меньше и откладывать разницу, ближайшая задача — быстрее.",
+                style = MaterialTheme.typography.bodySmall,
+                color = n.pencil,
+            )
+            advices.leaks.forEach { AdviceCard(it, actions) }
+        }
+
         if (advices.focus == PathFocus.DEBTS || advices.focus == PathFocus.CUSHION) advices.debtShare?.let { WhyDebts(it) }
 
         Text(
@@ -102,6 +113,29 @@ private fun AdviceCard(a: Advice, actions: AdviceActions) {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     InkButton(onClick = { actions.onApply(a, null) }, modifier = Modifier.fillMaxWidth()) { Text("Поставить в план") }
+                }
+                is Advice.Leak -> {
+                    Text("ЛИЧНЫЙ РАЗБОР", style = MaterialTheme.typography.labelMedium, color = n.pencil)
+                    Text("«${a.name}» — ≈ ${moneyText(a.perMonth)} в месяц", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(
+                        "${a.count} ${Words.plural(a.count, "трата", "траты", "трат")} за ${a.days} ${Words.plural(a.days, "день", "дня", "дней")}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = n.pencil,
+                    )
+                    val months = { m: Int -> "$m ${Words.plural(m, "месяц", "месяца", "месяцев")}" }
+                    val earlier = a.monthsEarlier
+                    Text(
+                        "Тратить на ${moneyText(a.cut)} меньше и откладывать разницу — " +
+                            (if (earlier != null && a.monthsNow != null) "${a.goalName} через ${months(a.monthsWith)} вместо ${months(a.monthsNow)}."
+                            else "${a.goalName} через ${months(a.monthsWith)}."),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (earlier != null && earlier > 0) {
+                        Text("На ${months(earlier)} раньше", style = MaterialTheme.typography.titleSmall, color = LocalSemanticColors.current.good)
+                    }
+                    InkButton(onClick = { actions.onApply(a, null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (a.goal == com.akenory.planovo.core.calc.LeakGoal.CUSHION) "Откладывать ${moneyText(a.cut)} в подушку" else "${moneyText(a.cut)} в месяц — досрочно")
+                    }
                 }
                 is Advice.Overspend -> {
                     Text("СОВЕТ · ТРИ МЕСЯЦА БОЛЬШЕ ПЛАНА", style = MaterialTheme.typography.labelMedium, color = n.pencil)
