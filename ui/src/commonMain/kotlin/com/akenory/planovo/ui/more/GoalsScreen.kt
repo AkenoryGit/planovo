@@ -156,7 +156,7 @@ private fun NowBlock(goals: Goals) {
                 showLeftOf = true,
             )
             if (level == 1 && goals.levelTwo != null) {
-                Text("Потребкредиты по плану закроются ${Words.inMonth(goals.levelTwo!!.yearMonth)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text("Потребкредиты по плану закроются ${Words.inMonth(goals.levelTwo!!.yearMonth)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             }
         }
         else -> Text(
@@ -378,7 +378,7 @@ private fun CushionBlock(goals: Goals, draft: CushionDraft?, editor: Editor) {
         if (date != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Amount(goals.cushion.amount, MoneyText.big, modifier = Modifier.align(Alignment.CenterVertically))
-                Text("на ${Words.dayMonth(date, withYear = date.year != goals.today.year)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.align(Alignment.CenterVertically))
+                Text("на ${Words.dayMonth(date, withYear = date.year != goals.today.year)}", style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.align(Alignment.CenterVertically))
             }
             val target = goals.cushionTarget
             MarkerProgress(fraction(goals.cushion.amount, target), LocalSemanticColors.current.good, "до ${spokenMoney(target)} собрано ${(fraction(goals.cushion.amount, target) * 100).toInt()} процентов")
@@ -586,7 +586,7 @@ fun DebtEditorContent(draft: DebtDraft, forecast: Forecast, editor: Editor) {
         MarginRow(modifier = Modifier.padding(top = 4.dp)) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 Text(category.name, style = MaterialTheme.typography.titleLarge, color = n.text, modifier = Modifier.semantics { heading() })
-                Text(if (draft.existing) "Сверка с банком" else "Остаток долга", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text(if (draft.existing) "Сверка с банком" else "Остаток долга", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             }
         }
         Column(Modifier.sheetText(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

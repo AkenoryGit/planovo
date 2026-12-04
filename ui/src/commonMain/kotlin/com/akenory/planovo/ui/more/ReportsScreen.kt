@@ -493,7 +493,7 @@ fun CategoryMonthContent(
                 CategoryBadge(budget, categoryId, size = 40.dp)
                 Column {
                     Text(budget.category(categoryId).name, style = MaterialTheme.typography.titleLarge, color = n.text, modifier = Modifier.semantics { heading() })
-                    Text(Words.month(month), style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                    Text(Words.month(month), style = MaterialTheme.typography.bodySmall, color = n.pencil)
                 }
             }
             if (rules.isNotEmpty()) {

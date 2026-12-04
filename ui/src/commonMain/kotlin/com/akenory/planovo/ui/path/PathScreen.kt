@@ -205,7 +205,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 row.forEach { (value, label, onClick) ->
                     Sticky(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = label.lowercase(), role = Role.Button, onClick = onClick)) {
                         Text(value, style = MoneyText.big, color = n.text)
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = n.pencil)
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -269,7 +269,7 @@ fun CushionContent(forecast: Forecast, path: PathView, actions: CushionActions) 
     val today = forecast.today
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column {
-            Text("В подушке сейчас", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("В подушке сейчас", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             Amount(path.cushion, MoneyText.hero)
             budget.cushion.date?.let { Hint("сверка ${Words.dayMonth(it, withYear = it.year != today.year)} · движения после неё — по записям") }
                 ?: PenButton(onClick = actions.onSetCushion) { Text("Вписать, сколько в подушке") }
@@ -322,7 +322,7 @@ private fun ReturnTask(forecast: Forecast, path: PathView, need: Money, actions:
         Text("Вернуть подушку", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Amount(path.cushion, MoneyText.big)
-            Text("из ${moneyText(path.norm)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("из ${moneyText(path.norm)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         }
         MarkerProgress(
             if (path.norm.kopecks == 0L) 1f else (path.cushion.kopecks.toFloat() / path.norm.kopecks),

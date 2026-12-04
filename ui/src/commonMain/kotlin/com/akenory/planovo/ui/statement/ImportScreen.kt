@@ -108,7 +108,7 @@ fun ImportContent(
             }
         }
         if (ui.reading) {
-            Text("Читаю выписку…", style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text("Читаю выписку…", style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         ui.error?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = semantic.critical, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

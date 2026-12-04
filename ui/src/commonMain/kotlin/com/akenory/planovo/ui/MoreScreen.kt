@@ -138,7 +138,7 @@ fun MoreScreen(
             OutlineButton(onClick = onCheckUpdate, enabled = !update.checking, modifier = Modifier.fillMaxWidth()) {
                 Text(if (update.checking) "Проверяю…" else "Проверить обновление")
             }
-            update.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = n.pencil) }
+            update.status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = n.pencil) }
             update.available?.let { release ->
                 InkButton(onClick = { onDownloadUpdate(release) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Скачать Planovo ${release.version}")
@@ -183,13 +183,13 @@ internal fun DataLine(label: String, value: String, money: Boolean = false) {
     if (largeFont()) {
         // Крупный шрифт: подпись над значением, иначе обе половины рвутся.
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = n.pencil)
             Text(value, style = valueStyle, color = n.text)
         }
         return
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Text(value, style = valueStyle, color = n.text, textAlign = TextAlign.End)
     }
 }

@@ -241,7 +241,7 @@ private fun SectionBlock(budget: Budget, section: Section, editor: Editor, onAsk
             color = n.pencil,
         )
         if (active.isEmpty()) {
-            Text("Статей нет — «+» справа от названия раздела", style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.padding(vertical = 12.dp))
+            Text("Статей нет — «+» справа от названия раздела", style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(vertical = 12.dp))
         }
         order.forEach { id ->
             val c = budget.categories.firstOrNull { it.id == id }
@@ -537,7 +537,7 @@ fun CategoryEditorContent(draft: CategoryDraft, budget: Budget, editor: Editor) 
                     color = n.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(budget.section(c.sectionId).name, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text(budget.section(c.sectionId).name, style = MaterialTheme.typography.bodySmall, color = n.pencil)
             }
         }
         WriteField(

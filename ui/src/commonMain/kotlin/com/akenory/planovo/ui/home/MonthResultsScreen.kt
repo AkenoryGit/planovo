@@ -64,7 +64,7 @@ fun MonthResultsContent(
     // Потратили и внесли.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Sticky(Modifier.weight(1f)) {
-            Text("Потратили", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("Потратили", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             Amount(results.expense, MoneyText.list, color = n.text)
             val diff = results.expenseDifference
             val notable = com.akenory.planovo.core.calc.isNotable(diff, results.expensePlan)
@@ -79,7 +79,7 @@ fun MonthResultsContent(
             )
         }
         Sticky(Modifier.weight(1f)) {
-            Text("Внесли трат", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("Внесли трат", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             Text(results.entered.toString(), style = MoneyText.list, color = n.text)
             Text(
                 if (results.fromStatements > 0) "из них ${results.fromStatements} — из выписок" else "отмечено «прошло»",

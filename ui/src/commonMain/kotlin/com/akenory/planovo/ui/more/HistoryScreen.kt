@@ -51,7 +51,7 @@ fun HistoryContent(page: HistoryPage, budget: Budget, people: People, inFamily: 
             color = n.pencil,
         )
         if (!page.loading && lines.isEmpty()) {
-            Text("Правок пока нет — они появятся здесь после первой.", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("Правок пока нет — они появятся здесь после первой.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         }
     }
     // Правки подряд, одним столбцом; дата на полях — у первой правки дня.
@@ -72,7 +72,7 @@ fun HistoryContent(page: HistoryPage, budget: Budget, people: People, inFamily: 
     }
     Column(Modifier.sheetText()) {
         when {
-            page.loading -> Text("Секунду…", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            page.loading -> Text("Секунду…", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             page.more -> PenButton(onClick = onMore) { Text("Показать ещё") }
             lines.isNotEmpty() -> Text(
                 "Это все сохранённые правки (хранятся последние 20 000).",

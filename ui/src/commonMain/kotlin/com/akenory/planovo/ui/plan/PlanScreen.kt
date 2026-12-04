@@ -171,7 +171,7 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
             Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                 Text("Остаётся в месяц", style = MaterialTheme.typography.titleSmall, color = n.pencil)
                 Amount(rest, MoneyText.hero, color = if (rest < Money.ZERO) LocalSemanticColors.current.warning else n.text, showPlus = true)
-                Text("приход ${moneyText(income)} · расход ${moneyText(expense)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text("приход ${moneyText(income)} · расход ${moneyText(expense)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             }
         }
         active.forEach { s ->

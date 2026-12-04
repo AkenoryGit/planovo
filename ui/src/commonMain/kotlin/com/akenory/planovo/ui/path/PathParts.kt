@@ -166,7 +166,7 @@ fun RankCard(
                 next != null -> "дальше — «${Ranks.name(next)}»"
                 else -> "высший ранг"
             }
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = if (path.levelUp != null) n.ink else n.pencil)
+            Text(line, style = MaterialTheme.typography.bodySmall, color = if (path.levelUp != null) n.ink else n.pencil)
             if (steps != null) {
                 Row(
                     Modifier.clearAndSetSemantics { contentDescription = stepsSpoken(steps) },

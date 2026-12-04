@@ -68,7 +68,7 @@ private fun sum(m: Money): String = moneyText(m)
 
 @Composable
 private fun Caption(text: String, color: Color = LocalNotebook.current.pencil, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = modifier)
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = modifier)
 }
 
 /**
@@ -100,30 +100,35 @@ internal fun MoneyCard(
 private fun DailyHero(daily: DailyAllowance) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-        Text("Можно тратить сегодня", style = MaterialTheme.typography.titleSmall, color = n.pencil)
+    // Главная цифра экрана — единственная салатовая плитка; перерасход — плитка тёплого цвета.
+    val warn = daily.overPlan || daily.overToday
+    val fill = if (warn) semantic.warningContainer else n.accent
+    val ink = if (warn) n.text else n.onAccent
+    val quiet = if (warn) n.pencil else n.onAccent.copy(alpha = 0.72f)
+    Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, fill = fill) {
+        Text("Можно тратить сегодня", style = MaterialTheme.typography.labelLarge, color = quiet)
         val until = daily.daysToIncome?.let { "до дохода ${Words.days(it)}" } ?: "до конца месяца ${Words.days(daily.daysLeft)}"
-        val left = if (daily.overPlan || daily.overToday) Money.ZERO else daily.todayLeft
+        val left = if (warn) Money.ZERO else daily.todayLeft
         Amount(
             left,
-            MoneyText.hero.copy(fontSize = 44.sp, lineHeight = 52.sp),
-            color = if (daily.overPlan) semantic.warning else n.text,
+            MoneyText.hero.copy(fontSize = 52.sp, lineHeight = 60.sp),
+            color = if (daily.overPlan) semantic.warning else ink,
             animate = true,
-            modifier = Modifier.padding(top = 4.dp),
         )
-        if (!daily.overPlan) {
+        if (!daily.overPlan && daily.spentToday > Money.ZERO) {
             val spent = if (daily.perDay > Money.ZERO) (daily.spentToday.kopecks.toFloat() / daily.perDay.kopecks).coerceIn(0f, 1f) else 0f
-            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(8.dp).background(n.border, RoundedCornerShape(4.dp))) {
+            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).background(ink.copy(alpha = 0.15f), RoundedCornerShape(3.dp))) {
                 Box(
-                    Modifier.fillMaxWidth(spent).height(8.dp)
-                        .background(if (daily.overToday) semantic.warning else n.ink, RoundedCornerShape(4.dp)),
+                    Modifier.fillMaxWidth(spent).height(6.dp)
+                        .background(if (daily.overToday) semantic.warning else ink, RoundedCornerShape(3.dp)),
                 )
             }
         }
         when {
-            daily.overPlan -> Caption("план до дохода потрачен · $until", semantic.warning, Modifier.padding(top = 6.dp))
-            daily.overToday -> Caption("сегодня больше на ${sum(-daily.todayLeft)} · $until", semantic.warning, Modifier.padding(top = 6.dp))
-            else -> Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)} · $until", modifier = Modifier.padding(top = 6.dp))
+            daily.overPlan -> Caption("план до дохода потрачен · $until", semantic.warning)
+            daily.overToday -> Caption("сегодня больше на ${sum(-daily.todayLeft)} · $until", semantic.warning)
+            daily.spentToday > Money.ZERO -> Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)} · $until", quiet)
+            else -> Caption(until, quiet)
         }
     }
 }
@@ -146,7 +151,6 @@ private fun MoneyTiles(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenD
                         Zone.BELOW_MINIMUM -> if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума"
                         Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
                     },
-                    if (zone == Zone.OK) n.pencil else zoneColor(zone),
                 )
             } else {
                 Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
@@ -189,9 +193,9 @@ private fun ChangeLine(change: MonthChange) {
     val color = if (change.better) LocalSemanticColors.current.good else LocalNotebook.current.pencil
     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (change.better) {
-            Icon(PlanovoIcons.TrendingUp, contentDescription = null, tint = color, modifier = Modifier.size(20.dp).padding(end = 2.dp))
+            Icon(PlanovoIcons.TrendingUp, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         }
-        Text(text + debts, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(start = 6.dp))
+        Text(text + debts, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -220,7 +224,7 @@ private fun HardDayTile(budget: Budget, home: Home, onOpenDate: (kotlinx.datetim
         Column(Modifier.weight(1f)) {
             Text(
                 "Трудный день — ${Words.dayMonth(hard.date, withYear = hard.date.year != home.today.year)}",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = n.text,
                 modifier = Modifier.semantics { heading() },
             )

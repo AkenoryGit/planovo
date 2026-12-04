@@ -67,7 +67,7 @@ fun monthText(n: Int): String = if (n <= 0) "" else "+$n ${Words.plural(n, "ша
 fun FriendsContent(ui: FriendsUi, actions: FriendsActions, shareCard: @Composable () -> Unit = {}) {
     val n = LocalNotebook.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Только ранги и шаги — без сумм", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+        Text("Только ранги и шаги — без сумм", style = MaterialTheme.typography.bodySmall, color = n.pencil)
 
         if (!ui.inFamily) {
             Sticky(Modifier.fillMaxWidth()) {
@@ -107,9 +107,9 @@ fun FriendsContent(ui: FriendsUi, actions: FriendsActions, shareCard: @Composabl
                     FriendsSort.MONTH -> list.sortedWith(compareByDescending<FriendCard> { it.monthSteps }.thenByDescending { it.rank })
                 }
             }
-            if (ui.loading && info == null) Text("Загружаю…", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            if (ui.loading && info == null) Text("Загружаю…", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             if (info != null && cards.none { !it.me }) {
-                Text("Пока никого — пригласите друга кодом.", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text("Пока никого — пригласите друга кодом.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             }
             cards.forEachIndexed { i, c -> FriendRow(i + 1, c, actions) }
         }

@@ -246,7 +246,7 @@ private fun Caption(text: String, color: Color = LocalNotebook.current.pencil) {
 @Composable
 private fun FreeMoney(budget: Budget, home: Home, onAdjust: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
-        Text("На картах", style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
+        Text("На картах", style = MaterialTheme.typography.bodySmall, color = LocalNotebook.current.pencil)
         val balance = home.balance
         if (balance != null) {
             val zone = budget.zoneOf(balance)

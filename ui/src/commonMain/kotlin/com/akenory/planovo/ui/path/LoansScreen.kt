@@ -107,10 +107,10 @@ fun LoansContent(forecast: Forecast, goals: Goals, actions: LoansActions) {
             Hint("Заведите кредит здесь: статья, платёж в плане и данные договора — одной правкой. Уже есть платёж в «Плане» — привяжем к нему.")
         } else {
             Column {
-                Text("Должны сейчас", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                Text("Должны сейчас", style = MaterialTheme.typography.bodySmall, color = n.pencil)
                 Amount(view.owe, MoneyText.hero)
                 if (view.overpay > Money.ZERO) {
-                    Text("Переплата, если платить по графику", style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.padding(top = 8.dp))
+                    Text("Переплата, если платить по графику", style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 8.dp))
                     Amount(view.overpay, MoneyText.big, color = LocalSemanticColors.current.warning)
                 }
             }

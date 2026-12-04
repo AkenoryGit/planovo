@@ -34,7 +34,7 @@ fun UpdateNote(release: Release, onDownload: () -> Unit, onLater: () -> Unit, mo
         )
         val notes = Updates.shortNotes(release.notes)
         if (notes.isNotEmpty()) {
-            Text(notes, style = MaterialTheme.typography.bodyMedium, color = n.pencil, modifier = Modifier.padding(top = 4.dp))
+            Text(notes, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.padding(top = 4.dp))
         }
         Text(
             "Скачается файл — откройте его и нажмите «Установить». Данные останутся.",

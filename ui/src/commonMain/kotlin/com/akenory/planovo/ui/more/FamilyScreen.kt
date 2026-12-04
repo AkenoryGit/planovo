@@ -163,7 +163,7 @@ fun FamilyContent(ui: FamilyUi, actions: FamilyActions, now: Long = Clock.System
                     val notes = listOfNotNull("вы".takeIf { me }, "создатель".takeIf { m.owner }).joinToString(", ")
                     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(m.name.ifBlank { "без имени" }, style = MaterialTheme.typography.bodyLarge, color = n.text, modifier = Modifier.weight(1f))
-                        if (notes.isNotEmpty()) Text(notes, style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+                        if (notes.isNotEmpty()) Text(notes, style = MaterialTheme.typography.bodySmall, color = n.pencil)
                         // Создатель может убрать другого участника — после вопроса.
                         if (owner && !me) {
                             PenButton(onClick = { removing = m.id }, enabled = !ui.busy, colors = InkButtons.danger()) { Text("Убрать") }
@@ -204,7 +204,7 @@ fun FamilyContent(ui: FamilyUi, actions: FamilyActions, now: Long = Clock.System
             Text(error, style = MaterialTheme.typography.bodyMedium, color = n.text)
         }
     }
-    if (ui.busy) Text("Секунду…", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+    if (ui.busy) Text("Секунду…", style = MaterialTheme.typography.bodySmall, color = n.pencil)
 
     removing?.let { id ->
         val name = ui.family?.members?.firstOrNull { it.id == id }?.name?.ifBlank { null } ?: "участника"
@@ -422,7 +422,7 @@ private fun SyncLine(ui: FamilyUi, now: Long, actions: FamilyActions) {
     }
     Column(Modifier.padding(top = 8.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
-        if (ui.pending > 0) Text("Ждут отправки: ${ui.pending}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+        if (ui.pending > 0) Text("Ждут отправки: ${ui.pending}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         PenButton(onClick = actions.syncNow, enabled = !s.syncing) { Text("Обменяться сейчас") }
     }
 }
@@ -439,7 +439,7 @@ private fun InviteNote(invite: InviteInfo, actions: FamilyActions) {
             color = n.ink,
             modifier = Modifier.semantics { contentDescription = "Код приглашения: ${invite.code.toList().joinToString(" ")}" },
         )
-        Text("действует до ${expiry(invite.expiresAt)}, один раз", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+        Text("действует до ${expiry(invite.expiresAt)}, один раз", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         Text(invite.link, style = MaterialTheme.typography.bodyMedium, color = n.text, modifier = Modifier.padding(top = 4.dp))
     }
     OutlineButton(onClick = { actions.share(invite) }, modifier = Modifier.fillMaxWidth()) { Text("Поделиться") }
@@ -454,11 +454,11 @@ private fun AccountLine(account: AccountInfo?) {
     val line = listOfNotNull(who, account.email).joinToString(" · ")
     if (largeFont()) {
         Column {
-            Text("Вы вошли", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("Вы вошли", style = MaterialTheme.typography.bodySmall, color = n.pencil)
             Text(line, style = MaterialTheme.typography.bodyLarge, color = n.text)
         }
     } else {
-        Text("Вы вошли: $line", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+        Text("Вы вошли: $line", style = MaterialTheme.typography.bodySmall, color = n.pencil)
     }
 }
 
@@ -473,7 +473,7 @@ private fun Part(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
+    Text(text, style = MaterialTheme.typography.bodySmall, color = LocalNotebook.current.pencil)
 }
 
 /** «сегодня в 17:42», «вчера в 09:10» или «08.10.2026 17:42». */

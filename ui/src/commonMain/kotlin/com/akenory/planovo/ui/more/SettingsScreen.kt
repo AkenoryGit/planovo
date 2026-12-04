@@ -325,7 +325,7 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
             style = MaterialTheme.typography.bodyLarge,
         )
         if (device.lastAutoBackup > 0) {
-            Text("Последняя автокопия — ${Fmt.dateTime(device.lastAutoBackup)}", style = MaterialTheme.typography.bodyMedium, color = n.pencil)
+            Text("Последняя автокопия — ${Fmt.dateTime(device.lastAutoBackup)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
         }
         device.autoBackupError?.let {
             Text("Не удалось: $it", style = MaterialTheme.typography.bodyMedium, color = LocalSemanticColors.current.warning)

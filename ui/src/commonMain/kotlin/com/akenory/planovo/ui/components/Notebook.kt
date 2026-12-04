@@ -178,7 +178,7 @@ fun ScreenTitle(
             Column(Modifier.weight(1f)) {
                 WholeWordsText(title, style = HandText.screen.hand(), color = ink, modifier = Modifier.semantics { heading() })
                 if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = LocalNotebook.current.pencil)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalNotebook.current.pencil)
                 }
             }
             actions()
