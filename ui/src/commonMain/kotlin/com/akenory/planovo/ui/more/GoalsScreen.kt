@@ -128,7 +128,7 @@ private fun NowBlock(goals: Goals) {
         style = MaterialTheme.typography.bodyMedium,
         color = n.pencil,
     )
-    if (title != null) Text(title, style = HandText.section.hand(), color = n.ink, modifier = Modifier.semantics { heading() })
+    if (title != null) Text(title, style = HandText.section.hand(), color = n.text, modifier = Modifier.semantics { heading() })
     when (level) {
         2 -> {
             val date = goals.levelTwo

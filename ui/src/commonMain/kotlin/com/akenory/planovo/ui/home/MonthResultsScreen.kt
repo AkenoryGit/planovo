@@ -123,7 +123,7 @@ fun MonthResultsContent(
         Text(
             "Одна идея на ${Words.monthName(results.month.plusMonths(1).month)}",
             style = HandText.note.hand(),
-            color = n.ink,
+            color = n.text,
             modifier = Modifier.semantics { heading() },
         )
         Text(results.thought, style = MaterialTheme.typography.bodyLarge)

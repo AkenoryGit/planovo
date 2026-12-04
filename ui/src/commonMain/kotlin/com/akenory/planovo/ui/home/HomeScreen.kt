@@ -347,7 +347,7 @@ private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Цель", style = HandText.note.hand(), color = n.ink, modifier = Modifier.weight(1f))
+            Text("Цель", style = HandText.note.hand(), color = n.text, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = n.ink, modifier = Modifier.size(20.dp))
         }
         Text(line, style = MaterialTheme.typography.bodyLarge)

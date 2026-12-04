@@ -4,6 +4,8 @@ package com.akenory.planovo.ui.feed
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -279,16 +281,18 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onMove: () -> Unit, on
 }
 
 /**
- * Шапка ленты по макету C: «Лента / Месяц» — крупные слова Caveat, выбранное чернилами с красной волной,
- * справа — поиск (этап 15а) и переход к дате в рамке.
+ * Шапка ленты («Графит»): «Лента / Месяц» — переключатель-«таблетка», справа — поиск и переход к дате.
  */
 @Composable
 private fun FeedHeader(monthView: Boolean, onMonthView: (Boolean) -> Unit, onPickDate: () -> Unit, onSearch: () -> Unit) {
-    MarginRow(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
+    val n = LocalNotebook.current
+    Box(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                HeaderWord("Лента", !monthView) { onMonthView(false) }
-                HeaderWord("Месяц", monthView) { onMonthView(true) }
+            Row(
+                Modifier.weight(1f).padding(end = 8.dp).clip(RoundedCornerShape(percent = 50)).background(n.sheet).padding(4.dp).selectableGroup(),
+            ) {
+                HeaderWord("Лента", !monthView, Modifier.weight(1f)) { onMonthView(false) }
+                HeaderWord("Месяц", monthView, Modifier.weight(1f)) { onMonthView(true) }
             }
             InkIconButton(Icons.Filled.Search, contentDescription = "Поиск по ленте", onClick = onSearch)
             InkIconButton(Icons.Filled.DateRange, contentDescription = "Перейти к дате", onClick = onPickDate)
@@ -297,17 +301,18 @@ private fun FeedHeader(monthView: Boolean, onMonthView: (Boolean) -> Unit, onPic
 }
 
 @Composable
-private fun HeaderWord(word: String, selected: Boolean, onClick: () -> Unit) {
+private fun HeaderWord(word: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val n = LocalNotebook.current
-    val seed = currentCompositeKeyHash
-    Column(
-        Modifier.heightIn(min = 48.dp).selectable(selected = selected, role = Role.Tab, onClick = onClick).selectedWords(selected),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (selected) n.highlight else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .selectedWords(selected),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(word, style = HandText.section.hand(), color = if (selected) n.ink else n.pencil)
-        if (selected) HandWave(LocalSemanticColors.current.critical, Modifier.width(60.dp).height(8.dp), seed)
-        else Spacer(Modifier.height(8.dp))
+        Text(word, style = MaterialTheme.typography.labelLarge, color = if (selected) n.text else n.pencil)
     }
 }
 
@@ -356,7 +361,7 @@ private fun FeedList(feed: Feed, budget: Budget, today: LocalDate, nav: FeedNav,
     }
 }
 
-/** Закреплённый заголовок месяца (макет C): месяц Caveat 34 и три суммы — пришло, ушло, остаток на конец. */
+/** Закреплённый заголовок месяца: месяц крупно и три суммы — пришло, ушло, остаток на конец. */
 @Composable
 private fun MonthHeader(summary: MonthSummary, budget: Budget, modifier: Modifier = Modifier) {
     // Шапка закреплена над списком: она непрозрачная, но на ней та же клетка, что под строками.
@@ -365,7 +370,7 @@ private fun MonthHeader(summary: MonthSummary, budget: Budget, modifier: Modifie
             Text(
                 Words.month(summary.month),
                 style = HandText.month.hand(),
-                color = LocalNotebook.current.ink,
+                color = LocalNotebook.current.text,
                 modifier = Modifier.semantics { heading() },
             )
             MonthFigures(summary, budget)
@@ -420,13 +425,13 @@ private fun Figure(label: String, value: com.akenory.planovo.core.Money?, color:
     }
 }
 
-/** Число дня на полях — красной ручкой, на высоте строки дня. */
+/** Число дня слева — крупно, на высоте строки дня. */
 @Composable
 private fun DayNumber(date: LocalDate) {
     Text(
         date.dayOfMonth.toString(),
         style = HandText.dayNumber.hand(1.2f),
-        color = LocalSemanticColors.current.critical,
+        color = LocalNotebook.current.text,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier.clearAndSetSemantics {}.padding(top = 4.dp),
@@ -461,7 +466,7 @@ private fun DayHeader(date: LocalDate, today: LocalDate, totals: DayBalance) {
         Text(
             (if (large) "${date.dayOfMonth} · " else "") + Words.weekday(date.dayOfWeek),
             style = HandText.note.hand(),
-            color = n.ink,
+            color = n.text,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
         if (isToday) Box(Modifier.align(Alignment.CenterVertically)) { TodayPill() }
@@ -477,15 +482,15 @@ private fun DayHeader(date: LocalDate, today: LocalDate, totals: DayBalance) {
     }
 }
 
-/** Метка «сегодня» — залита чернилами. */
+/** Метка «сегодня» — салатовая «таблетка». */
 @Composable
 private fun TodayPill() {
     val n = LocalNotebook.current
     Text(
         "сегодня",
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = n.onInk,
-        modifier = Modifier.background(n.ink, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        color = n.onAccent,
+        modifier = Modifier.background(n.accent, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -502,8 +507,8 @@ private fun DayTotal(day: FeedDay, budget: Budget) {
 }
 
 /**
- * День в ленте (макет C): число на полях красной ручкой, день недели и «сегодня», операции, «ещё N · сумма»,
- * в конце — черта и остаток на конец дня. Прошедшие дни — бледнее; выбранный на Fold — цветом выделения.
+ * День в ленте — плитка: число слева, день недели и «сегодня», операции, «ещё N · сумма», внизу — остаток
+ * на конец дня. Прошедшие дни — бледнее; выбранный на Fold — с салатовой рамкой.
  */
 @Composable
 private fun FeedDayRow(
@@ -518,15 +523,19 @@ private fun FeedDayRow(
     nav: FeedNav,
 ) {
     val n = LocalNotebook.current
+    val shape = RoundedCornerShape(24.dp)
     Box(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) n.highlight else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .clip(shape)
+            .background(n.sheet)
+            .then(if (selected) Modifier.border(1.5.dp, n.ink, shape) else Modifier)
             .clickable(onClick = onClick)
             .alpha(if (day.date < today) 0.62f else 1f),
     ) {
         MarginRow(
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
             margin = if (largeFont()) null else { { DayNumber(day.date) } },
         ) {
             Column {

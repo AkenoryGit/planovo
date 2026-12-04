@@ -120,7 +120,7 @@ fun MonthView(feed: Feed, budget: Budget, today: LocalDate, nav: FeedNav, showDe
                 Text(
                     month?.let { Words.month(it) } ?: "",
                     style = HandText.section.hand(),
-                    color = LocalNotebook.current.ink,
+                    color = LocalNotebook.current.text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )

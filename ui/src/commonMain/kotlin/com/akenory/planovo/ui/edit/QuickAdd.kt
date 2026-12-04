@@ -388,7 +388,7 @@ fun CategoryPickerContent(budget: Budget, kind: SectionKind, onPick: (root: Long
                         Text(
                             section.name,
                             style = HandText.note.hand(),
-                            color = n.ink,
+                            color = n.text,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }

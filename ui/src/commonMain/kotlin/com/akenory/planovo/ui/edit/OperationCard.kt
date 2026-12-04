@@ -80,7 +80,6 @@ import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.PaperSheet
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
-import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.theme.LocalNotebook
@@ -146,20 +145,20 @@ fun OperationCardContent(
         }
     }
 
-    // Карточка — лист в клетку с полями (ТЗ дизайна 7); клетка едет вместе с прокруткой.
+    // Карточка («Графит»): значок, название и сумма крупно по центру, ниже — свойства строками.
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxWidth().paper(rememberPaper(scroll)).verticalScroll(scroll).sheetText().padding(top = 8.dp, bottom = 24.dp),
+        Modifier.fillMaxWidth().paper(rememberPaper(scroll)).verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Значок 40 dp и название Caveat 28 чернилами.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CategoryBadge(budget, op.categoryId, size = 40.dp)
+        // Значок 56 dp и название крупно.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CategoryBadge(budget, op.categoryId, size = 56.dp)
             Column(Modifier.weight(1f)) {
                 Text(
                     label.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = LocalNotebook.current.ink,
+                    color = LocalNotebook.current.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
@@ -232,35 +231,40 @@ fun OperationCardContent(
             }
         }
 
-        InfoRow("Дата", Words.fullDate(op.date).replaceFirstChar { it.uppercaseChar() } +
-            (op.plannedDate?.takeIf { it != op.date }?.let { " · по плану ${Words.short(it)}" } ?: ""))
-        InfoRow(
-            "Статус",
-            when {
-                op.status == OpStatus.FACT -> "прошло"
-                op.status == OpStatus.SKIPPED -> "пропущено — в расчёт не входит"
-                op.needsCheck -> "не отмечено — день прошёл"
-                else -> "план"
-            },
-            if (op.needsCheck) semantic.warning else colors.onSurface,
-        )
-        who?.let { InfoRow("Внесено", it) }
-        if (rule != null) {
-            // ТЗ 5.3: «Регулярная: каждое 10-е» и переход к правилу. Шрифт крупнее обычного — «К правилу» строкой ниже,
-            // иначе расписание рвётся посреди даты («10.01.20 / 27»).
-            if (largeFont() || LocalDensity.current.fontScale > 1.1f) {
-                InfoRow("Регулярная", Words.schedule(rule))
-                PenButton(onClick = { onOpenRule(rule) }) { Text("К правилу") }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { InfoRow("Регулярная", Words.schedule(rule)) }
-                    PenButton(onClick = { onOpenRule(rule) }) { Text("К правилу") }
+        // Свойства — плиткой, строками «подпись — значение».
+        Sticky(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                InfoRow("Дата", Words.fullDate(op.date).replaceFirstChar { it.uppercaseChar() } +
+                    (op.plannedDate?.takeIf { it != op.date }?.let { " · по плану ${Words.short(it)}" } ?: ""))
+                InfoRow(
+                    "Статус",
+                    when {
+                        op.status == OpStatus.FACT -> "прошло"
+                        op.status == OpStatus.SKIPPED -> "пропущено — в расчёт не входит"
+                        op.needsCheck -> "не отмечено — день прошёл"
+                        else -> "план"
+                    },
+                    if (op.needsCheck) semantic.warning else colors.onSurface,
+                )
+                who?.let { InfoRow("Внесено", it) }
+                if (rule != null) {
+                    // ТЗ 5.3: «Регулярная: каждое 10-е» и переход к правилу. Шрифт крупнее обычного — «К правилу» строкой ниже,
+                    // иначе расписание рвётся посреди даты («10.01.20 / 27»).
+                    if (largeFont() || LocalDensity.current.fontScale > 1.1f) {
+                        InfoRow("Регулярная", Words.schedule(rule))
+                        PenButton(onClick = { onOpenRule(rule) }) { Text("К правилу") }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { InfoRow("Регулярная", Words.schedule(rule)) }
+                            PenButton(onClick = { onOpenRule(rule) }) { Text("К правилу") }
+                        }
+                    }
+                }
+                op.plannedAmount?.takeIf { it != op.amount }?.let { InfoRow("По плану", it.format(withKopecks = true)) }
+                op.purchaseId?.let { id -> budget.purchases.firstOrNull { it.id == id } }?.let { p ->
+                    InfoRow("Покупка", "${p.title} · «План» → «Покупки»")
                 }
             }
-        }
-        op.plannedAmount?.takeIf { it != op.amount }?.let { InfoRow("По плану", it.format(withKopecks = true)) }
-        op.purchaseId?.let { id -> budget.purchases.firstOrNull { it.id == id } }?.let { p ->
-            InfoRow("Покупка", "${p.title} · «План» → «Покупки»")
         }
         // Корректировка счёта (ТЗ 4.6): сумма из банка, правка и удаление.
         val adjustment = if (op.source == OperationSource.ADJUSTMENT) budget.adjustments.firstOrNull { it.id == op.sourceId } else null

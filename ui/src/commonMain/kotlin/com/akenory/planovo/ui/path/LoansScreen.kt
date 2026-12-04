@@ -193,7 +193,7 @@ private fun EarlyBlock(forecast: Forecast, plan: DebtPlan, actions: LoansActions
                     EarlyMode.TERM -> "≈ переплата меньше на ${moneyText(effect.saved)}, закроется на ${effect.monthsEarlier} ${Words.plural(effect.monthsEarlier, "месяц", "месяца", "месяцев")} раньше"
                     EarlyMode.PAYMENT -> "≈ платёж станет ${moneyText(effect.newPayment ?: Money.ZERO)}, переплата меньше на ${moneyText(effect.saved)}"
                 }
-                Text(line, style = HandText.note.hand(), color = n.ink)
+                Text(line, style = HandText.note.hand(), color = n.text)
                 Hint("Оценка: банк может насчитать немного иначе.")
             }
             if (done) {

@@ -164,7 +164,7 @@ private fun LedgerRow(m: MonthSummary, budget: Budget, large: Boolean, onClick: 
             Text(
                 Words.month(m.month).substringBefore(' '),
                 style = HandText.more.hand(),
-                color = n.ink,
+                color = n.text,
                 modifier = Modifier.weight(1f),
             )
             // TalkBack читает сумму вместе с подписью столбца: шапка ведомости для него скрыта.

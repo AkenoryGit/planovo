@@ -50,7 +50,7 @@ fun focusText(focus: PathFocus): String = when (focus) {
 fun AdviceContent(advices: Advices, actions: AdviceActions) {
     val n = LocalNotebook.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(focusText(advices.focus), style = HandText.note.hand(), color = n.ink)
+        Text(focusText(advices.focus), style = HandText.note.hand(), color = n.text)
 
         if (advices.items.isEmpty()) {
             Sticky(Modifier.fillMaxWidth()) {

@@ -102,7 +102,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
             RankBadge(path.rank, size = if (largeFont()) 72.dp else 96.dp)
             Column(Modifier.weight(1f)) {
                 Text("РАНГ ${path.rank} ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelMedium, color = n.pencil)
-                Text(path.name, style = HandText.section.hand(), color = n.ink, modifier = Modifier.semantics { heading() })
+                Text(path.name, style = HandText.section.hand(), color = n.text, modifier = Modifier.semantics { heading() })
                 rankSince(path.rankDate, path.today)?.let { Hint(it) }
                 path.next?.let { MoreLink("следующий — «${Ranks.name(it)}»", onClick = actions.onRanks) }
             }
@@ -165,7 +165,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 )
                 if (path.paused) Hint("Шаги продолжатся, когда закроете задачу выше.")
                 else if (steps.toNext > Money.ZERO) {
-                    Text("До следующего кубика — ${moneyText(steps.toNext)}", style = HandText.note.hand(), color = n.ink)
+                    Text("До следующего кубика — ${moneyText(steps.toNext)}", style = HandText.note.hand(), color = n.text)
                 }
             }
         }
@@ -444,7 +444,7 @@ fun CushionTakeContent(forecast: Forecast, path: PathView, actions: TakeActions)
         }
         if (r == CushionReason.WANT) {
             Sticky(Modifier.fillMaxWidth()) {
-                Text("Давайте не спешить", style = HandText.note.hand(), color = n.ink)
+                Text("Давайте не спешить", style = HandText.note.hand(), color = n.text)
                 Text(
                     "Подушка — на случай беды. Если покупка правда нужна, подождите ${Words.plural(cooling, "день", "дня", "дней").let { "$cooling $it" }}: желание останется — возьмёте.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -494,7 +494,7 @@ fun LevelUpContent(rank: Int, nextStep: Money?, onForward: () -> Unit, onShare: 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("РАНГ $rank ИЗ ${Ranks.MAX}", style = MaterialTheme.typography.labelLarge, color = n.pencil)
         RankBadge(rank, size = if (largeFont()) 140.dp else 176.dp)
-        Text("Новый ранг!", style = HandText.screen.hand(), color = n.ink, textAlign = TextAlign.Center)
+        Text("Новый ранг!", style = HandText.screen.hand(), color = n.text, textAlign = TextAlign.Center)
         Text(Ranks.name(rank), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(RankMetal.MEANING[rank] + ".", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         val next = (rank + 1).takeIf { it <= Ranks.MAX }
@@ -534,7 +534,7 @@ fun ShareCard(rank: Int, who: String?, modifier: Modifier = Modifier) {
         Text(
             (who?.let { "$it теперь — " } ?: "Мы теперь — ") + "«${Ranks.name(rank)}»",
             style = HandText.note.hand(),
-            color = n.ink,
+            color = n.text,
             textAlign = TextAlign.Center,
         )
         Text("Ранг $rank из ${Ranks.MAX} · ${RankMetal.MEANING[rank].lowercase()}", style = MaterialTheme.typography.bodyMedium, color = n.text, textAlign = TextAlign.Center)
