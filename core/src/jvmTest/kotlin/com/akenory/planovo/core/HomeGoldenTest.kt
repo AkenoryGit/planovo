@@ -74,7 +74,10 @@ class HomeGoldenTest {
         assertEquals(d("2026-11-25"), a.nextIncome)
         assertEquals(11, a.daysLeft)
         assertEquals(Money.rub(23_732), a.plan)
-        assertEquals(Money.rub(2_150), a.perDay)
+        assertEquals(Money.rub(2_150), a.planDay)
+        // Но впереди трудный день (остаток ниже лимитов кредиток) — с учётом всего плана свободных денег нет (05.12).
+        assertTrue(a.short)
+        assertEquals(Money.ZERO, a.perDay)
         // Месяц назад (14.10) на картах было больше: без отметок фактов разница — по плану.
         assertEquals(d("2026-10-14"), h.change!!.since)
     }
