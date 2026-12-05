@@ -1400,7 +1400,7 @@ class ScreensTest {
 
     @Composable
     private fun PathPage(view: com.akenory.planovo.core.calc.PathView = rankOne, b: Budget = goalsBudget) =
-        ScrollPage(wide = false, title = "Путь семьи") {
+        ScrollPage(wide = false, title = "Финансовый путь") {
             com.akenory.planovo.ui.path.PathContent(b, view, goals, com.akenory.planovo.ui.path.PathActions())
         }
 

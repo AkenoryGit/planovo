@@ -104,7 +104,15 @@ data class PathSteps(
     val nextWin: String? = null,
     /** Насколько заполнен текущий кубик (0…1). */
     val partial: Float = 0f,
+    /** Откуда и докуда идут шаги: у подушки — суммы в подушке, у кредитов — сколько тела выплачено. */
+    val start: Money = Money.ZERO,
+    val end: Money = Money.ZERO,
+    val debts: Boolean = false,
 ) {
+    /** Цель каждого шага по порядку (последний — ровно [end]); для списка «Все шаги» (05.12, Дмитрий). */
+    val targets: List<Money>
+        get() = (1..total).map { i -> minOf(end, Money(start.kopecks + size.kopecks * i)) }
+
     val fraction: Float get() = if (total == 0) 1f else done.toFloat() / total
 
     /** До следующего кубика осталось. */
@@ -129,6 +137,8 @@ data class PathView(
     val norm: Money,
     val levelUp: Int?,
     val task: NextTask? = null,
+    /** Нормы подушки и шага — для пояснения «откуда сумма» (подушка — от трат за квартал). */
+    val norms: Norms = Norms.LEGACY,
 ) {
     val name: String get() = Ranks.name(rank)
     val next: Int? get() = (rank + 1).takeIf { it <= Ranks.MAX }
@@ -204,7 +214,7 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
     }.sortedByDescending { it.date }
 
     val task = nextTask(today, tasks, steps, focus, cushionNow, norms, target)
-    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp, task)
+    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp, task, norms)
 }
 
 /**
@@ -279,7 +289,7 @@ private fun cushionSteps(now: Money, from: Money, to: Money, pace: Money, fallba
     val passed = (now - from).kopecks.coerceIn(0, span)
     val done = (passed / size).toInt()
     val partial = if (done >= total) 0f else (passed % size).toFloat() / size
-    return PathSteps(done, total, Money(size), maxOf(Money.ZERO, to - now), partial = partial)
+    return PathSteps(done, total, Money(size), maxOf(Money.ZERO, to - now), partial = partial, start = from, end = to)
 }
 
 private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
@@ -299,7 +309,7 @@ private fun debtSteps(loans: List<DebtPlan>, today: LocalDate): PathSteps? {
         val n = p.points.count { it.date > today && it.date <= p.payoff!! }
         if (n <= 0) null else "через ${Words.payments(n)}: ${p.name}"
     }
-    return PathSteps(done, total, Money(size), Money(left), win, partial)
+    return PathSteps(done, total, Money(size), Money(left), win, partial, start = Money.ZERO, end = Money(start), debts = true)
 }
 
 /**

@@ -91,7 +91,7 @@ internal fun PathTab(
     val advices = remember(state.forecast, state.goals, path, hiddenAdvice) { state.forecast.advices(state.goals, path, hiddenAdvice) }
     when (page) {
         null -> PaperColumn(maxWidth = if (wide) 1000.dp else 720.dp) {
-            ScreenTitle(if (familyNames != null) "Путь семьи" else "Мой путь") {
+            ScreenTitle("Финансовый путь") {
                 if (onOpenMore != null) InkIconButton(Icons.Filled.Menu, contentDescription = "Ещё: настройки, отчёты, семья", onClick = onOpenMore)
             }
             Column(Modifier.sheetText().padding(top = 8.dp, bottom = 16.dp)) {

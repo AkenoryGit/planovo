@@ -103,10 +103,63 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 
 /** Чем занят «Путь» сейчас — словами (доска «Путь v2»: «Сейчас главное»). */
 private fun focusTitle(focus: PathFocus): Pair<String, String> = when (focus) {
-    PathFocus.CUSHION -> "Подушка" to "Сначала — подушка на месяц трат: тогда неожиданная поломка не превратится в кредит."
+    PathFocus.CUSHION -> "Подушка" to "Сначала — подушка на полмесяца трат: тогда неожиданная поломка не превратится в кредит."
     PathFocus.DEBTS -> "Дорогие долги" to "Платежи по кредитам съедают доход. Пока они есть, всё остальное движется медленно."
     PathFocus.BIG_CUSHION -> "Подушка на 3–6 месяцев" to "Долгов нет — теперь запас на случай, если пропадёт доход."
     PathFocus.SAVINGS -> "Накопления" to "Дальше — копилки и накопления. Эти ранги отмечаете вы сами, когда условия выполнены."
+}
+
+/**
+ * Все шаги до следующего ранга (05.12, Дмитрий: «нажать и увидеть все шаги и как они двигаются»): цель каждого,
+ * пройденные — галочкой, текущий — сколько уже есть. Сверху — откуда цель (подушка — от трат за квартал).
+ */
+@Composable
+private fun AllSteps(path: PathView, steps: com.akenory.planovo.core.calc.PathSteps, nextName: String) {
+    val n = LocalNotebook.current
+    val semantic = LocalSemanticColors.current
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val norms = path.norms
+        val why = when (path.focus) {
+            PathFocus.CUSHION -> if (norms.spend > Money.ZERO) {
+                "Подушка для «$nextName» — полмесяца ваших трат: в этом квартале в среднем ${moneyText(norms.spend)} в месяц " +
+                    "(план и факт, с платежами по кредитам) → ${moneyText(steps.end)}. Цель пересчитывается раз в квартал" +
+                    (if (norms.own) "; ваша своя сумма выше расчёта — берём её." else ".")
+            } else {
+                "Подушка для «$nextName» — ${moneyText(steps.end)}."
+            }
+            PathFocus.BIG_CUSHION -> "Подушка на 6 месяцев трат: в среднем ${moneyText(norms.spend)} в месяц → ${moneyText(steps.end)}."
+            PathFocus.DEBTS -> "Все кредиты вместе: ${moneyText(steps.end)} тела; шаг — сколько уходит в месяц по платежам."
+            PathFocus.SAVINGS -> null
+        }
+        why?.let { Hint(it) }
+        val have = if (steps.debts) Money(steps.end.kopecks - steps.left.kopecks) else path.cushion
+        steps.targets.forEachIndexed { i, target ->
+            val done = i < steps.done
+            val current = i == steps.done
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    if (done) "✓" else "${i + 1}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (done) semantic.good else if (current) n.ink else n.pencil,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.size(24.dp),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (steps.debts) "выплатить ${moneyText(target)}" else "в подушке ${moneyText(target)}") +
+                            if (i == steps.total - 1) " — «$nextName»" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (done || current) n.text else n.pencil,
+                    )
+                    if (current) Hint("сейчас ${moneyText(have)} · ещё ${moneyText(maxOf(Money.ZERO, target - have))}")
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -163,7 +216,8 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 line = "вернули ${moneyText(t.have)} из ${moneyText(t.goal)}", color = semantic.warning, onClick = actions.onCushion,
             )
         } else if (steps != null && next != null) {
-            Sticky(Modifier.fillMaxWidth()) {
+            var allSteps by rememberSaveable { mutableStateOf(false) }
+            Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = if (allSteps) "скрыть шаги" else "все шаги") { allSteps = !allSteps }) {
                 Text("СЛЕДУЮЩИЙ ШАГ", style = MaterialTheme.typography.labelMedium, color = n.ink)
                 Text(
                     if (steps.toNext > Money.ZERO) "Ещё ${moneyText(steps.toNext)}" else "Шаг ${minOf(steps.done + 1, steps.total)}",
@@ -171,7 +225,8 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                     color = n.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                Hint("шаг ${minOf(steps.done + 1, steps.total)} из ${steps.total} · шаг — ${moneyText(steps.size)}")
+                Hint("шаг ${minOf(steps.done + 1, steps.total)} из ${steps.total} · шаг — ${moneyText(steps.size)}" + if (allSteps) "" else " · все шаги ›")
+                if (allSteps) AllSteps(path, steps, Ranks.name(next))
             }
         }
 
