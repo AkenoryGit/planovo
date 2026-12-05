@@ -4,7 +4,9 @@ import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.calc.Zone
+import com.akenory.planovo.core.calc.bottom
 import com.akenory.planovo.core.calc.dailyAllowance
+import com.akenory.planovo.core.calc.daysUntil
 import com.akenory.planovo.core.calc.hardDay
 import com.akenory.planovo.core.calc.isNotable
 import com.akenory.planovo.core.calc.monthAgo
@@ -101,13 +103,28 @@ class NewHomeTest {
         // 8 000 еды 10-го и 1 000 кафе без плана 12-го; разовая по плану 13-го и вещи — не повседневное.
         assertEquals(rub(9_000), a.spentBefore)
         assertEquals(rub(1_500), a.spentToday)
-        // (35 000 − 9 000) / 27 = 962,96 → вниз до 10 ₽.
-        assertEquals(rub(960), a.perDay)
-        assertTrue(a.overToday)
-        assertEquals(rub(-540), a.todayLeft)
-        // Завтра: (35 000 − 10 500) / 26 = 942,31 → 940.
-        assertEquals(rub(940), a.tomorrow)
+        // По плану: (35 000 − 9 000) / 27 = 962,96 → вниз до 10 ₽.
+        assertEquals(rub(960), a.planDay)
         assertFalse(a.overPlan)
+        // Самый низкий день впереди выше минимума — запас сверх плана делится на дни до него (не меньше 27).
+        val f = Forecast(everyday, d("2026-10-14"))
+        val low = f.bottom()!!
+        assertEquals(low.date, a.low)
+        assertTrue(a.adjust > Money.ZERO && !a.short)
+        val days = maxOf(27, d("2026-10-14").daysUntil(low.date) + 1)
+        assertEquals((low.balance + rub(1_500)).dividedBy(days), a.adjust)
+        assertTrue(a.perDay > a.planDay)
+    }
+
+    @Test
+    fun dailyAllowanceShrinksBeforeAHardDay() {
+        // Ремонт машины 200 000 ₽ 25 октября — остаток уходит ниже нуля: сумма на день меньше плана.
+        val b = everyday.copy(oneOffs = everyday.oneOffs + OneOff(20, d("2026-10-25"), rub(200_000), THINGS))
+        val a = Forecast(b, d("2026-10-14")).dailyAllowance()!!
+        assertTrue(a.short)
+        assertTrue(a.low != null && a.low!! >= d("2026-10-25"))
+        assertTrue(a.perDay < a.planDay)
+        assertTrue(a.perDay >= Money.ZERO)
     }
 
     @Test

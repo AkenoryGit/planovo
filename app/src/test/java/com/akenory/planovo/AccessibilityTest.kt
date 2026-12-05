@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.dailyAllowance
 import com.akenory.planovo.core.calc.home
 import com.akenory.planovo.core.calc.monthSummary
 import com.akenory.planovo.core.calc.months
@@ -313,12 +314,14 @@ class AccessibilityTest {
         show {
             HomeScreen(budget = budget, home = f.home(), wide = false, hideAmounts = false, onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f)
         }
-        // 2 150 ₽ на сегодня — словами, одним узлом с подписью «Можно тратить сегодня».
+        // Сумма на сегодня — словами, одним узлом с подписью «Можно тратить сегодня».
+        val left = f.dailyAllowance()!!.let { if (it.overPlan || it.overToday || it.perDay == com.akenory.planovo.core.Money.ZERO) com.akenory.planovo.core.Money.ZERO else it.todayLeft }
+        val expected = com.akenory.planovo.core.text.Spoken.money(left)
         val nodes = compose.onAllNodes(hasText("Можно тратить сегодня", substring = true)).fetchSemanticsNodes()
         assertEquals(1, nodes.size)
         val said = (nodes.single().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
             nodes.single().config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")
-        assertTrue(said, said.contains("две тысячи сто пятьдесят"))
+        assertTrue("$said / $expected", said.contains(expected))
     }
 
     @Test

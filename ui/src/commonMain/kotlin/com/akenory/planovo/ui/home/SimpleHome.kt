@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -95,25 +99,32 @@ internal fun MoneyCard(
 
 /**
  * «Можно тратить сегодня» — одна сумма крупно, полоса «сколько из дневного потрачено» и одна строка под ней.
- * План до дохода израсходован — крупно 0 оранжевым. TalkBack читает плитку одним узлом, суммы словами.
+ * Сумма согласована со всем планом (05.12): впереди трудный день — урезана, запас — чуть больше плана.
+ * Касание — «Как считается»: план, поправка по самому низкому дню и итог. TalkBack читает плитку одним узлом.
  */
 @Composable
 private fun DailyHero(daily: DailyAllowance) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    // Главная цифра экрана — единственная салатовая плитка; перерасход — плитка тёплого цвета.
-    val warn = daily.overPlan || daily.overToday
+    var open by rememberSaveable { mutableStateOf(false) }
+    // Главная цифра экрана — единственная салатовая плитка; перерасход или урезано до нуля — плитка тёплого цвета.
+    val warn = daily.overPlan || daily.overToday || daily.perDay == Money.ZERO
     val fill = if (warn) semantic.warningContainer else n.accent
     val ink = if (warn) n.text else n.onAccent
     val quiet = if (warn) n.pencil else n.onAccent.copy(alpha = 0.72f)
-    Sticky(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, fill = fill) {
+    Sticky(
+        Modifier.fillMaxWidth()
+            .clickable(onClickLabel = if (open) "скрыть расчёт" else "как считается") { open = !open }
+            .semantics(mergeDescendants = true) {},
+        fill = fill,
+    ) {
         Text("Можно тратить сегодня", style = MaterialTheme.typography.labelLarge, color = quiet)
         val until = daily.daysToIncome?.let { "до дохода ${Words.days(it)}" } ?: "до конца месяца ${Words.days(daily.daysLeft)}"
         val left = if (warn) Money.ZERO else daily.todayLeft
         Amount(
             left,
             MoneyText.hero.copy(fontSize = 52.sp, lineHeight = 60.sp),
-            color = if (daily.overPlan) semantic.warning else ink,
+            color = if (daily.overPlan || daily.perDay == Money.ZERO) semantic.warning else ink,
             animate = true,
         )
         if (!daily.overPlan && daily.spentToday > Money.ZERO) {
@@ -125,12 +136,49 @@ private fun DailyHero(daily: DailyAllowance) {
                 )
             }
         }
+        val lowDay = daily.low?.let { Words.dayMonth(it) }
         when {
             daily.overPlan -> Caption("план до дохода потрачен · $until", semantic.warning)
             daily.overToday -> Caption("сегодня больше на ${sum(-daily.todayLeft)} · $until", semantic.warning)
+            daily.short && lowDay != null -> Caption(
+                (if (daily.perDay == Money.ZERO) "впереди не хватает" else "меньше плана") + " — дотянуть до $lowDay · $until",
+                if (warn) semantic.warning else quiet,
+            )
             daily.spentToday > Money.ZERO -> Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)} · $until", quiet)
             else -> Caption(until, quiet)
         }
+        if (open) DailyExplain(daily, if (warn) n.text else n.onAccent, quiet)
+    }
+}
+
+/** «Как считается» под суммой на день: план повседневного, поправка по самому низкому дню, итог. */
+@Composable
+private fun DailyExplain(daily: DailyAllowance, ink: androidx.compose.ui.graphics.Color, quiet: androidx.compose.ui.graphics.Color) {
+    val period = daily.daysToIncome?.let { "до дохода" } ?: "до конца месяца"
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Как считается", style = MaterialTheme.typography.titleSmall, color = ink)
+        Text(
+            "Повседневное по плану $period — ${sum(daily.plan)}, уже потрачено ${sum(daily.spentBefore)}: " +
+                "по ${sum(daily.planDay)} в день на ${Words.days(daily.daysLeft)}.",
+            style = MaterialTheme.typography.bodySmall, color = ink,
+        )
+        val low = daily.low
+        val reserve = daily.reserve
+        if (low != null && reserve != null) {
+            val day = Words.dayMonth(low, withYear = low.year != daily.today.year)
+            val per = sum(daily.adjust.abs())
+            Text(
+                if (daily.short) {
+                    "С учётом всех трат из плана — платежей, ремонтов, подарков — самый низкий день впереди $day: " +
+                        "на ${sum(reserve.abs())} ниже минимума. Чтобы дотянуть, — минус $per в день."
+                } else {
+                    "С учётом всех трат из плана — платежей, ремонтов, подарков — самый низкий день впереди $day: " +
+                        "запас ${sum(reserve)} сверх минимума. Его можно тратить понемногу — плюс $per в день."
+                },
+                style = MaterialTheme.typography.bodySmall, color = ink,
+            )
+        }
+        Text("Итого на сегодня — ${sum(daily.perDay)}. Тратите столько — план сбудется.", style = MaterialTheme.typography.bodySmall, color = quiet)
     }
 }
 

@@ -61,8 +61,14 @@ internal fun Forecast.isPayday(op: Operation): Boolean =
 /**
  * Сумма на день. Период — от прошлого дохода ([from]) до дня перед следующим ([until]); следующего дохода
  * в ближайшие два месяца нет ([nextIncome] == null) — до конца месяца. [plan] — повседневное по плану на период,
- * [spentBefore] — потрачено в периоде до сегодня, [spentToday] — сегодня. [perDay] — на сегодня: остаток плана на
- * начало дня, делённый на оставшиеся дни ([daysLeft], сегодня тоже), вниз до 10 ₽; не меньше нуля.
+ * [spentBefore] — потрачено в периоде до сегодня, [spentToday] — сегодня.
+ *
+ * С 05.12.2026 (Дмитрий: «учитывать все запланированные траты») сумма согласована со всем планом:
+ * [planDay] — по плану повседневного (остаток плана на начало дня ÷ оставшиеся дни [daysLeft], сегодня тоже);
+ * [adjust] — поправка по прогнозу: самый низкий остаток впереди [lowBalance] (на [low]) выше минимума — запас
+ * делится на дни до этой точки, но не меньше дней до дохода (плюс); ниже — нехватка делится на дни до неё (минус).
+ * [perDay] = [planDay] + [adjust], вниз до 10 ₽; не меньше нуля. Если тратить по [perDay], ремонты, подарки и
+ * платежи из плана останутся оплачены, а остаток не опустится ниже минимума.
  */
 data class DailyAllowance(
     val today: LocalDate,
@@ -74,7 +80,19 @@ data class DailyAllowance(
     val spentBefore: Money,
     val spentToday: Money,
     val perDay: Money,
+    val planDay: Money = perDay,
+    val adjust: Money = Money.ZERO,
+    val low: LocalDate? = null,
+    val lowBalance: Money? = null,
+    /** Минимум из настроек — от него считается запас или нехватка. */
+    val minimum: Money = Money.ZERO,
 ) {
+    /** Самый низкий день ниже минимума — сумма урезана, чтобы до него дотянуть. */
+    val short: Boolean get() = adjust < Money.ZERO
+
+    /** Запас или нехватка у самого низкого дня ([lowBalance] − [minimum]). */
+    val reserve: Money? get() = lowBalance?.let { it - minimum }
+
     /** Осталось на повседневное до конца периода с учётом сегодняшних трат (минус — потрачено больше плана). */
     val left: Money get() = plan - spentBefore - spentToday
 
@@ -89,7 +107,7 @@ data class DailyAllowance(
 
     /** На завтра и дальше, если сегодня больше не тратить; null — сегодня последний день периода. */
     val tomorrow: Money?
-        get() = if (daysLeft <= 1) null else floorTen(maxOf(Money.ZERO, left).dividedBy(daysLeft - 1))
+        get() = if (daysLeft <= 1) null else floorTen(maxOf(Money.ZERO, maxOf(Money.ZERO, left).dividedBy(daysLeft - 1) + adjust))
 
     /** Дней до дохода (с сегодня); null — дохода в ближайшие два месяца нет. */
     val daysToIncome: Int? get() = nextIncome?.let { today.daysUntil(it) }
@@ -121,15 +139,38 @@ fun Forecast.dailyAllowance(): DailyAllowance? {
     var plan = 0L
     var before = 0L
     var todaySpent = 0L
+    var todayUnplanned = 0L
     for (op in operations) {
         if (op.date < from) continue
         if (op.date > until) break
         filter.planOf(op)?.let { plan += it.kopecks }
         if (op.date <= today) {
-            filter.spentOf(op)?.let { if (op.date == today) todaySpent += it.kopecks else before += it.kopecks }
+            filter.spentOf(op)?.let {
+                if (op.date == today) {
+                    todaySpent += it.kopecks
+                    if (!filter.isEnvelope(op)) todayUnplanned += it.kopecks
+                } else {
+                    before += it.kopecks
+                }
+            }
         }
     }
     val daysLeft = today.daysUntil(until) + 1
-    val perDay = floorTen(maxOf(Money.ZERO, Money(plan - before).dividedBy(daysLeft)))
-    return DailyAllowance(today, from, until, nextIncome, daysLeft, Money(plan), Money(before), Money(todaySpent), perDay)
+    val planDay = maxOf(Money.ZERO, Money(plan - before).dividedBy(daysLeft))
+    // Поправка по самому низкому дню впереди. Сегодняшние траты без плана уже вычтены из прогноза, а из суммы на
+    // день они вычитаются отдельно («потрачено X из Y») — возвращаем их, чтобы не вычесть дважды.
+    val minimum = budget.settings.minimum
+    val bottom = bottom()
+    var adjust = Money.ZERO
+    if (bottom != null) {
+        val reserve = bottom.balance + Money(todayUnplanned) - minimum
+        val toLow = today.daysUntil(bottom.date) + 1
+        val days = if (reserve >= Money.ZERO) maxOf(toLow, daysLeft) else toLow
+        adjust = reserve.dividedBy(maxOf(1, days))
+    }
+    val perDay = floorTen(maxOf(Money.ZERO, planDay + adjust))
+    return DailyAllowance(
+        today, from, until, nextIncome, daysLeft, Money(plan), Money(before), Money(todaySpent), perDay,
+        planDay = floorTen(planDay), adjust = adjust, low = bottom?.date, lowBalance = bottom?.balance, minimum = minimum,
+    )
 }
