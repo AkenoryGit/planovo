@@ -159,6 +159,21 @@ private fun AllSteps(path: PathView, steps: com.akenory.planovo.core.calc.PathSt
                 }
             }
         }
+        // Норма подушки выросла после получения ранга — последний шаг (05.12, Дмитрий).
+        path.topUp?.let { up ->
+            val current = steps.done >= steps.total
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("${steps.total + 1}", style = MaterialTheme.typography.labelLarge, color = if (current) n.ink else n.pencil, textAlign = TextAlign.Center, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("пополнить подушку на ${moneyText(up)}", style = MaterialTheme.typography.bodyMedium, color = if (current) n.text else n.pencil)
+                    Hint("траты выросли — подушка ранга теперь ${moneyText(path.cushion + up)}; ранг остаётся")
+                }
+            }
+        }
     }
 }
 
@@ -220,12 +235,14 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
             Sticky(Modifier.fillMaxWidth().clickable(onClickLabel = if (allSteps) "скрыть шаги" else "все шаги") { allSteps = !allSteps }) {
                 Text("СЛЕДУЮЩИЙ ШАГ", style = MaterialTheme.typography.labelMedium, color = n.ink)
                 Text(
-                    if (steps.toNext > Money.ZERO) "Ещё ${moneyText(steps.toNext)}" else "Шаг ${minOf(steps.done + 1, steps.total)}",
+                    path.topUp?.takeIf { steps.done >= steps.total }?.let { "Пополнить подушку на ${moneyText(it)}" }
+                        ?: if (steps.toNext > Money.ZERO) "Ещё ${moneyText(steps.toNext)}" else "Шаг ${minOf(steps.done + 1, steps.total)}",
                     style = MaterialTheme.typography.titleLarge,
                     color = n.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                Hint("шаг ${minOf(steps.done + 1, steps.total)} из ${steps.total} · шаг — ${moneyText(steps.size)}" + if (allSteps) "" else " · все шаги ›")
+                val total = steps.total + if (path.topUp != null) 1 else 0
+                Hint("шаг ${minOf(steps.done + 1, total)} из $total · шаг — ${moneyText(steps.size)}" + if (allSteps) "" else " · все шаги ›")
                 if (allSteps) AllSteps(path, steps, Ranks.name(next))
             }
         }

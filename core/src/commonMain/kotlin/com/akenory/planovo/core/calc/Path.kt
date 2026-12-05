@@ -139,6 +139,8 @@ data class PathView(
     val task: NextTask? = null,
     /** Нормы подушки и шага — для пояснения «откуда сумма» (подушка — от трат за квартал). */
     val norms: Norms = Norms.LEGACY,
+    /** Норма подушки ранга выросла после его получения (траты выросли): пополнить на столько — последний шаг. */
+    val topUp: Money? = null,
 ) {
     val name: String get() = Ranks.name(rank)
     val next: Int? get() = (rank + 1).takeIf { it <= Ranks.MAX }
@@ -185,7 +187,11 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
         else -> 0
     }
     val rank = path.rank
-    val norm = Ranks.cushionNorm(rank, norms)
+    // Ранг держится по норме, с которой его получили (05.12, Дмитрий): выросли траты — паузы нет, а пополнение
+    // подушки до новой нормы — последним шагом к следующему рангу ([topUp]); уменьшились — молча, запас лучше.
+    val rankDate = path.rankDate
+    val heldNorms = if (rankDate != null && rankDate < today && Norms.quarter(rankDate) != Norms.quarter(today)) this.norms(rankDate) else norms
+    val norm = minOf(Ranks.cushionNorm(rank, heldNorms), Ranks.cushionNorm(rank, norms))
     val tasks = buildList {
         if (cushionNow < norm) add(PathTask.ReturnCushion(norm - cushionNow))
         if (rank >= 2 && openLoans.isNotEmpty()) add(PathTask.CloseDebts(openLoans.map { it.name }, Money(openLoans.sumOf { it.now.kopecks })))
@@ -213,8 +219,11 @@ fun Budget.path(today: LocalDate, goals: Goals = goals(today)): PathView {
         if (rank > 0) add(Victory("Ранг «${Ranks.name(rank)}»", path.rankDate))
     }.sortedByDescending { it.date }
 
-    val task = nextTask(today, tasks, steps, focus, cushionNow, norms, target)
-    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp, task, norms)
+    // Норма подушки ранга выросла после его получения: пополнить — последний шаг к следующему.
+    val current = Ranks.cushionNorm(rank, norms)
+    val topUp = (current - cushionNow).takeIf { rank >= 1 && tasks.isEmpty() && it > Money.ZERO && focus != PathFocus.BIG_CUSHION }
+    val task = nextTask(today, tasks, steps, focus, cushionNow, norms, target, topUp)
+    return PathView(today, rank, path.rankDate, reached, focus, steps, tasks, victories, cushionNow, norm, levelUp, task, norms, topUp)
 }
 
 /**
@@ -229,6 +238,7 @@ private fun Budget.nextTask(
     cushionNow: Money,
     norms: Norms,
     target: Int,
+    topUp: Money? = null,
 ): NextTask? {
     when (val t = tasks.firstOrNull()) {
         is PathTask.ReturnCushion -> return NextTask(NextTask.Kind.RETURN_CUSHION, have = cushionNow, goal = cushionNow + t.need)
@@ -245,8 +255,12 @@ private fun Budget.nextTask(
             return NextTask(NextTask.Kind.RETURN_TAKEN, have = if (back < Money.ZERO) Money.ZERO else back, goal = taken.amount)
         }
     }
-    val s = steps ?: return null
     val rankName = Ranks.name(target.coerceAtMost(Ranks.MAX))
+    // Шаги пройдены (или их нет), а норма подушки выросла — последний шаг: пополнить подушку.
+    if (topUp != null && (steps == null || steps.done >= steps.total)) {
+        return NextTask(NextTask.Kind.CUSHION_STEP, have = cushionNow, goal = cushionNow + topUp, stepLeft = topUp, rankName = rankName)
+    }
+    val s = steps ?: return null
     return when (focus) {
         PathFocus.CUSHION, PathFocus.BIG_CUSHION -> NextTask(
             NextTask.Kind.CUSHION_STEP,

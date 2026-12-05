@@ -198,4 +198,20 @@ class PathTest {
         val all = back.apply(back.putToCushion(rub(50_000), d("2026-10-27")))
         assertTrue(all.path(d("2026-10-28")).task?.kind != NextTask.Kind.RETURN_TAKEN)
     }
+
+    @Test
+    fun grownNormIsALastStepNotAPause() {
+        // Ранг 1 получен в октябре с подушкой 100 тыс.; с января траты выросли (аренда 300 тыс.) — норма выросла.
+        // Ранг держится по норме октября: паузы нет, а пополнение до новой нормы — последний шаг к следующему рангу.
+        val rent = rule(9, FOOD, rub(300_000), Schedule.MonthlyOnDay(2), "2027-01-02")
+        val base = budget.copy(rules = budget.rules + rent)
+        val withCushion = base.apply(base.setCushion(rub(100_000), today))
+        val ranked = withCushion.apply(withCushion.reachRank(1, today))
+        val p = ranked.path(d("2027-01-15"))
+        assertEquals(1, p.rank)
+        assertTrue(p.tasks.none { it is PathTask.ReturnCushion }, "рост трат — не пауза")
+        val up = assertNotNull(p.topUp)
+        assertTrue(up > Money.ZERO)
+        assertEquals(p.norms.one, rub(100_000) + up)
+    }
 }
