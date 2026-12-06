@@ -88,12 +88,15 @@ internal fun MoneyCard(
     onAdjust: () -> Unit,
     onOpenDate: (kotlinx.datetime.LocalDate) -> Unit,
     onOpenOp: (Operation) -> Unit,
+    today: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().semantics { paneTitle = "Деньги" }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         home.daily?.let { DailyHero(it) }
-        home.change?.let { ChangeLine(it) }
+        // Сегодняшние траты — сразу под суммой на день (06.12, Дмитрий: видеть при открытии, без прокрутки).
+        today?.invoke()
         MoneyTiles(budget, home, onAdjust, onOpenDate)
         HardDayTile(budget, home, onOpenDate)
+        home.change?.let { ChangeLine(it) }
     }
 }
 

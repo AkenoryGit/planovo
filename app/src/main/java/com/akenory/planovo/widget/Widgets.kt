@@ -82,10 +82,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
 // Виджеты на рабочий стол (ТЗ 8; «Графит», этап 22) — плитки: суммы — системным моноширинным (свои шрифты Glance
-// не подключает), «+» — салатовый круг. Большой подстраивается под размер: низкий — на картах, «+», трудный день;
-// 4 × 2 — ещё сумма на день, конец месяца и три ближайшие крупные с датой слева; 4 × 3 и выше — ещё график
-// ([WidgetArt]) и сегодняшние операции с кружком «прошло». Маленький 2 × 1 — на картах на салатовой плитке и
-// конец месяца. Скрытые суммы — точки.
+// не подключает), «+» — салатовый круг. С 06.12 (Дмитрий) — только крупные цифры: большой — «можно сегодня» и
+// «на картах», растянутый выше — ещё сегодняшние траты с квадратиком «прошло»; малый — «можно сегодня» и
+// «на картах» строкой ниже. Скрытые суммы — точки.
 
 /** Данные виджета — из базы, на сегодня; null — данных ещё нет. */
 suspend fun WidgetModel.Companion.load(context: Context): WidgetModel? {
@@ -241,6 +240,10 @@ private fun Plus() {
     }
 }
 
+/**
+ * Большой виджет (06.12, Дмитрий: «мелкий текст не читаю — 1–2 цифры крупно»): слева «можно сегодня» крупно
+ * на салатовой плитке, справа «на картах» и «+». Растянули выше — ещё сегодняшние траты с квадратиком «прошло».
+ */
 @Composable
 internal fun BigContent(m: WidgetModel?, size: DpSize) {
     val context = LocalContext.current
@@ -252,82 +255,46 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
             return@Sheet
         }
         val density = context.resources.displayMetrics.density
-        val low = size.height < 120.dp
-        val tall = size.height >= 260.dp
-        val chartHeight = 72.dp
-        // Сколько строк влезает: шапка с трудным днём ≈ 92 dp (+ 20 — строка суммы на день), черта — 9,
-        // строка «ближайших» — 26, график с подписью — 80, сегодняшняя — 30.
-        val dailyLine = if (low) null else m.dailyLine()
-        val header = 92f + if (dailyLine != null) 20f else 0f
-        val chartBlock = if (tall) chartHeight.value + 8f else 0f
-        val lineRows = if (low) 0 else ((size.height.value - header - 9f - chartBlock) / 26f).toInt().coerceIn(0, minOf(3, m.upcoming.size))
-        val todayRows = if (!tall) 0 else ((size.height.value - header - 9f - lineRows * 26f - chartBlock - 5f) / 30f).toInt().coerceIn(0, m.todayOps.size)
-
-        Column(GlanceModifier.fillMaxSize().padding(top = 12.dp, end = 12.dp)) {
-            // Шапка: на картах полностью в цвете зоны, «+» справа.
-            Row(GlanceModifier.fillMaxWidth()) {
-                Column(GlanceModifier.defaultWeight().padding(start = TextX)) {
-                    Text("На картах", style = plain(12, Pencil), maxLines = 1)
-                    val sum = m.full(m.balance)
-                    Text(sum, style = mono(26, zoneColor(m.balanceZone)), maxLines = 1)
+        val numbersHeight = if (size.height < 120.dp) size.height else 110.dp
+        val todayRows = ((size.height.value - numbersHeight.value - 16f) / 30f).toInt().coerceIn(0, m.todayOps.size)
+        Column(GlanceModifier.fillMaxSize().padding(8.dp)) {
+            Row(GlanceModifier.fillMaxWidth().height(numbersHeight - 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                DailyTile(m, GlanceModifier.defaultWeight().fillMaxHeight())
+                Spacer(GlanceModifier.width(8.dp))
+                Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("На картах", style = plain(12, Pencil), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                        Plus()
+                    }
+                    Text(m.full(m.balance), style = mono(20, zoneColor(m.balanceZone)), maxLines = 1)
                 }
-                Plus()
-            }
-            // Сумма на день (этап 15а): «на день 2 150 · до дохода 11 дн»; касание — главная.
-            if (dailyLine != null) {
-                val warn = m.daily?.let { it.overToday || it.overPlan } == true
-                Text(
-                    dailyLine,
-                    style = plain(13, if (warn) zoneColor(Zone.BELOW_MINIMUM) else TextColor),
-                    maxLines = 1,
-                    modifier = GlanceModifier.padding(start = TextX, top = 4.dp).clickable(open(OpenRequest.Home)),
-                )
-            }
-            // Трудный день (самый низкий остаток) и конец месяца.
-            Row(
-                GlanceModifier.fillMaxWidth().padding(start = TextX, top = 6.dp)
-                    .clickable(m.bottomDate?.let { open(OpenRequest.Feed(it)) } ?: open(OpenRequest.Home)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${m.bottomWord} ", style = plain(13, Pencil), maxLines = 1)
-                Text(m.money(m.bottom).noRub(), style = mono(13, zoneColor(m.bottomZone)), maxLines = 1)
-                m.bottomDate?.let { Text(" · ${shortDate(it, m.today)}", style = plain(13, Pencil), maxLines = 1) }
-                if (!low && size.width >= 300.dp) {
-                    Spacer(GlanceModifier.defaultWeight().width(8.dp))
-                    Text("конец ${MONTHS_SHORT[m.today.monthNumber - 1]} ", style = plain(13, Pencil), maxLines = 1)
-                    Text(m.money(m.monthEnd).noRub(), style = mono(13, zoneColor(m.monthEndZone)), maxLines = 1)
-                }
-            }
-            if (tall) {
-                Spacer(GlanceModifier.height(8.dp))
-                val chartWidth = size.width - 12.dp - TextX
-                // График — одной картинкой в цветах текущей темы (ТЗ дизайна 10); касание — к дну в ленте.
-                Image(
-                    provider = ImageProvider(WidgetArt.chart(context, m, chartWidth, chartHeight)),
-                    contentDescription = m.bottomDate?.let { "график на полгода; самый низкий остаток ${m.money(m.bottom)}, ${shortDate(it, m.today)}" },
-                    contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.padding(start = TextX).size(chartWidth, chartHeight)
-                        .clickable(m.bottomDate?.let { open(OpenRequest.Feed(it)) } ?: open(OpenRequest.Home)),
-                )
-            }
-            if (lineRows > 0) {
-                Box(GlanceModifier.fillMaxWidth().padding(start = TextX, top = 8.dp, bottom = 2.dp)) {
-                    Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(RuleLine))
-                }
-                var previous: LocalDate? = null
-                m.upcoming.take(lineRows).forEach { line ->
-                    val first = line.date != previous
-                    previous = line.date
-                    UpcomingRow(m, line, showDate = first, density = density)
-                }
-            } else if (!low && m.upcoming.isEmpty()) {
-                Text("Крупных операций впереди нет", style = plain(13, Pencil), maxLines = 1, modifier = GlanceModifier.padding(start = TextX, top = 10.dp))
             }
             if (todayRows > 0) {
-                Box(GlanceModifier.fillMaxWidth().padding(start = TextX, top = 4.dp)) {
+                Box(GlanceModifier.fillMaxWidth().padding(start = TextX - 8.dp, top = 8.dp, end = 4.dp)) {
                     Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(RuleLine))
                 }
                 m.todayOps.take(todayRows).forEachIndexed { i, op -> TodayRow(m, op, showDate = i == 0, density = density) }
+            }
+        }
+    }
+}
+
+/** «Можно сегодня» крупно на салатовой плитке; урезано до нуля или перерасход — обычная плитка, сумма оранжевым. */
+@Composable
+private fun DailyTile(m: WidgetModel, modifier: GlanceModifier) {
+    val d = m.daily
+    val warn = d == null || d.overPlan || d.overToday || d.perDay == Money.ZERO
+    val ink = if (warn) TextColor else OnAccent
+    Box(modifier.cornerRadius(18.dp).background(if (warn) RuleLine else Accent).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Column {
+            if (d == null) {
+                Text("на картах", style = plain(12, ink), maxLines = 1)
+                Text(m.full(m.balance), style = mono(24, zoneColor(m.balanceZone)), maxLines = 1)
+            } else {
+                Text("можно сегодня", style = plain(12, ink), maxLines = 1)
+                val left = if (d.overPlan || d.overToday) Money.ZERO else d.todayLeft
+                Text(m.full(left), style = mono(28, if (warn) zoneColor(Zone.BELOW_MINIMUM) else OnAccent), maxLines = 1)
+                d.daysToIncome?.let { Text("до дохода $it дн", style = plain(11, ink), maxLines = 1) }
             }
         }
     }
@@ -345,24 +312,6 @@ private fun MarginDate(date: LocalDate?, @Suppress("UNUSED_PARAMETER") density: 
                 modifier = GlanceModifier.semantics { contentDescription = Words.dayMonth(date) },
             )
         }
-    }
-}
-
-@Composable
-private fun UpcomingRow(m: WidgetModel, line: WidgetLine, showDate: Boolean, density: Float) {
-    Row(
-        GlanceModifier.fillMaxWidth().height(26.dp).clickable(open(OpenRequest.Feed(line.date))),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MarginDate(if (showDate) line.date else null, density)
-        // «Доходы · завтра»: день словами — только для сегодня и завтра, иначе хватает даты на полях.
-        val day = if (showDate && m.today.daysUntil(line.date) <= 1) " · ${shortDate(line.date, m.today)}" else ""
-        Text(line.title + day, style = plain(14, TextColor), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-        Text(
-            " " + m.money(line.amount, showPlus = line.income),
-            style = mono(13, if (line.income) Good else TextColor),
-            maxLines = 1,
-        )
     }
 }
 
@@ -395,14 +344,15 @@ private fun TodayRow(m: WidgetModel, op: WidgetOp, showDate: Boolean, density: F
 }
 
 /**
- * Малый виджет («Графит»): сумма на картах крупно на салатовой плитке, ниже — конец месяца. Ниже минимума —
- * обычная плитка и сумма цветом зоны (оранжевое на салатовом не читается).
+ * Малый виджет: «можно сегодня» крупно на салатовой плитке, под ним — «на картах» (06.12, Дмитрий).
+ * Нет суммы на день (нет раздела повседневных трат) — крупно «на картах».
  */
 @Composable
 internal fun SmallContent(m: WidgetModel?, @Suppress("UNUSED_PARAMETER") size: DpSize) {
-    val ok = m == null || m.balanceZone == Zone.OK
-    val main = if (ok) OnAccent else TextColor
-    Sheet(GlanceModifier.clickable(open(OpenRequest.Home)), color = if (ok) Accent else SheetColor) {
+    val d = m?.daily
+    val warn = m != null && (d == null && m.balanceZone != Zone.OK || d != null && (d.overPlan || d.overToday || d.perDay == Money.ZERO))
+    val main = if (warn) TextColor else OnAccent
+    Sheet(GlanceModifier.clickable(open(OpenRequest.Home)), color = if (warn) SheetColor else Accent) {
         Column(
             GlanceModifier.fillMaxSize().padding(start = SmallTextX, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -411,11 +361,17 @@ internal fun SmallContent(m: WidgetModel?, @Suppress("UNUSED_PARAMETER") size: D
                 Text("Planovo", style = plain(14, main))
                 return@Column
             }
-            Text("на картах", style = plain(11, main), maxLines = 1)
-            Text(m.full(m.balance), style = mono(22, if (ok) OnAccent else zoneColor(m.balanceZone)), maxLines = 1)
-            Row(GlanceModifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("конец ${MONTHS_SHORT[m.today.monthNumber - 1]} ", style = plain(11, main), maxLines = 1)
-                Text(m.money(m.monthEnd), style = mono(11, if (ok) OnAccent else zoneColor(m.monthEndZone)), maxLines = 1)
+            if (d == null) {
+                Text("на картах", style = plain(11, main), maxLines = 1)
+                Text(m.full(m.balance), style = mono(24, if (warn) zoneColor(m.balanceZone) else OnAccent), maxLines = 1)
+            } else {
+                Text("можно сегодня", style = plain(11, main), maxLines = 1)
+                val left = if (d.overPlan || d.overToday) Money.ZERO else d.todayLeft
+                Text(m.full(left), style = mono(24, if (warn) zoneColor(Zone.BELOW_MINIMUM) else OnAccent), maxLines = 1)
+                Row(GlanceModifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("на картах ", style = plain(11, main), maxLines = 1)
+                    Text(m.money(m.balance), style = mono(11, if (warn) zoneColor(m.balanceZone) else OnAccent), maxLines = 1)
+                }
             }
         }
     }

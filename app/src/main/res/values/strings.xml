@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Planovo</string>
     <string name="widget_big_name">Planovo: деньги и дно</string>
-    <string name="widget_big_description">Свободные деньги, дно, конец месяца, ближайшие крупные и «+»; растяните — график и сегодняшние операции с квадратиком «прошло»</string>
+    <string name="widget_big_description">Можно тратить сегодня и на картах — крупно, «+»; растяните выше — сегодняшние траты с квадратиком «прошло»</string>
     <string name="widget_small_name">Planovo: деньги</string>
-    <string name="widget_small_description">Свободные деньги и остаток на конец месяца</string>
+    <string name="widget_small_description">Можно тратить сегодня и на картах</string>
 </resources>

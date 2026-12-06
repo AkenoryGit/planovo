@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Большой виджет (ТЗ 8, ТЗ дизайна 10): 4×2 — свободные деньги, «+», дно, конец месяца, три ближайшие крупные;
-     выше — ещё график и сегодняшние операции с квадратиком; низкий — деньги, «+» и дно. -->
+<!-- Большой виджет 4×2: «можно сегодня» и «на картах» крупно, «+» (06.12);
+     выше — ещё сегодняшние траты с квадратиком «прошло». -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_big_description"
     android:initialLayout="@layout/glance_default_loading_layout"

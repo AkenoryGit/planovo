@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Маленький виджет 2×1 (ТЗ 8): свободные деньги и остаток на конец месяца. -->
+<!-- Маленький виджет 2×1: «можно сегодня» крупно и «на картах» (06.12). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_small_description"
     android:initialLayout="@layout/glance_default_loading_layout"

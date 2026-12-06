@@ -175,7 +175,7 @@ fun HomeScreen(
                 // «Графит»: одна главная сумма, под ней — короткие плитки; пояснения — по касанию, на своих экранах.
                 // Сверху — свой ранг и путь (04.12, Дмитрий): кто я, куда иду и сколько шагов до следующего.
                 path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
-                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp)
+                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp, today = if (wide) null else { { TodayBlock(budget, home, onOpenOp, onMarkOp) } })
                 path?.task?.let { NextTaskTile(it, onOpenPath) }
                 leak?.let { LeakNote(it, onOpenAdvice) }
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
@@ -192,7 +192,8 @@ fun HomeScreen(
             Modifier.padding(horizontal = 16.dp).padding(top = if (wide) 16.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TodayBlock(budget, home, onOpenOp, onMarkOp)
+            // В простом виде на узком экране «Сегодня» — наверху, под суммой на день.
+            if (detailed || wide) TodayBlock(budget, home, onOpenOp, onMarkOp)
             // Подробный вид — ещё крупные операции на неделю; в простом они в ленте.
             if (detailed) UpcomingBlock(budget, home, onOpenDate)
         }
