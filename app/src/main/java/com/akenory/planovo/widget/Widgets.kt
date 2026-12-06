@@ -44,7 +44,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -176,9 +175,6 @@ private val TextX = 16.dp
 private val DateX = 58.dp
 private val SmallTextX = 14.dp
 
-private fun mono(size: Int, color: ColorProvider, bold: Boolean = true) =
-    TextStyle(color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, fontFamily = FontFamily.Monospace)
-
 private fun plain(size: Int, color: ColorProvider) = TextStyle(color = color, fontSize = size.sp)
 
 /** Крупная сумма: жирный обычный шрифт — у моноширинного пробел между тысячами широкий, как цифра (06.12). */
@@ -265,10 +261,55 @@ private fun Plus() {
     }
 }
 
+/** Что показать в кольце: доля оставшегося на сегодня, сумма, слово и тревога. */
+private class RingState(val fraction: Float, val text: String, val word: String, val warn: Boolean)
+
+private fun ringState(m: WidgetModel): RingState {
+    val d = m.daily ?: return RingState(0f, m.full(m.balance).noRub(), "на картах", m.balanceZone != Zone.OK)
+    val warn = d.overPlan || d.overToday || d.perDay == Money.ZERO
+    val left = if (d.overPlan || d.overToday) Money.ZERO else d.todayLeft
+    val f = if (d.perDay.kopecks <= 0) 0f else (left.kopecks.toFloat() / d.perDay.kopecks).coerceIn(0f, 1f)
+    return RingState(f, if (left == Money.ZERO) m.full(left) else m.full(left).noRub(), "сегодня", warn)
+}
+
 /**
- * Большой виджет (06.12, Дмитрий: «мелкий текст не читаю — 1–2 цифры крупно»; «площадь пустая — крупнее»): слева
- * «сегодня» на салатовой плитке, справа «на картах» и «+»; суммы занимают всё место ([fitSp]). Самый большой
- * (от 4 × 3) — ещё сегодняшние траты с кружком «прошло».
+ * Кольцо с суммой внутри (вариант D, 06.12, Дмитрий выбрал из семи): дуга убывает за день — сколько из суммы на
+ * день ещё осталось. Кольцо — картинкой ([WidgetArt.ring]), сумма и слово — текстом поверх (читает TalkBack).
+ */
+@Composable
+private fun Ring(m: WidgetModel, size: Dp, scale: Float, withWord: Boolean = true) {
+    val st = ringState(m)
+    val stroke = (size.value * 0.095f).dp
+    val ctx = LocalContext.current
+    Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+        Image(
+            provider = ImageProvider(WidgetArt.ring(ctx, size, stroke, st.fraction, st.warn)),
+            contentDescription = null,
+            modifier = GlanceModifier.size(size),
+        )
+        if (withWord) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val inner = size - stroke * 2 - 14.dp
+                Text(st.text, style = big(fitSp(st.text, inner, size * 0.26f, scale, max = 40), if (st.warn) zoneColor(Zone.BELOW_MINIMUM) else TextColor), maxLines = 1)
+                Text(st.word, style = plain((size.value * 0.1f / scale).toInt().coerceIn(11, 16), Pencil), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** «на картах» и сумма — правая половина кольцевого виджета. */
+@Composable
+private fun Balance(m: WidgetModel, width: Dp, height: Dp, label: Int, scale: Float) {
+    Column {
+        Text("на картах", style = plain(label, Pencil), maxLines = 1)
+        val text = m.full(m.balance).noRub()
+        Text(text, style = big(fitSp(text, width, height, scale, max = 40), zoneColor(m.balanceZone)), maxLines = 1)
+    }
+}
+
+/**
+ * Большой виджет — «Кольцо» (вариант D, 06.12): слева кольцо «сегодня» с суммой внутри, справа «на картах» и «+».
+ * Самый большой (от 4 × 3) — ещё сегодняшние траты с кружком «прошло».
  */
 @Composable
 internal fun BigContent(m: WidgetModel?, size: DpSize) {
@@ -281,48 +322,31 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
         }
         val scale = fontScale()
         val tall = size.height >= 230.dp
-        val numbersHeight = if (tall) (size.height * 0.5f).coerceIn(120.dp, 170.dp) else size.height
-        val todayRows = if (!tall) 0 else ((size.height.value - numbersHeight.value - 8f) / 48f).toInt().coerceIn(0, m.todayOps.size)
-        val inner = numbersHeight - 16.dp
-        val half = (size.width - 16.dp - 8.dp) / 2
-        val label = (inner.value * 0.13f / scale).toInt().coerceIn(14, 22)
-        Column(GlanceModifier.fillMaxSize().padding(8.dp)) {
-            Row(GlanceModifier.fillMaxWidth().height(inner), verticalAlignment = Alignment.CenterVertically) {
-                DailyTile(m, GlanceModifier.width(half).fillMaxHeight(), half - 28.dp, inner, label, scale)
-                Spacer(GlanceModifier.width(8.dp))
-                Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("на картах", style = plain(label, Pencil), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+        val top = if (tall) (size.height * 0.48f).coerceIn(120.dp, 160.dp) else size.height
+        val todayRows = if (!tall) 0 else ((size.height.value - top.value - 8f) / 44f).toInt().coerceIn(0, m.todayOps.size)
+        val ring = minOf(top - 24.dp, size.width * 0.42f)
+        val rightWidth = size.width - ring - 18.dp * 3 - 48.dp
+        val label = (ring.value * 0.1f / scale).toInt().coerceIn(13, 17)
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth().height(top).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ring(m, ring, scale)
+                Spacer(GlanceModifier.width(18.dp))
+                if (tall) {
+                    Box(GlanceModifier.defaultWeight()) { Balance(m, rightWidth, ring * 0.3f, label, scale) }
+                    Box(GlanceModifier.fillMaxHeight().padding(top = 12.dp), contentAlignment = Alignment.TopEnd) { Plus() }
+                } else {
+                    Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                        Balance(m, rightWidth + 48.dp, ring * 0.26f, label, scale)
+                        Spacer(GlanceModifier.height(12.dp))
                         Plus()
                     }
-                    val text = m.full(m.balance).noRub()
-                    Text(text, style = big(fitSp(text, half - 12.dp, inner * 0.45f, scale), zoneColor(m.balanceZone)), maxLines = 1)
                 }
             }
             if (todayRows > 0) {
-                Spacer(GlanceModifier.height(4.dp))
-                m.todayOps.take(todayRows).forEach { op -> TodayRow(m, op) }
+                Column(GlanceModifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                    m.todayOps.take(todayRows).forEach { op -> TodayRow(m, op) }
+                }
             }
-        }
-    }
-}
-
-/** «Сегодня» крупно на салатовой плитке; урезано до нуля или перерасход — серая плитка, сумма оранжевым. */
-@Composable
-private fun DailyTile(m: WidgetModel, modifier: GlanceModifier, textWidth: Dp, height: Dp, label: Int, scale: Float) {
-    val d = m.daily
-    val warn = d == null || d.overPlan || d.overToday || d.perDay == Money.ZERO
-    val ink = if (warn) TextColor else OnAccent
-    Box(modifier.cornerRadius(18.dp).background(if (warn) RuleLine else Accent).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
-        Column {
-            val (word, text, color) = if (d == null) {
-                Triple("на картах", m.full(m.balance), zoneColor(m.balanceZone))
-            } else {
-                val left = if (d.overPlan || d.overToday) Money.ZERO else d.todayLeft
-                Triple("сегодня", m.full(left), if (warn) zoneColor(Zone.BELOW_MINIMUM) else OnAccent)
-            }
-            Text(word, style = plain(label, ink), maxLines = 1)
-            Text(text, style = big(fitSp(text, textWidth, height * 0.55f, scale), color), maxLines = 1)
         }
     }
 }
@@ -331,7 +355,7 @@ private fun DailyTile(m: WidgetModel, modifier: GlanceModifier, textWidth: Dp, h
 @Composable
 private fun TodayRow(m: WidgetModel, op: WidgetOp) {
     Row(
-        GlanceModifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp).clickable(open(OpenRequest.Feed(m.today))),
+        GlanceModifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp).clickable(open(OpenRequest.Feed(m.today))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -344,36 +368,32 @@ private fun TodayRow(m: WidgetModel, op: WidgetOp) {
                 modifier = GlanceModifier.size(24.dp),
             )
         }
-        Text(op.title, style = plain(19, if (op.done) Pencil else TextColor), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-        Text(" " + m.money(op.amount, showPlus = op.income).noRub(), style = big(20, if (op.income) Good else TextColor), maxLines = 1)
+        Text(op.title, style = plain(17, if (op.done) Pencil else TextColor), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+        Text(" " + m.money(op.amount, showPlus = op.income).noRub(), style = big(18, if (op.income) Good else TextColor), maxLines = 1)
     }
 }
 
-/** Малый виджет: только «сегодня» и сумма во всё место (06.12); нет суммы на день — «на картах». */
+/** Малый виджет — кольцо без текста и рядом «сегодня» с суммой (вариант D, 06.12). */
 @Composable
 internal fun SmallContent(m: WidgetModel?, size: DpSize) {
-    val d = m?.daily
-    val warn = m != null && (d == null && m.balanceZone != Zone.OK || d != null && (d.overPlan || d.overToday || d.perDay == Money.ZERO))
-    val main = if (warn) TextColor else OnAccent
     val scale = fontScale()
-    val label = (size.height.value * 0.13f / scale).toInt().coerceIn(13, 20)
-    Sheet(GlanceModifier.clickable(open(OpenRequest.Home)), color = if (warn) SheetColor else Accent) {
-        Column(
-            GlanceModifier.fillMaxSize().padding(start = SmallTextX, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (m == null) {
-                Text("Planovo", style = plain(16, main))
-                return@Column
+    Sheet(GlanceModifier.clickable(open(OpenRequest.Home))) {
+        if (m == null) {
+            Box(GlanceModifier.fillMaxSize().padding(start = SmallTextX), contentAlignment = Alignment.CenterStart) {
+                Text("Planovo", style = plain(16, TextColor))
             }
-            val (word, text, color) = if (d == null) {
-                Triple("на картах", m.full(m.balance), if (warn) zoneColor(m.balanceZone) else OnAccent)
-            } else {
-                val left = if (d.overPlan || d.overToday) Money.ZERO else d.todayLeft
-                Triple("сегодня", m.full(left), if (warn) zoneColor(Zone.BELOW_MINIMUM) else OnAccent)
+            return@Sheet
+        }
+        val st = ringState(m)
+        val ring = (size.height - 20.dp).coerceIn(40.dp, 90.dp)
+        val textWidth = size.width - ring - 12.dp * 3
+        Row(GlanceModifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ring(m, ring, scale, withWord = false)
+            Spacer(GlanceModifier.width(12.dp))
+            Column {
+                Text(st.word, style = plain((size.height.value * 0.15f / scale).toInt().coerceIn(12, 17), Pencil), maxLines = 1)
+                Text(st.text, style = big(fitSp(st.text, textWidth, size.height * 0.4f, scale, max = 44), if (st.warn) zoneColor(Zone.BELOW_MINIMUM) else TextColor), maxLines = 1)
             }
-            Text(word, style = plain(label, main), maxLines = 1)
-            Text(text, style = big(fitSp(text, size.width - SmallTextX - 10.dp, size.height * 0.5f, scale), color), maxLines = 1)
         }
     }
 }

@@ -129,6 +129,32 @@ internal object WidgetArt {
         return bmp
     }
 
+    /**
+     * Кольцо «сегодня» (вариант D, 06.12): дорожка и дуга — доля суммы на день, что ещё осталась, от верха по
+     * часовой. [warn] — трудный день или перерасход: дорожка оранжевая бледная, дуги нет (точка сверху).
+     */
+    fun ring(context: Context, size: Dp, stroke: Dp, fraction: Float, warn: Boolean): Bitmap {
+        val night = context.isNight()
+        val n = if (night) Palette.DarkNotebook else Palette.LightNotebook
+        val s = if (night) Palette.DarkSemantic else Palette.LightSemantic
+        val arc = if (warn) s.warning else if (night) n.accent else Color(0xFF8CCF2A)
+        val track = if (warn) s.warningContainer else n.highlight
+        val scale = context.resources.displayMetrics.density.coerceAtMost(2f)
+        return bitmap(size, size, scale) {
+            val w = stroke.toPx()
+            val d = this.size.minDimension - w
+            val tl = Offset(w / 2, w / 2)
+            val sz = Size(d, d)
+            drawArc(track, 0f, 360f, false, tl, sz, style = Stroke(w))
+            val f = fraction.coerceIn(0f, 1f)
+            if (warn || f <= 0f) {
+                drawCircle(arc, w / 2, Offset(this.size.width / 2, w / 2))
+            } else {
+                drawArc(arc, -90f, 360f * f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+            }
+        }
+    }
+
     private val MONTHS_GEN = listOf("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
 
     private fun shortDay(d: kotlinx.datetime.LocalDate): String = "${d.dayOfMonth} ${MONTHS_GEN[d.monthNumber - 1]}"
