@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,12 +93,12 @@ internal fun MoneyCard(
     today: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().semantics { paneTitle = "Деньги" }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 06.12, Дмитрий: «На картах» и дно — одной узкой полосой под рангом, ниже сумма на день и сразу «Сегодня»
+        // (видеть траты при открытии, без прокрутки). «Лучше, чем месяц назад» — в «Отчётах».
+        MoneyStrip(budget, home, onAdjust, onOpenDate)
         home.daily?.let { DailyHero(it) }
-        // Сегодняшние траты — сразу под суммой на день (06.12, Дмитрий: видеть при открытии, без прокрутки).
         today?.invoke()
-        MoneyTiles(budget, home, onAdjust, onOpenDate)
         HardDayTile(budget, home, onOpenDate)
-        home.change?.let { ChangeLine(it) }
     }
 }
 
@@ -185,54 +187,46 @@ private fun DailyExplain(daily: DailyAllowance, ink: androidx.compose.ui.graphic
     }
 }
 
-/** Две плитки: «На картах» (касание — сверка с банком) и самый низкий день впереди (касание — этот день в ленте). */
+/**
+ * Узкая полоса (06.12, Дмитрий): слева «На картах» (касание — сверка с банком), справа «Дно · дата» — самый низкий
+ * остаток впереди (касание — этот день в ленте). Высотой с плашку ранга.
+ */
 @Composable
-private fun MoneyTiles(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenDate: (kotlinx.datetime.LocalDate) -> Unit) {
+private fun MoneyStrip(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenDate: (kotlinx.datetime.LocalDate) -> Unit) {
     val n = LocalNotebook.current
-    val cards: @Composable (Modifier) -> Unit = { m ->
-        Sticky(m.clickable(onClickLabel = "сверить с банком", onClick = onAdjust)) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(24.dp)).background(n.sheet),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            Modifier.weight(1f).clickable(onClickLabel = "сверить с банком", onClick = onAdjust)
+                .padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+        ) {
             Caption("На картах")
             val balance = home.balance
             if (balance != null) {
-                val zone = budget.zoneOf(balance)
-                Amount(balance, MoneyText.big, color = zoneColor(zone), animate = true)
-                val check = home.lastCheck
-                Caption(
-                    when (zone) {
-                        Zone.OK -> (if (check.isAdjustment) "сверка " else "старт ") + Words.daysAgo(check.daysAgo)
-                        Zone.BELOW_MINIMUM -> if (budget.settings.minimum == Money.ZERO) "в долг по кредиткам" else "ниже минимума"
-                        Zone.BELOW_LIMIT -> "ниже лимитов кредиток"
-                    },
-                )
+                Amount(balance, MoneyText.big.copy(fontSize = 20.sp, lineHeight = 26.sp), color = zoneColor(budget.zoneOf(balance)), animate = true)
             } else {
-                Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleMedium)
+                Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleSmall)
             }
         }
-    }
-    val bottom = home.bottom
-    val low: (@Composable (Modifier) -> Unit)? = bottom?.let { b ->
-        @Composable { m: Modifier ->
-            Sticky(m.clickable(onClickLabel = "открыть день в ленте") { onOpenDate(b.point.date) }) {
-                Caption("Самый низкий")
-                val zone = budget.zoneOf(b.point.balance)
-                Amount(b.point.balance, MoneyText.big, color = zoneColor(zone), animate = true)
-                Caption(Words.dayMonth(b.point.date, withYear = b.point.date.year != home.today.year))
+        val bottom = home.bottom
+        if (bottom != null) {
+            Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(n.border))
+            Column(
+                Modifier.weight(1f).clickable(onClickLabel = "открыть день в ленте") { onOpenDate(bottom.point.date) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+            ) {
+                Caption("Дно · " + Words.dayMonth(bottom.point.date, withYear = bottom.point.date.year != home.today.year))
+                Amount(bottom.point.balance, MoneyText.big.copy(fontSize = 20.sp, lineHeight = 26.sp), color = zoneColor(budget.zoneOf(bottom.point.balance)), animate = true)
             }
-        }
-    }
-    val tiles = listOfNotNull(cards, low)
-    if (com.akenory.planovo.ui.components.largeFont() || tiles.size == 1) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
-    } else {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
         }
     }
 }
 
 /** «на 12 300 ₽ лучше, чем месяц назад» — зелёным со стрелкой вверх; хуже — спокойно, серым (без красного). */
 @Composable
-private fun ChangeLine(change: MonthChange) {
+internal fun ChangeLine(change: MonthChange) {
     val hide = LocalHideAmounts.current
     val total = change.total
     val text = when {

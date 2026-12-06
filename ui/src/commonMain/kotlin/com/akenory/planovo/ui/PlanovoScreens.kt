@@ -561,7 +561,7 @@ private fun MainScaffold(
                                     val month = reportMonth?.let(::parseYearMonth)
                                     if (month == null) {
                                         ScrollPage(wide, "Отчёты", onBack = { morePage = null }) {
-                                            ReportsContent(budget, state.months, wide) { reportMonth = it.toString() }
+                                            ReportsContent(budget, state.months, wide, onOpenMonth = { reportMonth = it.toString() }, change = state.home.change)
                                         }
                                     } else {
                                         ScrollPage(wide, Words.month(month), onBack = moreBack) {

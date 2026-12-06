@@ -97,7 +97,15 @@ import androidx.compose.ui.text.withStyle
  * Здесь же удобно сверять Planovo с Excel.
  */
 @Composable
-fun ReportsContent(budget: Budget, months: List<MonthSummary>, wide: Boolean, onOpenMonth: (YearMonth) -> Unit = {}) {
+fun ReportsContent(
+    budget: Budget,
+    months: List<MonthSummary>,
+    wide: Boolean,
+    onOpenMonth: (YearMonth) -> Unit = {},
+    change: com.akenory.planovo.core.calc.MonthChange? = null,
+) {
+    // «Лучше, чем месяц назад» — переехало сюда с главной (06.12).
+    change?.let { com.akenory.planovo.ui.home.ChangeLine(it) }
     Text(
         "Итоги по месяцам. Коснитесь месяца — план, факт и разница по статьям.",
         style = MaterialTheme.typography.bodyMedium,
