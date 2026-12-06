@@ -46,6 +46,14 @@ class WidgetScreensTest {
     private val model = WidgetModel.of(forecast, hide = false)
 
     /** Виджет с готовыми данными — без базы приложения. */
+    /** Обычный день (не трудный): сумма на день 1 800, потрачено 560 — дуга кольца салатовая, на две трети. */
+    private val normal = model.copy(
+        balance = com.akenory.planovo.core.Money(4_830_000),
+        balanceZone = com.akenory.planovo.core.calc.Zone.OK,
+        daily = model.daily?.copy(plan = com.akenory.planovo.core.Money(5_400_000), spentBefore = com.akenory.planovo.core.Money.ZERO,
+            perDay = com.akenory.planovo.core.Money(180_000), spentToday = com.akenory.planovo.core.Money(56_000), adjust = com.akenory.planovo.core.Money.ZERO),
+    )
+
     private class Preview(private val model: WidgetModel, private val small: Boolean) : GlanceAppWidget() {
         override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -55,7 +63,7 @@ class WidgetScreensTest {
     }
 
     @OptIn(ExperimentalGlanceApi::class)
-    private fun shot(name: String, size: DpSize, small: Boolean = false) {
+    private fun shot(name: String, size: DpSize, small: Boolean = false, model: WidgetModel = this.model) {
         val context: Context = ApplicationProvider.getApplicationContext()
         val dir = File("build/screens").apply { mkdirs() }
         runCatching {
@@ -94,6 +102,18 @@ class WidgetScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     fun small() = shot("83-widget-small", DpSize(180.dp, 90.dp), small = true)
+
+    @Test
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    fun normal4x2() = shot("80b-widget-4x2-normal", DpSize(360.dp, 200.dp), model = normal)
+
+    @Test
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    fun normalSmall() = shot("83b-widget-small-normal", DpSize(180.dp, 90.dp), small = true, model = normal)
+
+    @Test
+    @Config(qualifiers = "w400dp-h900dp-night-xxhdpi")
+    fun normal4x3Dark() = shot("84b-widget-4x3-dark-normal", DpSize(360.dp, 300.dp), model = normal)
 
     @Test
     @Config(qualifiers = "w400dp-h900dp-night-xxhdpi")
