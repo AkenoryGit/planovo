@@ -10,6 +10,11 @@ import com.akenory.planovo.core.edit.setNote
 import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.model.OneOff
 import com.akenory.planovo.core.model.OpStatus
+import com.akenory.planovo.core.statement.ImportAnswer
+import com.akenory.planovo.core.statement.ImportReview
+import com.akenory.planovo.core.statement.Reconcile
+import com.akenory.planovo.core.statement.Statement
+import com.akenory.planovo.core.statement.StatementLine
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -377,6 +382,82 @@ class StatementSorterTest {
         assertEquals(rub("64"), spent("r8-2026-12-14"))
     }
 
+    // --- Один счёт прислали дважды в одном разборе ---
+
+    @Test
+    fun oneAccountUnderTwoNamesIsCountedOnce() {
+        val month = part(
+            row("2026-12-12", -2_310.5, "Оплата товаров и услуг PYATEROCHKA 1234 MOSCOW RUS", 401), row("2026-12-14", -1_800.0, "MAGNIT", 401),
+            row("2026-12-15", -3_490.0, "OZON", 501), row("2026-12-18", -900.0, "PYATEROCHKA 1234", 401),
+        )
+        val week = part(
+            row("2026-12-12", -2_310.5, "PYATEROCHKA 1234", 401), row("2026-12-14", -1_800.0, "MAGNIT", 401), row("2026-12-15", -3_490.0, "OZON", 501),
+            account = "Синий банк *1234", from = "2026-12-12", to = "2026-12-15",
+        )
+        val sorted = save(month, week)
+        assertEquals(listOf(5 to 1, 6 to 2, 7 to 3), sorted.of(RowFate.REPEAT).map { it.n to it.pair })
+        assertEquals(4, budget.oneOffs.size)
+        assertEquals(rub("5010.50"), spent("r7-2026-12-12"))
+        assertEquals(4, saved.size, "помним операцию один раз")
+        // Повтор — не решение «не учитывать»: следующая покупка там же записывается как обычно.
+        val next = save(part(row("2026-12-22", -450.0, "PYATEROCHKA 1234"), from = "2026-12-19", to = "2026-12-22"))
+        assertEquals(RowFate.NEW, next.fate(1))
+        // И второй раз та же выписка — под любым из названий — ничего не добавляет.
+        val again = save(week)
+        assertTrue(again.rows.all { it.fate == RowFate.KNOWN })
+        assertEquals(5, budget.oneOffs.size)
+    }
+
+    @Test
+    fun monthAndItsWeekOfOneAccountAreCountedOnce() {
+        val sorted = save(
+            part(row("2026-12-12", -2_310.5, "PYATEROCHKA 1234", 401), row("2026-12-14", -1_800.0, "MAGNIT", 401), row("2026-12-18", -900.0, "MAGNIT", 401)),
+            part(row("2026-12-14", -1_800.0, "MAGNIT", 401), row("2026-12-18", -900.0, "MAGNIT", 401), row("2026-12-19", -4_000.0, "LENTA", 401), from = "2026-12-14", to = "2026-12-20"),
+        )
+        assertEquals(listOf(4, 5), sorted.of(RowFate.REPEAT).map { it.n })
+        assertEquals(4, budget.oneOffs.size)
+    }
+
+    @Test
+    fun partsOfALongStatementKeepEqualTickets() {
+        // Помощник разрезал выписку посреди дня: утренний билет — в первой части, вечерний — во второй.
+        val sorted = save(
+            part(row("2026-12-14", -870.0, "Аптека", 501), row("2026-12-15", -32.0, "Автобус", 402)),
+            part(row("2026-12-15", -32.0, "Автобус", 402), row("2026-12-16", -1_100.0, "Wildberries", 501)),
+        )
+        assertTrue(sorted.of(RowFate.REPEAT).isEmpty())
+        assertEquals(rub("64"), spent("r8-2026-12-14"))
+    }
+
+    @Test
+    fun repeatedRowCanBeAnotherPurchase() {
+        val parts = arrayOf(part(row("2026-12-15", -3_490.0, "OZON", 501)), part(row("2026-12-15", -3_490.0, "OZON", 501), account = "Карта Ани"))
+        assertEquals(RowFate.REPEAT, sort(*parts).fate(2))
+        // Ответ о повторе не нужен: операцию считаем по первой строке. А «это разные покупки» — внесёт обе.
+        assertEquals(RowFate.REPEAT, sort(*parts, answers = mapOf(2 to RowAnswer(category = 501))).fate(2))
+        assertEquals(listOf(RowFate.NEW, RowFate.NEW), sort(*parts, answers = mapOf(2 to RowAnswer(category = 501, another = true))).rows.map { it.fate })
+    }
+
+    @Test
+    fun questionIsAskedOnceForARepeatedRow() {
+        val parts = arrayOf(part(row("2026-12-15", -3_490.0, "IP IVANOV")), part(row("2026-12-15", -3_490.0, "IP IVANOV"), account = "Синий банк"))
+        assertEquals(listOf(RowFate.ASK, RowFate.REPEAT), save(*parts).rows.map { it.fate })
+        assertTrue(saved.isEmpty(), "пока не ответили, ничего не запоминаем")
+        save(*parts, answers = mapOf(1 to RowAnswer(category = 501)))
+        assertEquals(1, budget.oneOffs.size)
+    }
+
+    @Test
+    fun monthWithoutAStatementIsNotClosed() {
+        // Выписки за начало декабря и за конец, а недели 12–18-го в них нет.
+        budget = budget.apply(budget.addOneOff(LocalDate(2026, 12, 14), rub("1000"), 401, "", today).let { c -> c.copy(oneOffs = c.oneOffs.mapValues { (_, o) -> o!!.copy(status = OpStatus.FACT) }) })
+        val sorted = sort(
+            part(row("2026-12-05", -700.0, "MAGNIT", 401), row("2026-12-09", -300.0, "MAGNIT", 401), to = "2026-12-11"),
+            part(row("2026-12-19", -800.0, "MAGNIT", 401), row("2026-12-26", -200.0, "MAGNIT", 401), from = "2026-12-19"),
+        )
+        assertEquals(listOf("r7-2026-12-05" to true, "r7-2026-12-19" to true, "r7-2026-12-26" to false), sorted.budgets.map { it.operation.ref to it.closes })
+    }
+
     @Test
     fun deletedInTheAppIsNotEnteredAgain() {
         save(part(row("2026-12-15", -3_490.0, "OZON", 501)))
@@ -395,6 +476,66 @@ class StatementSorterTest {
         assertEquals(OpStatus.FACT, op("r5-2026-12-12").status)
         assertEquals(rub("10240.15"), op("r5-2026-12-12").amount)
         assertEquals(1, saved.size, "старая память о строке заменена")
+    }
+
+    // --- Одна выписка в приложении и в чате ---
+
+    /** Платёж, зарплата, продукты, две одинаковые покупки в один день, перевод человеку; статья — что ответил бы человек. */
+    private val month = arrayOf(
+        row("2026-12-05", -14_000.0, "Погашение кредита"), row("2026-12-10", 95_000.0, "Зарплата"),
+        row("2026-12-12", -2_310.5, "PYATEROCHKA 1234", 401), row("2026-12-14", -700.0, "MAGNIT", 401),
+        row("2026-12-15", -3_490.0, "OZON", 501), row("2026-12-15", -3_490.0, "OZON", 501),
+        row("2026-12-18", -1_500.0, "Перевод Сергей К.", 501), row("2026-12-27", -640.0, "LENTA", 401),
+    )
+
+    private fun inTheApp(vararg rows: StatementRow): ImportReview =
+        Reconcile.review(budget, listOf(Statement("Карта", rows.map { StatementLine(it.day, it.amount, it.text) }, Money.ZERO, Money.ZERO, checked = true)), today)
+
+    /** Загрузить в приложении: на вопросы — те же ответы, что в чате. */
+    private fun saveInTheApp(vararg rows: StatementRow): ImportReview {
+        val review = inTheApp(*rows)
+        val answers = review.items.mapNotNull { item -> rows[item.id].guess?.let { item.id to ImportAnswer.Spend(it) } }.toMap()
+        assertTrue(review.unanswered(answers).isEmpty(), "${review.unanswered(answers)}")
+        budget = budget.apply(Reconcile.change(budget, review, answers))
+        return review
+    }
+
+    /** Программа читает PDF по-своему: названия — по-русски. */
+    private fun retold(rows: Array<StatementRow>) = rows.map { r ->
+        r.copy(text = r.text.replace("PYATEROCHKA 1234", "Пятёрочка").replace("MAGNIT", "Магнит").replace("LENTA", "Лента"))
+    }.toTypedArray()
+
+    @Test
+    fun loadedInTheAppAndThenInTheChat() {
+        saveInTheApp(*month)
+        val first = budget
+        assertEquals(6, first.oneOffs.size)
+        for (rows in listOf(month, retold(month))) {
+            val sorted = sort(part(*rows))
+            assertEquals(List(rows.size) { RowFate.KNOWN }, sorted.rows.map { it.fate }, "${sorted.rows.map { it.row.text to it.fate }}")
+        }
+        save(part(*retold(month)))
+        assertEquals(first, budget)
+        // Следующая выписка чата продолжает: новое — только новое.
+        val next = save(part(*month, row("2026-12-28", -910.0, "MAGNIT", 401)))
+        assertEquals(1, next.of(RowFate.NEW).size)
+        assertEquals(7, budget.oneOffs.size)
+    }
+
+    @Test
+    fun loadedInTheChatAndThenInTheApp() {
+        val answers = mapOf(7 to RowAnswer(category = 501))
+        save(part(*month), answers = answers)
+        val first = budget
+        assertEquals(6, first.oneOffs.size)
+        for (rows in listOf(month, retold(month))) {
+            val review = inTheApp(*rows)
+            assertTrue(review.unanswered(emptyMap()).isEmpty(), "${review.unanswered(emptyMap()).map { it.question to it.items.first().line.text }}")
+            assertEquals(first, budget.apply(Reconcile.change(budget, review, emptyMap())))
+        }
+        // На телефоне загрузили день позже: внесётся он один.
+        saveInTheApp(*month, row("2026-12-28", -910.0, "MAGNIT", 401))
+        assertEquals(7, budget.oneOffs.size)
     }
 
     // --- Уже записано ---

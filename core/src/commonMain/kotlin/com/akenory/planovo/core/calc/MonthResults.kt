@@ -3,7 +3,6 @@ package com.akenory.planovo.core.calc
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.YearMonth
 import com.akenory.planovo.core.model.SectionKind
-import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.core.yearMonth
 import kotlinx.datetime.LocalDate
@@ -68,8 +67,8 @@ data class MonthResults(
     /** Ушло всего: по статьям и «не разобрано». */
     val total: Money get() = expense + maxOf(Money.ZERO, unexplained)
 
-    /** Расходы против плана: плюс — потратили больше. */
-    val expenseDifference: Money get() = expense - expensePlan
+    /** Расходы против плана вместе с «не разобрано»: плюс — потратили больше. */
+    val expenseDifference: Money get() = total - expensePlan
 
     /** Больше половины трат месяца — план без отметки: это ещё не итоги. */
     val unconfirmed: Boolean get() = isUnconfirmed(expense, unchecked)
@@ -120,6 +119,7 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         Money(g.debts.sumOf { (it.remainingOn(before) - it.remainingOn(month.lastDay)).kopecks })
     }
     val unchecked = Money(expenseSections.sumOf { it.unchecked.kopecks })
+    val unexplained = -report.summary.checks
     return MonthResults(
         month = month,
         income = income,
@@ -137,10 +137,10 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         },
         over = over,
         under = under,
-        thought = thought(expense, expensePlan, over, debtsPaid, unchecked),
+        thought = thought(expense, expensePlan, over, debtsPaid, unchecked, maxOf(Money.ZERO, unexplained)),
         unchecked = unchecked,
         uncheckedCount = operations.count { it.needsCheck && it.kind == SectionKind.EXPENSE && it.date.yearMonth == month },
-        unexplained = -report.adjustments.filter { it.source == OperationSource.ADJUSTMENT }.sumOfMoney { it.effect },
+        unexplained = unexplained,
     )
 }
 
@@ -150,13 +150,23 @@ private fun isUnconfirmed(expense: Money, unchecked: Money): Boolean =
 private val CREDIT_WORDS = listOf("кредит", "ипотек", "долг")
 
 /** Одна мысль на следующий месяц — по самому заметному. */
-private fun Forecast.thought(expense: Money, plan: Money, over: List<Deviation>, debtsPaid: Money?, unchecked: Money): String {
+private fun Forecast.thought(
+    expense: Money,
+    plan: Money,
+    over: List<Deviation>,
+    debtsPaid: Money?,
+    unchecked: Money,
+    unexplained: Money,
+): String {
     val first = over.firstOrNull()
-    val difference = expense - plan
+    val difference = expense + unexplained - plan
     return when {
         isUnconfirmed(expense, unchecked) ->
             "Большая часть трат не подтверждена: это план, а не факт. Загрузите выписку банка или ответьте в «Разборе» — " +
                 "тогда итоги будут настоящими."
+        // Больше любого перерасхода — значит, искать надо здесь.
+        isNotable(unexplained, plan) && unexplained > (first?.difference ?: Money.ZERO) ->
+            "${unexplained.formatShort()} ₽ ушли сверх записей. На что — подскажет выписка банка."
         first != null && isNotable(difference, plan) && difference > Money.ZERO ->
             "Больше всего сверх плана — «${budget.category(first.categoryId).name}»: " +
                 "на ${first.difference.formatShort()} ₽. Поднять план или ужаться?"

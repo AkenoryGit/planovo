@@ -1,6 +1,7 @@
 package com.akenory.planovo.core.model
 
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.CheckNote
 import com.akenory.planovo.core.calendar.RussianCalendar
 import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.yearMonth
@@ -108,6 +109,7 @@ data class BudgetStats(
     val operations: Int,
     val purchases: Int,
     val adjustments: Int,
+    /** День последней сверки с банком — тот, когда её вводили, а не вечер, на который она записана. */
     val lastAdjustment: LocalDate?,
     val calendarDays: Int,
 )
@@ -123,6 +125,6 @@ val Budget.stats: BudgetStats
         operations = oneOffs.size,
         purchases = purchases.size,
         adjustments = adjustments.size,
-        lastAdjustment = adjustments.maxOfOrNull { it.date },
+        lastAdjustment = adjustments.maxByOrNull { it.date }?.let { CheckNote.parse(it.note)?.date ?: it.date },
         calendarDays = calendar.size,
     )

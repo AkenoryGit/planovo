@@ -39,12 +39,12 @@ data class PaymentDay(val date: LocalDate, val operations: List<Operation>) {
     val income: Money get() = operations.filter { it.kind == SectionKind.INCOME }.sumOfMoney { it.amount }
     val expense: Money get() = operations.filter { it.kind == SectionKind.EXPENSE }.sumOfMoney { it.amount }
 
-    /** «Зарплата +139 100 ₽, Ипотека, Квартплата и ещё 12 на 86 044 ₽». */
-    fun text(budget: Budget): String {
+    /** «Зарплата +139 100 ₽, Ипотека, Квартплата и ещё 12 на 86 044 ₽»; [money] — как писать суммы (на экране их скрывают). */
+    fun text(budget: Budget, money: (Money) -> String = { it.format() }): String {
         val (income, expense) = operations.partition { it.kind == SectionKind.INCOME }
         return listOfNotNull(
-            income.takeIf { it.isNotEmpty() }?.let { "${names(budget, it)} ${this.income.format(showPlus = true)}" },
-            expense.takeIf { it.isNotEmpty() }?.let { names(budget, it) + (if (it.size == 1) " " else " на ") + this.expense.format() },
+            income.takeIf { it.isNotEmpty() }?.let { "${names(budget, it)} +${money(this.income)}" },
+            expense.takeIf { it.isNotEmpty() }?.let { names(budget, it) + (if (it.size == 1) " " else " на ") + money(this.expense) },
         ).joinToString(", ")
     }
 

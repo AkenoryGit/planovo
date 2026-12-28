@@ -19,8 +19,9 @@ internal class StatementMatcher(
     private val statements: List<Statement>,
     private val today: LocalDate,
     private val ownKeys: Set<String>,
-    days: ClosedRange<LocalDate>?,
+    days: List<ClosedRange<LocalDate>>,
     memory: StatementMemory,
+    repeats: Map<Int, Int>,
 ) {
     private class Row(val id: Int, val statement: Int, val line: StatementLine, val key: String) {
         /** Статья, в которой уверены: по прошлым выпискам и записям. */
@@ -62,6 +63,10 @@ internal class StatementMatcher(
         val near = if (rows.isEmpty()) emptyList() else operations(rows.minOf { it.line.date }, rows.maxOf { it.line.date })
         routes = PlanRoutes(budget, near, days, memory.isFilled)
         near.filterTo(used, memory.isTaken)
+        for ((id, same) in repeats) {
+            rows[id].group = ImportGroup.REPEATED
+            rows[id].pair = same
+        }
     }
 
     /** Операции рядом с днями выписки и бюджеты периодов, которые она задевает: день бюджета может быть и в конце месяца. */
@@ -93,7 +98,7 @@ internal class StatementMatcher(
         merchant = Reconcile.merchant(row.line.text),
         key = row.key,
         question = row.question,
-        categoryId = row.likely.takeIf { row.group != ImportGroup.OWN && row.group != ImportGroup.MERGED },
+        categoryId = row.likely.takeIf { row.group != ImportGroup.OWN && row.group != ImportGroup.MERGED && row.group != ImportGroup.REPEATED },
         operation = row.operation,
         refund = row.refund,
         pair = row.pair,
@@ -138,7 +143,8 @@ internal class StatementMatcher(
      */
     private fun recorded() {
         val facts = routes.operations.filter { it.status == OpStatus.FACT && it.amount > Money.ZERO && it !in used && !routes.isBudget(it) }
-        val matches = rows.filter { it.group == null }.flatMap { row -> facts.mapNotNull { op -> recordedAs(row, op) } }
+        val before = loadedBefore(facts.filter { it.isFromStatement })
+        val matches = rows.filter { it.group == null }.flatMap { row -> facts.mapNotNull { op -> recordedAs(row, op, row.statement in before) } }
             .sortedWith(compareBy({ !it.sure }, { !sameText(it.op.note, it.row.line.text) }, { it.row.daysTo(it.op) }, { it.row.differenceWith(it.op) }, { it.row.id }))
         assign(matches, ImportGroup.RECORDED, ImportQuestion.SAME)
         val taught = rows.filter { it.group == ImportGroup.RECORDED && it.likely == null && it.key.isNotEmpty() && !it.amount.isRound }
@@ -148,13 +154,28 @@ internal class StatementMatcher(
         }
     }
 
-    private fun recordedAs(row: Row, op: Operation): Match? {
+    /** Выписки, которые уже вносили — такой же выпиской или из уведомлений: больше половины их строк записано из банка. */
+    private fun loadedBefore(facts: List<Operation>): Set<Int> {
+        if (facts.isEmpty()) return emptySet()
+        val known = facts.minOf { it.date }..facts.maxOf { it.date }
+        return rows.filter { it.group == null }.groupBy { it.statement }.filterValues { list ->
+            val days = list.minOf { it.line.date }..list.maxOf { it.line.date }
+            val free = facts.filterTo(ArrayList()) { it.date.plusDays(1) >= days.start && it.date.plusDays(-1) <= days.endInclusive }
+            val total = minOf(list.count { it.line.date in known }, free.size)
+            val found = list.count { row -> free.firstOrNull { it.kind == row.kind && row.differenceWith(it) == 0L && row.daysTo(it) <= 1 }?.let(free::remove) == true }
+            found * 2 > total
+        }.keys
+    }
+
+    /** [before] — эту выписку уже вносили. */
+    private fun recordedAs(row: Row, op: Operation, before: Boolean): Match? {
         val days = row.daysTo(op)
         val difference = row.differenceWith(op)
         if (op.kind != row.kind || days > RECORDED_DAYS || difference > RUBLE) return null
         if (op.isFromStatement) {
-            // Внесено прошлой выпиской или из уведомления: там описание может быть другим, зато сумма — до копейки.
-            val same = sameText(op.note.substringAfterLast(Reconcile.NOTE_PREFIX), row.line.text) || days <= 1
+            // Внесено прошлой выпиской или из уведомления: там описание может быть другим, зато сумма — до копейки. А вот
+            // 500 ₽ со второй карты семьи под другим названием — скорее другая покупка.
+            val same = sameText(op.note.substringAfterLast(Reconcile.NOTE_PREFIX), row.line.text) || days <= 1 && (before || !row.amount.isTens)
             return if (difference == 0L && same) Match(row, op, sure = true) else null
         }
         val related = row.likely?.let { routes.isRelated(it, op.categoryId!!) } ?: true
@@ -277,5 +298,8 @@ internal class StatementMatcher(
 
         /** Круглая — до сотни рублей: так пишут планы и так совпадают случайно. */
         val Money.isRound: Boolean get() = kopecks % 10_000 == 0L
+
+        /** До десятки рублей: у двух карт за месяц таких совпадений несколько. */
+        val Money.isTens: Boolean get() = kopecks % 1_000 == 0L
     }
 }

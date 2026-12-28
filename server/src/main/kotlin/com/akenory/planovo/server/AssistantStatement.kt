@@ -27,6 +27,7 @@ import com.akenory.planovo.core.statement.Route
 import com.akenory.planovo.core.statement.Statement
 import com.akenory.planovo.core.statement.StatementLine
 import com.akenory.planovo.core.statement.StatementMemory
+import com.akenory.planovo.core.statement.repeatedLines
 import com.akenory.planovo.core.statement.sameText
 import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.text.Words
@@ -40,7 +41,7 @@ import kotlin.math.abs
 //
 // Сверяет ядро ([Reconcile]) — то же, что в приложении, поэтому одна и та же выписка разойдётся одинаково и в чате, и на
 // телефоне. Здесь — чего у приложения нет: память о строках прежних выписок, догадки помощника, ответы с номером
-// операции, возвраты за давние покупки.
+// операции, возвраты за давние покупки, один счёт, присланный под двумя названиями.
 //
 // Недельный план («Продукты, 6 500 по субботам») — это бюджет на период (этап 25): покупки записываются по одной и
 // берутся из него сами. Период кончился и весь есть в выписке — остальное не потратили; ещё идёт — остаток ждёт в плане.
@@ -115,6 +116,7 @@ enum class RowFate {
     /** Уже в бюджете. */ KNOWN,
     /** Перевод между своими счетами. */ OWN,
     /** Возврат: вычтен из покупки. */ REFUND,
+    /** Та же операция есть в другой присланной выписке: считаем её один раз, там. */ REPEAT,
     /** Раньше начала учёта: в сумме на старте это уже есть. */ EARLY,
     /** Человек решил не учитывать. */ SKIP,
     /** Нужен ответ человека. */ ASK,
@@ -124,8 +126,8 @@ enum class RowFate {
  * Строка после разбора. [amount] — без знака, за вычетом возврата; [category] — статья (у новой записи null — «не
  * помню, на что»); [operation] — запись бюджета, куда она идёт или где уже есть; [budget] — бюджет периода, из которого
  * возьмётся покупка, [apart] — сверх него; [why] — почему так; [learned] — статья взята из прошлых выписок; [hint] —
- * запись, о которой спрашиваем, или план на ту же сумму с другой статьёй; [pair] — у возврата: строка покупки; [old] —
- * решено ещё по прежней выписке.
+ * запись, о которой спрашиваем, или план на ту же сумму с другой статьёй; [pair] — у возврата: строка покупки, у повтора:
+ * строка, по которой операцию и считаем; [old] — решено ещё по прежней выписке.
  */
 data class SortedRow(
     val n: Int,
@@ -233,9 +235,8 @@ class StatementSorter(
     private val from = draft.parts.minOf { it.from }
     private val to = draft.parts.maxOf { it.to }
 
-    /** Дни, за которые выписки полные; null — это не выписка, а слова из чата. */
-    private val days: ClosedRange<LocalDate>? =
-        sheets.filter { it.key != MANUAL }.takeIf { it.isNotEmpty() }?.let { list -> list.minOf { it.from }..list.maxOf { it.to } }
+    /** Дни, за которые выписки полные; пусто — это не выписка, а слова из чата. */
+    private val days: List<ClosedRange<LocalDate>> = draft.parts.filter { accountKey(it.account) != MANUAL }.map { it.from..it.to }
 
     private val operations: List<Operation> =
         Forecast(budget, today, maxOf(to, today).plusDays(AHEAD_DAYS)).operations.filter { it.isEditable && it.categoryId != null }
@@ -265,7 +266,7 @@ class StatementSorter(
      * Операции, у которых уже есть своя строка: другим не подходят. Сказанное в чате свою строку в выписке ещё ждёт —
      * пока её не нашли, похожая сумма станет вопросом.
      */
-    private val taken: MutableSet<String> = memory.filter { days == null || accountKey(it.account) != MANUAL }.mapNotNullTo(HashSet()) { it.target }
+    private val taken: MutableSet<String> = memory.filter { days.isEmpty() || accountKey(it.account) != MANUAL }.mapNotNullTo(HashSet()) { it.target }
 
     /** Последнее решение по каждому описанию из прежних выписок. */
     private val decisions: Map<String, RememberedRow> =
@@ -289,6 +290,7 @@ class StatementSorter(
         for (line in lines) if (line.day <= budget.account.startDate) {
             place(line, RowFate.EARLY, why = "раньше начала учёта (${Words.date(budget.account.startDate)}): в сумме на старте это уже есть")
         }
+        repeated()
         remembered()
         answered()
         reconciled()
@@ -322,7 +324,26 @@ class StatementSorter(
     /** Та же операция из своего списка: ядро считает её на другой срок вперёд. */
     private fun mine(op: Operation): Operation = byRef[op.ref] ?: op
 
-    // --- 1. Уже решённое по прежним выпискам ---
+    // --- 1. Повторы в присланном и уже решённое по прежним выпискам ---
+
+    /**
+     * Месяц и неделя из него, один счёт под двумя названиями: общие строки считаем один раз. Части одной длинной
+     * выписки граничат одним днём — одинаковые билеты в нём не повтор, а две поездки.
+     */
+    private fun repeated() {
+        val starts = draft.parts.runningFold(0) { sum, part -> sum + part.rows.size }
+        val parts = draft.parts.indices.filter { accountKey(draft.parts[it].account) != MANUAL }.map { lines.subList(starts[it], starts[it + 1]) }
+        val flat = parts.flatMapIndexed { part, rows -> rows.map { part to it } }
+        val pairs = repeatedLines(parts.map { statement("", it) }).map { (again, first) -> flat[again] to flat[first] }
+        for (rows in pairs.groupBy { (again, first) -> again.first to first.first }.values) {
+            val (later, earlier) = rows.first().let { (again, first) -> again.second to first.second }
+            if (accountKey(later.account) == accountKey(earlier.account) && rows.distinctBy { (again) -> again.second.day }.size < 2) continue
+            for ((again, first) in rows) if (again.second.n !in out) place(again.second, RowFate.REPEAT, pair = first.second.n, why = "есть и в строке ${first.second.n}")
+        }
+    }
+
+    private fun statement(name: String, rows: List<Line>) =
+        Statement(name, rows.map { StatementLine(it.day, it.row.amount, it.row.text) }, Money.ZERO, Money.ZERO, checked = false)
 
     /**
      * Та же выписка второй раз или пересекающаяся. Счета сравниваем не только по названию (помощник может назвать
@@ -388,6 +409,7 @@ class StatementSorter(
         for (line in lines) {
             val answer = draft.answers[line.n] ?: continue
             if (out[line.n]?.fate == RowFate.EARLY) continue
+            if (out[line.n]?.fate == RowFate.REPEAT && !answer.another) continue
             out[line.n]?.takeIf { it.old && it.operation != null }?.let {
                 refuse("Строка ${line.n} уже внесена (${it.operation!!.ref}). Исправить можно саму операцию: update_operations")
             }
@@ -463,12 +485,11 @@ class StatementSorter(
     /** Сверка по строкам [waiting]: номер строки в её ответе — место в первом списке. */
     private fun reviewed(waiting: List<Line>): Pair<List<Line>, ImportReview> {
         val sheets = waiting.groupBy { accountKey(it.account) }
-        val statements = sheets.map { (key, rows) ->
-            Statement(key, rows.map { StatementLine(it.day, it.row.amount, it.row.text) }, Money.ZERO, Money.ZERO, checked = false)
-        }
+        val statements = sheets.map { (key, rows) -> statement(key, rows) }
         val flat = sheets.values.flatten()
         val known = StatementMemory(category = { history(flat[it]) }, guess = { flat[it].row.guess }, isTaken = { it.ref in taken }, isFilled = ::isFilled)
-        return flat to Reconcile.review(budget, statements, today, notCounted, days, known)
+        // Повторы уже отложены: одинаковые строки, которые остались, — разные операции.
+        return flat to Reconcile.review(budget, statements, today, notCounted, days, known, repeats = emptyMap())
     }
 
     private fun reconciled() {
@@ -486,6 +507,7 @@ class StatementSorter(
                     val pair = item.pair?.let { flat[it].n }
                     place(line, RowFate.REFUND, item.amount, why = if (pair == null) RETURNED else "возврат по строке $pair", pair = pair)
                 }
+                ImportGroup.REPEATED -> error("Повторы откладывает repeated()")
                 ImportGroup.NEW ->
                     if (item.categoryId == null) place(line, RowFate.ASK, item.amount, why = QUESTIONS.getValue(ImportQuestion.PLACE))
                     else place(
@@ -572,11 +594,10 @@ class StatementSorter(
         val entered = purchases.mapValues { (_, list) -> list.sumOfMoney { it.amount } }
         val open = rows.filter { it.fate == RowFate.ASK && it.row.isExpense }.map { it.row.day }
         val used = routes.budgets(entered, open).map { use ->
-            val e = use.operation.envelope!!
             UsedBudget(
                 use.operation, purchases[use.operation].orEmpty(), use.entered,
                 closes = !(keepRest ?: !use.covered),
-                gap = days != null && !routes.covers(use.operation) && e.to <= days.endInclusive,
+                gap = !routes.covers(use.operation) && routes.ends(use.operation),
             )
         }
         // Срок уже закрыли («остальное не потратили»), а нашлись ещё покупки: выписку второй карты прислали позже.
@@ -593,7 +614,7 @@ class StatementSorter(
             val e = op.envelope!!
             val rest = rests.firstOrNull { it.categoryId == op.categoryId && it.date == e.to }
             val sum = entered[op]
-            val ended = days != null && e.to <= days.endInclusive && open.none { it in e.from..e.to }
+            val ended = routes.ends(op) && open.none { it in e.from..e.to }
             if (sum == null && (rest == null || !ended)) null
             else UsedBudget(op, purchases[op].orEmpty(), sum ?: Money.ZERO, closes = !(keepRest ?: !ended), filled = true, rest = rest)
         }
@@ -643,7 +664,8 @@ class StatementSorter(
             used.rest != null -> add(Change(oneOffs = mapOf(used.rest.id to if (used.left > Money.ZERO) used.rest.copy(amount = used.left) else null)))
         }
         for (row in sorted.of(RowFate.REFUND)) targets[row.pair ?: continue]?.let { targets[row.n] = it }
-        val decided = sorted.rows.filter { !it.old && it.fate != RowFate.ASK && it.fate != RowFate.EARLY }
+        // Повтор не запоминаем: ту же операцию узнаем по строке, с которой её посчитали.
+        val decided = sorted.rows.filter { !it.old && it.fate != RowFate.ASK && it.fate != RowFate.EARLY && it.fate != RowFate.REPEAT }
         val remember = decided.map { RememberedRow(it.account, it.row.day, it.row.kopecks, it.row.text, it.category, targets[it.n] ?: it.operation?.ref) }
         // Строку разобрали заново или запись с ваших слов получила сумму из банка — прежняя память о ней больше не верна.
         val replaced = sorted.plans.filter { it.before == Money.ZERO }.mapTo(HashSet()) { it.operation.ref }

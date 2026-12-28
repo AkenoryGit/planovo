@@ -111,6 +111,13 @@ object Words {
     fun dayMonth(d: LocalDate, withYear: Boolean = false): String =
         "${d.dayOfMonth} ${MONTHS_GENITIVE[d.monthNumber - 1]}" + if (withYear) " ${d.year}" else ""
 
+    /** Дни с [from] по [to]: «1–27 декабря», «28 ноября – 4 декабря»; один день — «14 октября». */
+    fun period(from: LocalDate, to: LocalDate): String = when {
+        from == to -> dayMonth(from)
+        from.year == to.year && from.monthNumber == to.monthNumber -> "${from.dayOfMonth}–${dayMonth(to)}"
+        else -> "${dayMonth(from)} – ${dayMonth(to)}"
+    }
+
     /** «вт 14 окт»; другой год, чем [today], — «вт 14 окт 2027». */
     fun weekdayDate(d: LocalDate, today: LocalDate? = null): String {
         val base = "${weekdayShort(d.dayOfWeek)} ${d.dayOfMonth} ${MONTHS_SHORT[d.monthNumber - 1]}"

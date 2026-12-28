@@ -25,15 +25,24 @@ data class MonthSummary(
     val bySection: Map<Long, Money>,
     /** Суммы по категориям и подкатегориям (id → сумма). */
     val byCategory: Map<Long, Money>,
+    /**
+     * Из [adjustments] — сверки с банком (остальное — подушка). Минус — денег оказалось меньше, чем по записям: это
+     * «не разобрано», ушло неизвестно на что (этап 25); плюс — нашлось при сверке.
+     */
+    val checks: Money = Money.ZERO,
 ) {
     /** Итог месяца: пришло − ушло ± корректировки. */
     val net: Money get() = income - expense + adjustments
+
+    /** Подушка за месяц: плюс — взяли из неё на карты, минус — отложили. */
+    val cushion: Money get() = adjustments - checks
 }
 
 fun Forecast.monthSummary(month: YearMonth): MonthSummary {
     var income = 0L
     var expense = 0L
     var adjustments = 0L
+    var checks = 0L
     val bySection = HashMap<Long, Long>()
     val byCategory = HashMap<Long, Long>()
     for (op in operations) {
@@ -41,6 +50,7 @@ fun Forecast.monthSummary(month: YearMonth): MonthSummary {
         val categoryId = op.categoryId
         if (categoryId == null) {
             adjustments += op.effect.kopecks
+            if (op.source == OperationSource.ADJUSTMENT) checks += op.effect.kopecks
             continue
         }
         val k = op.amount.kopecks
@@ -67,6 +77,7 @@ fun Forecast.monthSummary(month: YearMonth): MonthSummary {
         minBalance = minPoint,
         bySection = bySection.mapValues { Money(it.value) },
         byCategory = byCategory.mapValues { Money(it.value) },
+        checks = Money(checks),
     )
 }
 

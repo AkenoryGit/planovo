@@ -19,6 +19,7 @@ import com.akenory.planovo.core.model.OpStatus
 import kotlinx.datetime.LocalDate
 
 // Сверка выписок с лентой и планом (этап 16.2, доска «Разбор выписки»; план и бюджеты — этап 25). Порядок:
+// 0) одна операция в двух выписках — один раз ([Repeats.kt]);
 // 1) встречные пары между выписками — «между своими»; 2) возвраты сливаются с покупкой; 3) уже записано (сумма в
 // пределах рубля, дата ± 3 дня, каждая трата один раз); 4) по плану на ту же сумму — а если совпала только круглая
 // сумма, спросить; 5) «между своими» по словам; 6) вопросы: наличные, переводы людям, поступления; 7) остальное —
@@ -32,22 +33,21 @@ object Reconcile {
 
     /**
      * Сверить выписки с бюджетом. [ownKeys] — ключи описаний, которые человек назвал «мой счёт» (хранит телефон);
-     * [days] — дни, за которые выписка полная: по умолчанию — от первой до последней строки, у уведомлений банка таких
-     * дней нет; [memory] — что известно о строках заранее.
+     * [days] — дни, за которые выписки полные: по умолчанию — от первой до последней строки каждой, у уведомлений банка
+     * таких дней нет; [memory] — что известно о строках заранее; [repeats] — строки, которые есть и в другой выписке.
      */
     fun review(
         budget: Budget,
         statements: List<Statement>,
         today: LocalDate,
         ownKeys: Set<String> = emptySet(),
-        days: ClosedRange<LocalDate>? = fullDays(statements),
+        days: List<ClosedRange<LocalDate>> = fullDays(statements),
         memory: StatementMemory = StatementMemory(),
-    ): ImportReview = StatementMatcher(budget, statements, today, ownKeys, days, memory).review()
+        repeats: Map<Int, Int> = repeatedLines(statements),
+    ): ImportReview = StatementMatcher(budget, statements, today, ownKeys, days, memory, repeats).review()
 
-    private fun fullDays(statements: List<Statement>): ClosedRange<LocalDate>? {
-        val lines = statements.filter { it.name != BankNotice.NAME }.flatMap { it.lines }
-        return if (lines.isEmpty()) null else lines.minOf { it.date }..lines.maxOf { it.date }
-    }
+    private fun fullDays(statements: List<Statement>): List<ClosedRange<LocalDate>> =
+        statements.filter { it.name != BankNotice.NAME && it.lines.isNotEmpty() }.map { st -> st.lines.minOf { it.date }..st.lines.maxOf { it.date } }
 
     /**
      * Одна правка (отменяется «Отменить», уходит в журнал семьи): новые траты — разовыми «по факту» с пометкой

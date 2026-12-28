@@ -187,6 +187,12 @@ class AssistantReview(private val assistant: Assistant) {
         putJsonArray("not_counted") {
             for (row in sorted.rows.filter { it.fate in ASIDE }) add("${line(row)} — ${row.why}")
         }
+        sorted.of(RowFate.REPEAT).takeIf { it.isNotEmpty() }?.let { rows ->
+            putJsonObject("repeated") {
+                put("why", "Те же операции есть и в другой присланной выписке: считаем один раз. Это разные покупки — another и category")
+                putJsonArray("rows") { rows.forEach { add("${it.n} = ${it.pair}") } }
+            }
+        }
         missing(sorted, index)
         effect(v.forecast, Forecast(v.budget.apply(sorter.change(sorted).change), v.today))
         put(

@@ -142,6 +142,9 @@ data class PathView(
     /** Норма подушки ранга выросла после его получения (траты выросли): пополнить на столько — последний шаг. */
     val topUp: Money? = null,
 ) {
+    /** Шагов до следующего ранга вместе с пополнением подушки ([topUp]): на всех экранах одно число. */
+    val stepsTotal: Int get() = (steps?.total ?: 0) + if (topUp != null) 1 else 0
+
     val name: String get() = Ranks.name(rank)
     val next: Int? get() = (rank + 1).takeIf { it <= Ranks.MAX }
 
@@ -272,7 +275,8 @@ private fun Budget.nextTask(
         PathFocus.DEBTS -> NextTask(
             NextTask.Kind.DEBT_STEP,
             stepNo = minOf(s.done + 1, s.total),
-            stepTotal = s.total,
+            // Вместе с пополнением подушки — то же число шагов, что на «Пути».
+            stepTotal = s.total + if (topUp != null) 1 else 0,
             note = s.nextWin,
             rankName = rankName,
         )

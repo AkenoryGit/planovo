@@ -213,5 +213,8 @@ class PathTest {
         val up = assertNotNull(p.topUp)
         assertTrue(up > Money.ZERO)
         assertEquals(p.norms.one, rub(100_000) + up)
+        // Пополнение — тоже шаг: на главной, «Пути» и у друзей одно и то же число шагов (этап 25).
+        assertEquals((p.steps?.total ?: 0) + 1, p.stepsTotal)
+        p.task?.stepTotal?.let { assertEquals(p.stepsTotal, it) }
     }
 }

@@ -8,7 +8,12 @@ import com.akenory.planovo.core.text.Words
 
 // Разобранная выписка и ответы человека (этапы 16 и 25): что внесём, что отметим и о чём спросить.
 
-enum class ImportGroup { NEW, PLAN, RECORDED, OWN, QUESTION, MERGED }
+enum class ImportGroup {
+    NEW, PLAN, RECORDED, OWN, QUESTION, MERGED,
+
+    /** Та же операция есть и в другой выписке: считаем её один раз, там. */
+    REPEATED,
+}
 
 /** О чём спрашиваем. */
 enum class ImportQuestion {
@@ -35,8 +40,8 @@ enum class ImportQuestion {
  * Строка выписки после сверки. [amount] — сумма к внесению без знака (у покупки — за вычетом возврата [refund]);
  * [merchant] — коротко, для экрана; [key] — по нему запоминаем статью и «мой счёт»; [categoryId] — статья, если её
  * уже знаем; [operation] — найденная в ленте (уже записана, по плану или о которой спрашиваем); [pair] — номер
- * встречной строки «между своими» или покупки, которую вернули; [budget] — бюджет периода, из которого возьмётся
- * покупка; [hint] — план на ту же сумму, но с другой статьёй.
+ * встречной строки «между своими», покупки, которую вернули, или той же операции в другой выписке; [budget] — бюджет
+ * периода, из которого возьмётся покупка; [hint] — план на ту же сумму, но с другой статьёй.
  */
 data class ImportItem(
     val id: Int,
@@ -118,6 +123,7 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
     val newCount: Int get() = items.count { it.group == ImportGroup.NEW }
     val planCount: Int get() = items.count { it.group == ImportGroup.PLAN }
     val recordedCount: Int get() = items.count { it.group == ImportGroup.RECORDED }
+    val repeatedCount: Int get() = items.count { it.group == ImportGroup.REPEATED }
     val ownCount: Int get() = items.count { it.group == ImportGroup.OWN }
     val questionCount: Int get() = items.count { it.group == ImportGroup.QUESTION }
     val lineCount: Int get() = statements.sumOf { it.lines.size }
@@ -126,12 +132,15 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
     /** Что станет с каждой строкой при ответах [answers]. */
     fun outcomes(answers: Map<Int, ImportAnswer>): Map<Int, ImportOutcome> {
         // Операция, которую строка нашла сама, другим строкам не достанется — пока человек не сказал «не она».
-        val taken = items.filter { answers[it.id] == null || answers[it.id] is ImportAnswer.Same }.mapNotNullTo(HashSet()) { it.operation }
+        val taken = items.filter { it.group == ImportGroup.RECORDED || answers[it.id] == null || answers[it.id] is ImportAnswer.Same }
+            .mapNotNullTo(HashSet()) { it.operation }
         return items.associate { it.id to outcome(it, answers[it.id], taken) }
     }
 
     private fun outcome(item: ImportItem, answer: ImportAnswer?, taken: MutableSet<Operation>): ImportOutcome {
-        if (item.group == ImportGroup.MERGED) return ImportOutcome.Aside()
+        if (item.group == ImportGroup.MERGED || item.group == ImportGroup.REPEATED) return ImportOutcome.Aside()
+        // Уже записана — например, выписку успел внести другой телефон: прежний ответ второй раз её не внесёт.
+        if (item.group == ImportGroup.RECORDED) return unanswered(item)
         return when (answer) {
             null -> unanswered(item)
             ImportAnswer.Skip -> ImportOutcome.Aside()
@@ -160,7 +169,7 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
         ImportGroup.NEW -> item.categoryId?.let { ImportOutcome.Enter(it, item.budget) } ?: ImportOutcome.Ask(ImportQuestion.PLACE)
         ImportGroup.QUESTION -> ImportOutcome.Ask(item.question!!, item.operation, item.categoryId)
         ImportGroup.RECORDED -> ImportOutcome.Aside(item.operation?.takeIf { it.envelope != null })
-        ImportGroup.OWN, ImportGroup.MERGED -> ImportOutcome.Aside()
+        ImportGroup.OWN, ImportGroup.MERGED, ImportGroup.REPEATED -> ImportOutcome.Aside()
     }
 
     private fun entered(item: ImportItem, categoryId: Long) = ImportOutcome.Enter(categoryId, routes.budgetOf(item.line.date, categoryId))
@@ -190,11 +199,23 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
     }
 
     /**
-     * Ответы, которые ещё нужны: выписку успел внести другой телефон — её строки уже записаны, и прежний ответ второй
-     * раз их не внесёт.
+     * Ответы после того, как разбор внесли: внесённое второй раз не вносим, даже если запись потом удалят или исправят.
+     * Вопросы без ответа остаются вопросами.
      */
-    fun stillAsked(answers: Map<Int, ImportAnswer>): Map<Int, ImportAnswer> =
-        answers.filterKeys { id -> items.getOrNull(id)?.group != ImportGroup.RECORDED }
+    fun afterSaving(answers: Map<Int, ImportAnswer>): Map<Int, ImportAnswer> =
+        answers + outcomes(answers)
+            .filterValues { it is ImportOutcome.Enter || it == ImportOutcome.Forgotten || it is ImportOutcome.Mark }
+            .mapValues { ImportAnswer.Skip }
+
+    /** Ответ по уведомлению переходит к той же операции в выписке, которую загрузили позже. */
+    fun carried(answers: Map<Int, ImportAnswer>): Map<Int, ImportAnswer> {
+        val repeated = items.filter { it.group == ImportGroup.REPEATED && it.id in answers }
+        return answers - repeated.mapTo(HashSet()) { it.id } +
+            repeated.filter { it.pair !in answers }.associate { it.pair!! to answers.getValue(it.id) }
+    }
+
+    /** Сколько строк ещё ждут: их внесём или о них спросим. */
+    fun waiting(answers: Map<Int, ImportAnswer>): Int = outcomes(answers).values.count { it !is ImportOutcome.Aside }
 
     /** Вопросы, на которые ещё не ответили. */
     fun unanswered(answers: Map<Int, ImportAnswer>): List<ImportCard> {
@@ -205,7 +226,7 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
     /** Места, статью которых знаем: по прошлым выпискам и записям. Крупные первыми. */
     fun places(answers: Map<Int, ImportAnswer>): List<ImportPlace> {
         val outcomes = outcomes(answers)
-        return items.filter { it.group == ImportGroup.NEW && it.categoryId != null }
+        return items.filter { it.group == ImportGroup.NEW && it.categoryId != null && answers[it.id] != ImportAnswer.Skip }
             .groupBy { item -> item.key.ifEmpty { "#${item.id}" } to ((outcomes.getValue(item.id) as? ImportOutcome.Enter)?.categoryId ?: item.categoryId!!) }
             .map { (place, list) -> ImportPlace(place.second, list) }
             .sortedWith(compareByDescending<ImportPlace> { it.total }.thenBy { it.items.first().id })
@@ -223,25 +244,42 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
     fun leftInBudgets(answers: Map<Int, ImportAnswer>): Money = budgets(answers).filter { it.covered }.sumOfMoney { it.left }
 
     /** Сколько трат и поступлений внесём. */
-    fun entering(answers: Map<Int, ImportAnswer>): Int =
-        outcomes(answers).values.count { it is ImportOutcome.Enter || it == ImportOutcome.Forgotten }
+    fun entering(answers: Map<Int, ImportAnswer>): Int = entries(outcomes(answers)).size
 
     /** Сколько записей плана получат сумму из банка. */
     fun marking(answers: Map<Int, ImportAnswer>): Int = outcomes(answers).values.count { it is ImportOutcome.Mark }
 
-    /** Кнопка: «Внести 52 траты и отметить 4». */
+    private fun entries(outcomes: Map<Int, ImportOutcome>): List<ImportItem> =
+        items.filter { item -> outcomes.getValue(item.id).let { it is ImportOutcome.Enter || it == ImportOutcome.Forgotten } }
+
+    /** Кнопка: «Внести 52 траты и отметить 4». Есть и доходы — «операции». */
     fun buttonText(answers: Map<Int, ImportAnswer>): String {
-        val n = entering(answers)
-        val m = marking(answers)
+        val outcomes = outcomes(answers)
+        val list = entries(outcomes)
+        val n = list.size
+        val m = outcomes.values.count { it is ImportOutcome.Mark }
+        val what = if (list.all { it.isExpense }) Words.plural(n, "трату", "траты", "трат") else Words.plural(n, "операцию", "операции", "операций")
         return when {
-            n > 0 && m > 0 -> "Внести ${spends(n)} и отметить $m"
-            n > 0 -> "Внести ${spends(n)}"
+            n > 0 && m > 0 -> "Внести $n $what и отметить $m"
+            n > 0 -> "Внести $n $what"
             m > 0 -> "Отметить $m ${Words.plural(m, "операцию", "операции", "операций")} «прошло»"
             else -> "Готово"
         }
     }
 
-    companion object {
-        fun spends(n: Int): String = "$n ${Words.plural(n, "трату", "траты", "трат")}"
+    /** Подсказка с «Отменить», когда внесли: «Внесены 52 траты, отмечено 4». */
+    fun savedText(answers: Map<Int, ImportAnswer>): String {
+        val outcomes = outcomes(answers)
+        val list = entries(outcomes)
+        val n = list.size
+        val m = outcomes.values.count { it is ImportOutcome.Mark }
+        val what = if (list.all { it.isExpense }) Words.plural(n, "трата", "траты", "трат") else Words.plural(n, "операция", "операции", "операций")
+        val entered = "${Words.plural(n, "Внесена", "Внесены", "Внесено")} $n $what"
+        return when {
+            n > 0 && m > 0 -> "$entered, отмечено $m"
+            n > 0 -> entered
+            m > 0 -> "Отмечено «прошло»: $m"
+            else -> "Остальное не потратили"
+        }
     }
 }

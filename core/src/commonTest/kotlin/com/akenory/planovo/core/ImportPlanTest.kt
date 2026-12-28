@@ -370,7 +370,7 @@ class ImportPlanTest {
         val again = after.review(st)
         assertEquals(4, again.recordedCount)
         // Ответ на строку, которая уже записана, второй раз её не вносит.
-        assertEquals(after, after.apply(Reconcile.change(after, again, again.stillAsked(answers))))
+        assertEquals(after, after.apply(Reconcile.change(after, again, answers)))
     }
 
     @Test

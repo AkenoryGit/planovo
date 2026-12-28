@@ -14,6 +14,7 @@ import com.akenory.planovo.core.calc.isUsedUp
 import com.akenory.planovo.core.calc.lastCards
 import com.akenory.planovo.core.calc.lastCheck
 import com.akenory.planovo.core.calc.monthResults
+import com.akenory.planovo.core.calc.monthSummary
 import com.akenory.planovo.core.calc.nextPayments
 import com.akenory.planovo.core.calc.onCards
 import com.akenory.planovo.core.calc.pause
@@ -35,6 +36,7 @@ import com.akenory.planovo.core.edit.editAll
 import com.akenory.planovo.core.edit.expectedNow
 import com.akenory.planovo.core.edit.forgottenCategory
 import com.akenory.planovo.core.edit.inverse
+import com.akenory.planovo.core.edit.putToCushion
 import com.akenory.planovo.core.edit.setAmount
 import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.edit.spreadSpent
@@ -395,6 +397,19 @@ class Stage25Test {
         assertEquals(r.expense + rub(4_300), r.total)
         assertFalse(r.unconfirmed)
         assertTrue(month.on("2026-11-01").monthResults(YearMonth(2026, 10)).unconfirmed)
+    }
+
+    /** Сверка и подушка в отчёте — разными строками: «не разобрано» не смешивается с отложенным. */
+    @Test
+    fun reportSplitsChecksAndCushion() {
+        val saved = month.apply(month.putToCushion(rub(5_000), d("2026-10-20")))
+        val expected = saved.on("2026-10-28").onCards()!!
+        val b = saved.with(saved.on("2026-10-28").checkNow(CheckNote(d("2026-10-28"), expected - rub(4_300))))
+        val s = b.on("2026-11-01").monthSummary(YearMonth(2026, 10))
+        assertEquals(rub(-4_300), s.checks, "по сверке денег меньше, чем по записям")
+        assertEquals(rub(-5_000), s.cushion, "отложили в подушку")
+        assertEquals(s.checks + s.cushion, s.adjustments)
+        assertEquals(s.income - s.expense + s.checks + s.cushion, s.net, "строки отчёта складываются в итог")
     }
 
     // ——— Платежи словами ———

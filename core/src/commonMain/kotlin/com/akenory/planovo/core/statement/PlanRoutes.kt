@@ -44,16 +44,16 @@ class StatementMemory(
 
 /**
  * План и записи рядом с днями выписки — общее для загрузки в приложении и для помощника на сервере, чтобы одна и та же
- * выписка не разошлась по-разному. [operations] — операции этих дней, [days] — дни, за которые выписка полная (null —
- * неполная: уведомления банка, слова из чата).
+ * выписка не разошлась по-разному. [operations] — операции этих дней, [days] — дни, за которые выписки полные (пусто —
+ * полных нет: уведомления банка, слова из чата).
  */
 class PlanRoutes(
     private val budget: Budget,
     val operations: List<Operation>,
-    days: ClosedRange<LocalDate>?,
+    days: List<ClosedRange<LocalDate>>,
     private val isFilled: (Operation) -> Boolean = { false },
 ) {
-    private val full: ClosedRange<LocalDate>? = days?.let(budget::withEarlierStatements)
+    private val full: List<ClosedRange<LocalDate>> = joined(days).map(budget::withEarlierStatements)
     private val parents = budget.categories.associate { it.id to it.parentId }
     private val related = HashMap<Long, Set<Long>>()
     private val envelopes = budget.envelopeRules()
@@ -72,7 +72,10 @@ class PlanRoutes(
         }.maxWithOrNull(compareBy({ it.categoryId == categoryId }, { it.status == OpStatus.PLAN }, { it.envelope!!.from }))
 
     /** Весь ли период бюджета есть в выписке — вместе с теми, что внесли раньше. */
-    fun covers(op: Operation): Boolean = op.envelope.let { it != null && full != null && it.from >= full.start && it.to <= full.endInclusive }
+    fun covers(op: Operation): Boolean = op.envelope.let { e -> e != null && full.any { e.from >= it.start && e.to <= it.endInclusive } }
+
+    /** Есть ли в выписке последний день периода — даже если его начала в ней нет. */
+    fun ends(op: Operation): Boolean = op.envelope.let { e -> e != null && full.any { e.to in it } }
 
     /**
      * Период отмечен «прошло» без своей суммы: «как в плане», остаток после покупок или прикидка [APPROXIMATELY].
@@ -174,3 +177,14 @@ private fun Budget.withEarlierStatements(days: ClosedRange<LocalDate>): ClosedRa
 }
 
 private const val QUIET_DAYS = 4
+
+/** Дни выписок подряд — вместе. Загрузили октябрь и декабрь без ноября — про ноябрь выписка ничего не говорит. */
+private fun joined(days: List<ClosedRange<LocalDate>>): List<ClosedRange<LocalDate>> {
+    val out = ArrayList<ClosedRange<LocalDate>>()
+    for (next in days.sortedBy { it.start }) {
+        val last = out.lastOrNull()
+        if (last == null || next.start.epochDay - last.endInclusive.epochDay > QUIET_DAYS) out += next
+        else out[out.lastIndex] = last.start..maxOf(last.endInclusive, next.endInclusive)
+    }
+    return out
+}

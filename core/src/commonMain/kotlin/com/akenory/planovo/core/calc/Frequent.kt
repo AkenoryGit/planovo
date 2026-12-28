@@ -24,10 +24,12 @@ fun Budget.subcategories(parentId: Long): List<Category> =
     categories.filter { it.parentId == parentId && !it.archived }.sortedWith(compareBy({ it.order }, { it.id }))
 
 /**
- * Частые статьи для быстрого добавления (ТЗ 5.2): сначала — по числу операций за последние [days] дней,
- * при равенстве — по числу на столько же вперёд (свежие данные ещё без истории), дальше — по порядку.
+ * Частые статьи для быстрого добавления (ТЗ 5.2, этап 25): что чаще записывают руками за последние [days] дней, затем
+ * повседневные, затем остальные — по числу операций рядом с сегодня. Статьи, где одни регулярные платежи (кредит,
+ * связь), — в конце: их отмечают в плане, а не вносят через «+».
  */
 fun Forecast.frequentCategories(kind: SectionKind, limit: Int = 7, days: Int = 30): List<Category> {
+    val entered = HashMap<Long, Int>()
     val past = HashMap<Long, Int>()
     val future = HashMap<Long, Int>()
     val from = today.plusDays(-days)
@@ -36,12 +38,21 @@ fun Forecast.frequentCategories(kind: SectionKind, limit: Int = 7, days: Int = 3
         val id = op.categoryId ?: continue
         if (op.kind != kind || op.status == OpStatus.SKIPPED || op.date < from || op.date > to) continue
         val root = budget.rootOf(id).id
+        val byHand = op.source == OperationSource.ONE_OFF && op.status == OpStatus.FACT && op.plannedAmount == null && op.purchaseId == null
+        if (byHand && op.date <= today) entered[root] = (entered[root] ?: 0) + 1
         if (op.date <= today) past[root] = (past[root] ?: 0) + 1 else future[root] = (future[root] ?: 0) + 1
     }
+    val everyday = budget.everydayCategoryIds()
+    val envelopes = budget.envelopeRules()
+    val (budgets, payments) = budget.rules.partition { it.id in envelopes }
+    val onlyPayments = payments.mapTo(HashSet()) { budget.rootOf(it.categoryId).id } - budgets.mapTo(HashSet()) { budget.rootOf(it.categoryId).id }
     val all = budget.topCategories(kind)
     val order = all.withIndex().associate { it.value.id to it.index }
     return all.sortedWith(
-        compareByDescending<Category> { past[it.id] ?: 0 }
+        compareByDescending<Category> { entered[it.id] ?: 0 }
+            .thenByDescending { it.id in everyday }
+            .thenBy { kind == SectionKind.EXPENSE && it.id in onlyPayments }
+            .thenByDescending { past[it.id] ?: 0 }
             .thenByDescending { future[it.id] ?: 0 }
             .thenBy { order[it.id] },
     ).take(limit)
