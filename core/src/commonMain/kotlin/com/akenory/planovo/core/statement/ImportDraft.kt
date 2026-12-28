@@ -21,9 +21,7 @@ object ImportDraft {
                 statements = statements.map { s ->
                     StatementDto(s.name, s.lines.map { LineDto(it.date.toString(), it.amount.kopecks, it.text) }, s.income.kopecks, s.expense.kopecks, s.checked)
                 },
-                answers = answers.map { (id, a) ->
-                    AnswerDto(id, (a as? ImportAnswer.Spend)?.categoryId)
-                },
+                answers = answers.map { (id, a) -> encode(id, a) },
             ),
         )
 
@@ -33,9 +31,27 @@ object ImportDraft {
         val statements = dto.statements.map { s ->
             Statement(s.name, s.lines.map { StatementLine(LocalDate.parse(it.date), Money(it.amount), it.text) }, Money(s.income), Money(s.expense), s.checked)
         }
-        val answers = dto.answers.associate { a -> a.id to (a.category?.let { ImportAnswer.Spend(it) } ?: ImportAnswer.Skip) }
-        statements to answers
+        statements to dto.answers.associate { it.id to decode(it) }
     }.getOrNull()
+
+    private fun encode(id: Int, answer: ImportAnswer): AnswerDto = when (answer) {
+        is ImportAnswer.Spend -> AnswerDto(id, answer.categoryId, if (answer.another) ANOTHER else null)
+        is ImportAnswer.Same -> AnswerDto(id, answer.categoryId, SAME)
+        ImportAnswer.Forgot -> AnswerDto(id, kind = FORGOT)
+        ImportAnswer.Skip -> AnswerDto(id)
+    }
+
+    /** Без [AnswerDto.kind] — разбор, начатый до этапа 25: статья или «не учитывать». */
+    private fun decode(a: AnswerDto): ImportAnswer = when {
+        a.kind == SAME -> ImportAnswer.Same(a.category)
+        a.kind == FORGOT -> ImportAnswer.Forgot
+        a.category != null -> ImportAnswer.Spend(a.category, another = a.kind == ANOTHER)
+        else -> ImportAnswer.Skip
+    }
+
+    private const val SAME = "same"
+    private const val ANOTHER = "another"
+    private const val FORGOT = "forgot"
 
     @Serializable
     private data class DraftDto(val statements: List<StatementDto>, val answers: List<AnswerDto> = emptyList())
@@ -47,5 +63,5 @@ object ImportDraft {
     private data class LineDto(val date: String, val amount: Long, val text: String)
 
     @Serializable
-    private data class AnswerDto(val id: Int, val category: Long? = null)
+    private data class AnswerDto(val id: Int, val category: Long? = null, val kind: String? = null)
 }
