@@ -123,7 +123,8 @@ Kotlin + Ktor 3, PostgreSQL 16, ядро (`core`) — общее с прилож
 от имени подключившего человека; его правка — обычная запись журнала с пустым `device`, телефоны узнают о ней сразу.
 
 **Подключить.** В ChatGPT: [chatgpt.com/plugins](https://chatgpt.com/plugins) → «+» → Add custom MCP server → адрес
-`https://planovo-app.ru/mcp`, вход — OAuth. В Claude: Settings → Connectors → Add custom connector → тот же адрес.
+`https://planovo-app.ru/mcp`, вход — OAuth → Create as a plugin → установить; в новом чате выбрать его через `@`. В Claude:
+[claude.ai/customize/connectors](https://claude.ai/customize/connectors) → «+ Add» → Add custom connector → тот же адрес.
 Откроется наша страница: почта, с которой входят в приложение, и код из письма. Нужна почта у аккаунта (вход только
 через Apple со скрытой почтой не подойдёт) и семья на сервере.
 
