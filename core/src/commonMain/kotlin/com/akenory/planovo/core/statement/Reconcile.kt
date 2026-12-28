@@ -221,7 +221,7 @@ object Reconcile {
             if (group[i] != null) continue
             val text = flat[i].second.text.lowercase()
             when {
-                OWN_WORDS.containsMatchIn(text) || keys[i] in ownKeys -> group[i] = ImportGroup.OWN
+                isOwnTransfer(text) || keys[i] in ownKeys -> group[i] = ImportGroup.OWN
                 CASH_WORDS.containsMatchIn(text) -> { group[i] = ImportGroup.QUESTION; question[i] = ImportQuestion.CASH }
                 !flat[i].second.isExpense -> { group[i] = ImportGroup.QUESTION; question[i] = ImportQuestion.INCOME }
                 isPersonTransfer(text) -> { group[i] = ImportGroup.QUESTION; question[i] = ImportQuestion.PERSON }
@@ -308,10 +308,15 @@ object Reconcile {
         val lower = text.lowercase().replace('ё', 'е')
         val words = lower.replace(Regex("[^a-zа-я0-9]+"), " ").split(' ').filter { it.isNotEmpty() }
         // Перевод человеку различаем по хвосту телефона и имени — цифры здесь важны.
-        if (isPersonTransfer(lower)) {
+        if (saysPerson(lower)) {
             return words.filter { it !in STOP_WORDS && it !in TRANSFER_WORDS }.joinToString(" ")
         }
-        return words.filter { w -> w.length > 1 && w.none { it.isDigit() } && w !in STOP_WORDS }.take(3).joinToString(" ")
+        // Одно имя без телефона: «Сергей К.» и «Перевод Сергей К.» — один человек, «Сергей В.» — другой.
+        personName(lower)?.let { return it.replace(Regex("[^а-я]+"), " ").trim() }
+        val key = words.filter { w -> w.length > 1 && w.none { it.isDigit() } && w !in STOP_WORDS }.take(3)
+        // «Внутренний перевод на договор 5012345678»: без номера все, кому переводили, стали бы одним человеком.
+        val number = if ("перевод" in lower) words.filter { w -> w.length >= 10 && w.all { it.isDigit() } } else emptyList()
+        return (key + number).joinToString(" ")
     }
 
     /** Описание для экрана: без служебных слов в начале и без хвоста из номеров. */
@@ -324,8 +329,16 @@ object Reconcile {
         return (t.ifEmpty { text.trim() }).take(60)
     }
 
-    private fun isPersonTransfer(text: String): Boolean =
-        PERSON_WORDS.containsMatchIn(text) || (text.contains("перевод") && PHONE.containsMatchIn(text))
+    /** Банк сам пишет, что деньги остались у хозяина: «перевод между своими счетами». */
+    fun isOwnTransfer(text: String): Boolean = OWN_WORDS.containsMatchIn(text.lowercase())
+
+    /** Перевод человеку: «перевод клиенту», телефон получателя или имя с буквой фамилии — «Сергей К.». */
+    fun isPersonTransfer(text: String): Boolean = text.lowercase().let { saysPerson(it) || personName(it) != null }
+
+    private fun saysPerson(lower: String): Boolean =
+        PERSON_WORDS.containsMatchIn(lower) || (lower.contains("перевод") && PHONE.containsMatchIn(lower))
+
+    private fun personName(lower: String): String? = (NAMED_TRANSFER.find(lower) ?: ONLY_NAME.find(lower))?.groupValues?.get(1)
 
     private const val NOTE_LIMIT = 120
 
@@ -335,6 +348,10 @@ object Reconcile {
     )
     private val CASH_WORDS = Regex("снятие наличн|выдача наличн|наличные в банкомате|\\batm\\b|банкомат")
     private val PERSON_WORDS = Regex("перевод (клиенту|по номеру|по сбп|через сбп|для )|сбп.*перевод|перевод.*сбп|перевод с карты на карту")
+    private const val NAME = "(?:[а-яё-]{2,}\\s+){1,2}[а-яё]\\."
+    private val NAMED_TRANSFER = Regex("перевод[:,.]?\\s+(?:от\\s+)?($NAME|[а-яё]\\.\\s*[а-яё-]{2,})")
+    // Имя без слова «перевод» — только если в описании больше ничего нет.
+    private val ONLY_NAME = Regex("^\\s*($NAME)\\s*$")
     private val PHONE = Regex("\\+?7[\\s(]*9\\d\\d|\\*{2,}|•{2,}")
     private val PREFIXES = listOf(
         Regex("^(Оплата товаров и услуг|Оплата услуг|Покупка|Операция по карте|Безналичная оплата|Retail|Оплата)\\s*[.:,-]?\\s*", RegexOption.IGNORE_CASE),

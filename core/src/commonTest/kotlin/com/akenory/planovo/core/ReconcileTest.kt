@@ -18,6 +18,7 @@ import com.akenory.planovo.core.statement.StatementLine
 import kotlinx.datetime.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -137,5 +138,26 @@ class ReconcileTest {
         val key = Reconcile.merchantKey(st.lines[1].text)
         val review = Reconcile.review(budget, listOf(st), today, ownKeys = setOf(key))
         assertTrue(review.items.all { it.group == ImportGroup.OWN })
+    }
+
+    @Test
+    fun nameWithAnInitialIsAPerson() {
+        val people = listOf("Перевод Сергей К.", "Сергей К.", "Перевод Сергей Петрович К. Сообщение: за пиццу", "Перевод С. Иван")
+        val others = listOf("Перевод в банк", "Кафе у дома", "Оплата ЖКУ за дек.", "ИП Иванов И.И.", "PYATEROCHKA 1234")
+        val st = statement("Карта", *(people + others).map { line("2026-10-04", -1_000, it) }.toTypedArray())
+        val review = Reconcile.review(budget, listOf(st), today)
+        assertEquals(people, review.items.filter { it.question == ImportQuestion.PERSON }.map { it.line.text })
+        assertEquals(others, review.items.filter { it.group == ImportGroup.NEW }.map { it.line.text })
+    }
+
+    @Test
+    fun differentPeopleAreRememberedSeparately() {
+        fun key(text: String) = Reconcile.merchantKey(text)
+        assertEquals(key("Сергей К."), key("Перевод Сергей К."))
+        assertEquals(key("Сергей К."), key("Перевод от Сергей К."))
+        assertNotEquals(key("Перевод Сергей К."), key("Перевод Сергей П."))
+        assertNotEquals(key("Перевод Сергей К."), key("Перевод Сергей В."), "«в» здесь не предлог, а фамилия")
+        assertNotEquals(key("Внутренний перевод на договор 5012345678"), key("Внутренний перевод на договор 5098765432"))
+        assertEquals(key("PYATEROCHKA 1234"), key("PYATEROCHKA 98765432101"), "у магазина номер ничего не значит")
     }
 }
