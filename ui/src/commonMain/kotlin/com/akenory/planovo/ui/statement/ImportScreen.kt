@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.nameOf
@@ -68,7 +67,8 @@ import com.akenory.planovo.ui.components.SelectMark
 import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
-import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.components.NameAndValue
+import com.akenory.planovo.ui.components.RowTitle
 import com.akenory.planovo.ui.edit.CategoryChip
 import com.akenory.planovo.ui.edit.CategoryPickerDialog
 import com.akenory.planovo.ui.theme.LocalNotebook
@@ -334,21 +334,13 @@ private fun QuestionCard(
     val suggested = remember(card, frequent) {
         (listOfNotNull(item.hint?.categoryId?.let { budget.category(it) }) + frequent).distinctBy { it.id }.take(SUGGESTED)
     }
-    // Шрифт от 150 %: сумма — под названием, иначе магазин рвётся посреди слова.
-    val large = largeFont()
-    val sum: @Composable (Modifier) -> Unit = { m -> Amount(if (card.isExpense) -card.total else card.total, MoneyText.list, m, color = n.text) }
+    val sum: @Composable () -> Unit = { Amount(if (card.isExpense) -card.total else card.total, MoneyText.list, color = n.text) }
     Sticky(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(card.title, style = MaterialTheme.typography.titleMedium, color = n.text, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+        NameAndValue(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, value = sum) {
+            Column {
+                RowTitle(card.title, style = MaterialTheme.typography.titleMedium, color = n.text)
                 Text("$bank · ${card.items.whenText()}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
-                if (large) sum(Modifier.align(Alignment.End))
             }
-            if (!large) sum(Modifier)
         }
         val op = card.operation
         val record = op?.let { "«${budget.nameOf(it)}» — ${moneyText(it.amount)}, ${Words.dayMonth(it.date)}" }
@@ -424,7 +416,7 @@ private fun Answered(cards: List<ImportCard>, answers: Map<Int, ImportAnswer>, b
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(card.title, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+                        RowTitle(card.title)
                         Text("$text · ${moneyText(card.total)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
                     }
                     PenButton(onClick = { onReset(card) }) { Text("Изменить") }
@@ -453,15 +445,14 @@ private fun PlaceRow(place: ImportPlace, budget: Budget, onPick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val large = largeFont()
-        val sum: @Composable (Modifier) -> Unit = { m -> Amount(if (item.isExpense) -place.total else place.total, MoneyText.list, m, color = n.text) }
+        val sum: @Composable () -> Unit = { Amount(if (item.isExpense) -place.total else place.total, MoneyText.list, color = n.text) }
         CategoryBadge(budget, place.categoryId, size = 28.dp)
-        Column(Modifier.weight(1f)) {
-            Text(item.merchant, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
-            Text("$category$times$refund ▾", style = MaterialTheme.typography.bodySmall, color = n.ink)
-            if (large) sum(Modifier.align(Alignment.End))
+        NameAndValue(Modifier.weight(1f), gap = 10.dp, value = sum) {
+            Column {
+                RowTitle(item.merchant)
+                Text("$category$times$refund ▾", style = MaterialTheme.typography.bodySmall, color = n.ink)
+            }
         }
-        if (!large) sum(Modifier)
     }
     HorizontalDivider(color = n.grid)
 }
@@ -491,21 +482,17 @@ private fun FoldedGroup(title: String, items: List<ImportItem>, budget: Budget, 
         FoldTitle(title, items.size, open) { open = !open }
         if (open) {
             items.forEach { item ->
-                Row(
+                val op = item.operation
+                val name = if (showOperation && op?.categoryId != null) op.title.ifEmpty { budget.category(op.categoryId!!).name } else item.merchant
+                NameAndValue(
                     Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically,
+                    value = { Amount(item.signed(), MoneyText.caption, color = n.pencil) },
                 ) {
-                    val op = item.operation
-                    val name = if (showOperation && op?.categoryId != null) op.title.ifEmpty { budget.category(op.categoryId!!).name } else item.merchant
-                    Text(
+                    RowTitle(
                         "${item.line.date.dayOfMonth}.${item.line.date.monthNumber.toString().padStart(2, '0')}  $name",
                         style = MaterialTheme.typography.bodyMedium,
                         color = n.pencil,
-                        maxLines = titleLines(),
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                    Amount(item.signed(), MoneyText.caption, color = n.pencil)
                 }
             }
         }

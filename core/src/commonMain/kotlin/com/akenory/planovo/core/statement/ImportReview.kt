@@ -260,7 +260,8 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
         val m = outcomes.values.count { it is ImportOutcome.Mark }
         val what = if (list.all { it.isExpense }) Words.plural(n, "трату", "траты", "трат") else Words.plural(n, "операцию", "операции", "операций")
         return when {
-            n > 0 && m > 0 -> "Внести $n $what и отметить $m"
+            // Неразрывный пробел: число не остаётся одно на новой строке.
+            n > 0 && m > 0 -> "Внести $n $what и отметить\u00A0$m"
             n > 0 -> "Внести $n $what"
             m > 0 -> "Отметить $m ${Words.plural(m, "операцию", "операции", "операций")} «прошло»"
             else -> "Готово"

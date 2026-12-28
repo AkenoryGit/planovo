@@ -284,17 +284,15 @@ fun TotalRow(
     labelColor: Color = LocalNotebook.current.text,
     amount: @Composable () -> Unit,
 ) {
-    Row(
+    NameAndValue(
         modifier
             .fillMaxWidth()
             .drawBehind { if (double) doubleRule(0f, lineColor) else rule(0f, lineColor) }
             .padding(top = 8.dp)
             .heightIn(min = 40.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = labelStyle, color = labelColor, modifier = Modifier.weight(1f))
-        amount()
-    }
+        single = true,
+        value = amount,
+    ) { Text(label, style = labelStyle, color = labelColor) }
 }
 
 /** «ещё 7 · −12 569 ₽» — ссылка салатовым; касание — 48 dp в высоту. */

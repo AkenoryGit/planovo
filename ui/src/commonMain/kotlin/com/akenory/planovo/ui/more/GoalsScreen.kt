@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.edit.setOwnCushion
 import com.akenory.planovo.core.Money
@@ -72,12 +71,13 @@ import com.akenory.planovo.ui.components.SectionTitle
 import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.hand
-import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.spokenMoney
+import com.akenory.planovo.ui.components.NameAndValue
+import com.akenory.planovo.ui.components.RowTitle
 import com.akenory.planovo.ui.edit.Editor
 import com.akenory.planovo.ui.edit.PickDateDialog
 import com.akenory.planovo.ui.plan.answerText
@@ -271,12 +271,8 @@ private fun DebtsBlock(forecast: Forecast, goals: Goals, editor: Editor) {
 private fun DebtRow(budget: Budget, plan: DebtPlan, today: LocalDate, onClick: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    val large = largeFont()
     val closed = plan.closed
     val (status, color) = debtStatus(plan, today)
-    val amount: @Composable (Modifier) -> Unit = { m ->
-        Amount(plan.now, MoneyText.list, modifier = m, color = if (closed) n.pencil else n.text)
-    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -287,23 +283,17 @@ private fun DebtRow(budget: Budget, plan: DebtPlan, today: LocalDate, onClick: (
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CategoryBadge(budget, plan.debt.categoryId, size = 32.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    plan.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (closed) n.pencil else n.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(status, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
-                val details = listOfNotNull(
-                    plan.debt.rate?.let { "${DebtDraft.rateText(it)} %" } ?: "без процентов",
-                    "сверено ${Words.short(plan.debt.date)}".takeIf { !closed },
-                )
-                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = n.pencil)
-                if (large) amount(Modifier.align(Alignment.End))
+            NameAndValue(Modifier.weight(1f), gap = 10.dp, value = { Amount(plan.now, MoneyText.list, color = if (closed) n.pencil else n.text) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RowTitle(plan.name, color = if (closed) n.pencil else n.text)
+                    Text(status, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
+                    val details = listOfNotNull(
+                        plan.debt.rate?.let { "${DebtDraft.rateText(it)} %" } ?: "без процентов",
+                        "сверено ${Words.short(plan.debt.date)}".takeIf { !closed },
+                    )
+                    Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                }
             }
-            if (!large) amount(Modifier)
         }
         if (!closed) MarkerProgress(plan.progress, semantic.good, "погашено ${(plan.progress * 100).toInt()} процентов", Modifier.padding(start = 42.dp))
         if (!closed && plan.extra.isNotEmpty()) {
@@ -348,7 +338,7 @@ private fun SuggestionRow(budget: Budget, categoryId: Long, name: String, next: 
     ) {
         CategoryBadge(budget, categoryId, size = 32.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RowTitle(name)
             Text(
                 "впишите остаток",
                 style = MaterialTheme.typography.labelLarge,
@@ -491,16 +481,15 @@ private fun PotsBlock(forecast: Forecast, onOpenPurchase: (Purchase) -> Unit, on
         list.active.forEach { item ->
             val p = item.purchase
             val (text, color) = answerText(item.answer, forecast.today)
-            Row(
+            NameAndValue(
                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { onOpenPurchase(p) }).heightIn(min = 56.dp).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                gap = 10.dp,
+                value = { Amount(p.amount, MoneyText.list) },
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RowTitle(p.title)
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
                 }
-                Amount(p.amount, MoneyText.list)
             }
         }
         PenButton(onClick = onOpenPurchases, modifier = Modifier.padding(top = 4.dp)) {

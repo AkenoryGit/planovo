@@ -124,4 +124,4 @@ fun Amount(
 }
 
 /** Меньше половины размера сумму не уменьшаем — лучше перенести раскладку. */
-private const val MIN_SHRINK = 0.5f
+internal const val MIN_SHRINK = 0.5f

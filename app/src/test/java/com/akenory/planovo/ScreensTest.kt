@@ -81,6 +81,7 @@ import com.akenory.planovo.ui.theme.PlanovoTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,7 +160,10 @@ class ScreensTest {
         return f.operations.first { it.categoryId == id && it.date == LocalDate.parse(date) }
     }
 
-    /** [fontScale] — размер шрифта в настройках телефона (2f — 200 %). */
+    /**
+     * Снимок [name] в build/screens; заодно — ни одно слово на экране не разорвано посередине.
+     * [fontScale] — размер шрифта в настройках телефона (2f — 200 %).
+     */
     private fun shot(
         name: String,
         dark: Boolean = false,
@@ -190,6 +194,8 @@ class ScreensTest {
         root.draw(Canvas(bitmap))
         val dir = File("build/screens").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val broken = compose.brokenWords()
+        assertTrue("$name: слова рвутся посередине — $broken", broken.isEmpty())
     }
 
     @Composable
@@ -1304,6 +1310,7 @@ class ScreensTest {
     // ——— Этап 15а: новая главная, подробный вид, неделя, итоги месяца, поиск ———
 
     @Test
+    @Config(qualifiers = "w400dp-h1700dp-xxhdpi")
     fun homeDetailed() = shot("110-home-detailed") {
         HomeScreen(
             budget = budget, home = state.home, wide = false, hideAmounts = false, onToggleHide = {},
@@ -1315,6 +1322,7 @@ class ScreensTest {
     private val november = Forecast(budget, today = LocalDate(2026, 11, 14))
 
     @Test
+    @Config(qualifiers = "w400dp-h950dp-xxhdpi")
     fun homeDaily() = shot("111-home-daily") {
         HomeScreen(
             budget = budget, home = november.home(goals = budget.goals(november.today)), wide = false, hideAmounts = false,
@@ -1323,6 +1331,7 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h950dp-xxhdpi")
     fun homeDailyDark() = shot("111b-dark-home-daily", dark = true) {
         HomeScreen(
             budget = budget, home = november.home(), wide = false, hideAmounts = false,
@@ -1331,6 +1340,7 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h1900dp-xxhdpi")
     fun homeDailyFont200() = shot("111c-font200-home-daily", fontScale = 2f) {
         HomeScreen(
             budget = budget, home = november.home(), wide = false, hideAmounts = false,
@@ -1338,10 +1348,46 @@ class ScreensTest {
         )
     }
 
+    // Внешний экран Fold и шрифт 130 %: тесно, а правило «от 150 % сумма под названием» ещё не действует.
+
+    @Test
+    @Config(qualifiers = "w344dp-h1500dp-xxhdpi")
+    fun homeDailyTight() = shot("111d-tight-home-daily", fontScale = 1.3f) {
+        HomeScreen(
+            budget = budget, home = november.home(goals = budget.goals(november.today)), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = november, greetingName = "Паша",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w344dp-h1500dp-xxhdpi")
+    fun feedTight() = shot("31b-tight-feed", fontScale = 1.3f) { Feed(wide = false, month = false) }
+
+    @Test
+    @Config(qualifiers = "w344dp-h1800dp-xxhdpi")
+    fun purchasesTight() = shot("36b-tight-purchases", fontScale = 1.3f) {
+        PlanScreen(stage6Forecast, wide = false, draft = null, editor = editor, purchases = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w344dp-h4200dp-xxhdpi")
+    fun reportTight() = shot("35b-tight-report", fontScale = 1.3f) {
+        Page { MonthReportContent(stage6Forecast, YearMonth(2026, 10), wide = false, onOpenRule = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = "w344dp-h3600dp-xxhdpi")
+    fun reviewBreakTight() = shot("114e-tight-review-break", fontScale = 1.3f) { Page { Review(afterBreak) } }
+
+    @Test
+    @Config(qualifiers = "w344dp-h3000dp-xxhdpi")
+    fun statementImportTight() = shot("123f-tight-import", fontScale = 1.3f) { Page { Import() } }
+
     /** 2 ноября: карточка «Октябрь позади» на главной и экран итогов. */
     private val resultsDay = Forecast(budget, today = LocalDate(2026, 11, 2))
 
     @Test
+    @Config(qualifiers = "w400dp-h1100dp-xxhdpi")
     fun homeResults() = shot("112-home-results") {
         HomeScreen(
             budget = budget, home = resultsDay.home(goals = budget.goals(resultsDay.today)), wide = false, hideAmounts = false,
@@ -1415,6 +1461,7 @@ class ScreensTest {
     fun reviewAfterCheck() = shot("114d-review-after-check") { Page { Review(afterBreak, restarted) } }
 
     @Test
+    @Config(qualifiers = "w400dp-h950dp-xxhdpi")
     fun homeAfterCheck() = shot("112b-home-after-check") {
         val f = Forecast(restarted, today = afterBreak)
         HomeScreen(
@@ -1431,6 +1478,7 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
     fun feedSearch() = shot("115-feed-search") {
         Column(Modifier.fillMaxSize().paper(rememberStillPaper())) {
             FeedSearch(forecast, onOpen = {}, onClose = {}, initial = "кредит")
@@ -1462,9 +1510,11 @@ class ScreensTest {
     fun statementImportBreak() = shot("123e-import-break") { Page { Import(ImportSamples.afterBreak(budget)) } }
 
     @Test
+    @Config(qualifiers = "w400dp-h700dp-xxhdpi")
     fun statementImportEmpty() = shot("123d-import-empty") { Page { Import(com.akenory.planovo.ui.statement.ImportUi()) } }
 
     @Test
+    @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
     fun homeBankWaiting() = shot("124-home-bank") {
         val f = Forecast(budget, today = ImportSamples.day)
         HomeScreen(

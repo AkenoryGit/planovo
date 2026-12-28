@@ -61,6 +61,7 @@ import com.akenory.planovo.ui.components.TotalRow
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.moneyText
+import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.edit.Editor
 import com.akenory.planovo.ui.edit.OpRef
 import com.akenory.planovo.ui.theme.HandText
@@ -321,9 +322,8 @@ private fun Everyday(week: WeekReview) {
 
 @Composable
 private fun SumRow(label: String, amount: Money) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Amount(amount, MoneyText.list, color = LocalNotebook.current.text)
+    NameAndValue(Modifier.fillMaxWidth().heightIn(min = 36.dp), value = { Amount(amount, MoneyText.list, color = LocalNotebook.current.text) }) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

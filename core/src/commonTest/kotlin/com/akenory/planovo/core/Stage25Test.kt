@@ -51,7 +51,6 @@ import com.akenory.planovo.core.model.Section
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.text.Words
 import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

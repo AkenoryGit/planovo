@@ -110,12 +110,12 @@ import com.akenory.planovo.ui.components.handCircled
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
 import com.akenory.planovo.ui.components.sheetText
-import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.components.hand
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.akenory.planovo.ui.components.SaveLine
 import com.akenory.planovo.ui.components.selectedWords
+import com.akenory.planovo.ui.components.RowTitle
 
 /** Что спрашиваем на экране категорий. */
 private sealed interface Ask {
@@ -373,12 +373,10 @@ private fun CategoryRow(budget: Budget, c: Category, indent: Boolean, handle: (@
     ) {
         CategoryBadge(budget, c.id, size = if (indent) 28.dp else 32.dp)
         Column(Modifier.weight(1f)) {
-            Text(
+            RowTitle(
                 c.name,
                 style = if (indent) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                 color = if (c.archived) n.pencil else n.text,
-                maxLines = titleLines(),
-                overflow = TextOverflow.Ellipsis,
             )
             if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, color = n.pencil)
         }

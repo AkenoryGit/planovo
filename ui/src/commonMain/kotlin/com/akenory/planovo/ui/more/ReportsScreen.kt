@@ -53,7 +53,6 @@ import com.akenory.planovo.core.calc.monthReport
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.Rule
 import com.akenory.planovo.core.text.Words
-import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.CategoryBadge
@@ -88,6 +87,8 @@ import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.components.spokenMoney
+import com.akenory.planovo.ui.components.NameAndValue
+import com.akenory.planovo.ui.components.RowTitle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -244,21 +245,11 @@ private fun MonthTotals(m: MonthSummary, budget: Budget) {
 
 @Composable
 private fun FigureLine(label: String, value: Money?, color: Color, showPlus: Boolean = false) {
-    val amount: @Composable (Modifier) -> Unit = { m ->
-        if (value != null) Amount(value, MoneyText.list, modifier = m, color = color, showPlus = showPlus)
-        else Text("—", style = MoneyText.list, modifier = m)
+    val amount: @Composable () -> Unit = {
+        if (value != null) Amount(value, MoneyText.list, color = color, showPlus = showPlus) else Text("—", style = MoneyText.list)
     }
-    if (largeFont()) {
-        // Крупный шрифт: подпись строкой, сумма — под ней справа; «Корректировки» не рвутся по слогам.
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            amount(Modifier.align(Alignment.End))
-        }
-        return
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        amount(Modifier)
+    NameAndValue(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(vertical = 4.dp), value = amount) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -410,10 +401,8 @@ private fun SectionTable(budget: Budget, report: MonthReport, s: SectionPlanFact
 private fun LineRow(budget: Budget, report: MonthReport, income: Boolean, line: PlanFactLine, sub: Boolean, onClick: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    // Шрифт от 150 %: факт и разница — под названием, иначе название рвётся посреди слова (ТЗ дизайна 9).
-    val large = largeFont()
-    val figures: @Composable (Modifier) -> Unit = { m ->
-        Column(m, horizontalAlignment = Alignment.End) {
+    val figures: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.End) {
             val shown = if (report.state == MonthState.FUTURE) line.plan else line.fact
             Amount(
                 if (income) shown else -shown,
@@ -431,25 +420,20 @@ private fun LineRow(budget: Budget, report: MonthReport, income: Boolean, line: 
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!sub) CategoryBadge(budget, line.categoryId, size = 32.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                budget.category(line.categoryId).name,
-                style = if (sub) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                maxLines = titleLines(),
-                overflow = TextOverflow.Ellipsis,
-            )
-            val plan = when (report.state) {
-                MonthState.PAST -> "план ${moneyText(line.plan)}"
-                MonthState.CURRENT -> "план к сегодня ${moneyText(line.planToDate)} из ${moneyText(line.plan)}"
-                MonthState.FUTURE -> "план ${moneyText(line.plan)}"
+        NameAndValue(Modifier.weight(1f), gap = 10.dp, value = figures) {
+            Column {
+                RowTitle(budget.category(line.categoryId).name, style = if (sub) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
+                val plan = when (report.state) {
+                    MonthState.PAST -> "план ${moneyText(line.plan)}"
+                    MonthState.CURRENT -> "план к сегодня ${moneyText(line.planToDate)} из ${moneyText(line.plan)}"
+                    MonthState.FUTURE -> "план ${moneyText(line.plan)}"
+                }
+                Text(plan, style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                if (line.unchecked != Money.ZERO) {
+                    Text("не отмечено ${moneyText(line.unchecked)}", style = MaterialTheme.typography.bodySmall, color = semantic.warning)
+                }
             }
-            Text(plan, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = if (large) 3 else 2)
-            if (line.unchecked != Money.ZERO) {
-                Text("не отмечено ${moneyText(line.unchecked)}", style = MaterialTheme.typography.bodySmall, color = semantic.warning)
-            }
-            if (large) figures(Modifier.align(Alignment.End))
         }
-        if (!large) figures(Modifier)
     }
 }
 

@@ -80,7 +80,7 @@ class ReconcileTest {
             3 to ImportAnswer.Skip,
         )
         assertEquals(listOf(4), review.unanswered(answers).flatMap { it.ids })
-        assertEquals("Внести 2 траты и отметить 2", review.buttonText(answers))
+        assertEquals("Внести 2 траты и отметить\u00A02", review.buttonText(answers))
         val change = Reconcile.change(budget, review, answers)
         val after = budget.apply(change)
         val f = Forecast(after, today)

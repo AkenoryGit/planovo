@@ -52,7 +52,7 @@ import com.akenory.planovo.core.io.Release
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.text.Words
-import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.components.TITLE_LINES
 import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.CategoryBadge
@@ -94,6 +94,7 @@ import kotlinx.datetime.daysUntil
 import com.akenory.planovo.ui.components.dayTitle
 import com.akenory.planovo.ui.components.LocalHideAmounts
 import com.akenory.planovo.ui.components.MarkerProgress
+import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.more.goalLine
 import com.akenory.planovo.ui.more.goalLineSpoken
 import com.akenory.planovo.ui.more.goalProgress
@@ -454,7 +455,7 @@ private fun UpcomingBlock(budget: Budget, home: Home, onOpenDate: (LocalDate) ->
     }
 }
 
-/** Строка ближайших: название и подпись карандашом в одну строку (при крупном шрифте — в две), сумма справа. */
+/** Строка ближайших: название и подпись карандашом подряд, сумма справа. */
 @Composable
 private fun UpcomingRow(budget: Budget, line: UpcomingLine, onClick: () -> Unit) {
     val section = budget.section(line.sectionId)
@@ -470,10 +471,18 @@ private fun UpcomingRow(budget: Budget, line: UpcomingLine, onClick: () -> Unit)
         subtitle = if (section.kind == SectionKind.INCOME) Words.incomes(line.operations.size) else Words.payments(line.operations.size)
     }
     val pencil = LocalNotebook.current.pencil
-    Row(
+    val income = section.kind == SectionKind.INCOME
+    NameAndValue(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        gap = 10.dp,
+        value = {
+            Amount(
+                line.effect,
+                MoneyText.list,
+                color = if (income) LocalSemanticColors.current.good else LocalNotebook.current.text,
+                showPlus = income,
+            )
+        },
     ) {
         Text(
             buildAnnotatedString {
@@ -481,16 +490,8 @@ private fun UpcomingRow(budget: Budget, line: UpcomingLine, onClick: () -> Unit)
                 subtitle?.let { withStyle(SpanStyle(color = pencil, fontSize = 13.sp)) { append(" · $it") } }
             },
             style = MaterialTheme.typography.bodyLarge,
-            maxLines = titleLines(),
+            maxLines = TITLE_LINES,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        val income = section.kind == SectionKind.INCOME
-        Amount(
-            line.effect,
-            MoneyText.list,
-            color = if (income) LocalSemanticColors.current.good else LocalNotebook.current.text,
-            showPlus = income,
         )
     }
 }

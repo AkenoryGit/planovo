@@ -58,7 +58,7 @@ import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.components.Sticky
-import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.components.RowTitle
 import com.akenory.planovo.ui.edit.Editor
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
@@ -234,7 +234,7 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
 
 /**
  * Строка регулярной на бумаге: значок статьи, название и расписание карандашом, сумма; «≈ в мес» — когда
- * за раз и за месяц выходит по-разному. Открытая на Fold — цветом выделения. От 150 % сумма — под названием.
+ * за раз и за месяц выходит по-разному. Открытая на Fold — цветом выделения.
  */
 @Composable
 private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Boolean, onClick: () -> Unit) {
@@ -251,8 +251,8 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
     }.joinToString(" · ")
     val large = largeFont()
     val perMonth = rule.schedule !is Schedule.MonthlyOnDay && rule.schedule != Schedule.LastDayOfMonth
-    val amount: @Composable (Modifier) -> Unit = { m ->
-        Column(m, horizontalAlignment = Alignment.End) {
+    val amount: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.End) {
             Amount(
                 if (income) rule.amount else -rule.amount,
                 MoneyText.list,
@@ -273,18 +273,11 @@ private fun RuleRow(budget: Budget, r: PlanRule, income: Boolean, selected: Bool
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         CategoryBadge(budget, rule.categoryId, size = 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (r.finished) n.pencil else n.text,
-                maxLines = titleLines(),
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(details, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
-            if (large) amount(Modifier.align(Alignment.End))
+        NameAndValue(Modifier.weight(1f), gap = 10.dp, value = amount) {
+            Column {
+                RowTitle(title, color = if (r.finished) n.pencil else n.text, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                Text(details, style = MaterialTheme.typography.bodySmall, color = n.pencil, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        if (!large) amount(Modifier)
     }
 }

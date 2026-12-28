@@ -2,7 +2,6 @@ package com.akenory.planovo.ui.path
 
 import androidx.compose.foundation.background
 import com.akenory.planovo.ui.components.PlanovoIcons
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
@@ -74,8 +73,8 @@ import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.components.largeFont
-import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.components.moneyText
+import com.akenory.planovo.ui.components.RowTitle
 import com.akenory.planovo.ui.edit.CategoryPickerDialog
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
@@ -266,7 +265,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                         )
                     }
                     NameAndValue(Modifier.fillMaxWidth().heightIn(min = 40.dp), value = until) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+                        RowTitle(p.name)
                     }
                 }
             }

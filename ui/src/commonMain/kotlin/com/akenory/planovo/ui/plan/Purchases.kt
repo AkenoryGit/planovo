@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.PurchaseAnswer
@@ -69,7 +68,6 @@ import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.TightButton
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.hand
-import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberPaper
@@ -91,6 +89,8 @@ import androidx.compose.material3.IconButton
 import com.akenory.planovo.ui.components.SaveLine
 import com.akenory.planovo.ui.components.BackButton
 import com.akenory.planovo.ui.components.LocalMarginRight
+import com.akenory.planovo.ui.components.NameAndValue
+import com.akenory.planovo.ui.components.RowTitle
 
 /**
  * «План» → «Покупки» (ТЗ 5.4, ТЗ дизайна 7): у каждой — приоритет словом цветным «маркером», ответ
@@ -147,10 +147,6 @@ private fun PurchaseRow(budget: Budget, item: PurchaseItem, today: LocalDate, se
     val p = item.purchase
     val n = LocalNotebook.current
     val inactive = p.status == PurchaseStatus.BOUGHT || p.status == PurchaseStatus.CANCELLED
-    val large = largeFont()
-    val amount: @Composable (Modifier) -> Unit = { m ->
-        Amount(-p.amount, MoneyText.list, modifier = m, color = if (inactive) n.pencil else n.text)
-    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -162,26 +158,19 @@ private fun PurchaseRow(budget: Budget, item: PurchaseItem, today: LocalDate, se
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         CategoryBadge(budget, p.categoryId, size = 40.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // Метка приоритета — рядом с названием, а если не влезает (длинное название, крупный шрифт) — строкой ниже.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    p.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (inactive) n.pencil else n.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
-                if (!inactive) Box(Modifier.align(Alignment.CenterVertically)) { PriorityLabel(p.priority) }
+        NameAndValue(Modifier.weight(1f), gap = 10.dp, value = { Amount(-p.amount, MoneyText.list, color = if (inactive) n.pencil else n.text) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Метка приоритета — рядом с названием, а если не влезает (длинное название, крупный шрифт) — строкой ниже.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RowTitle(p.title, Modifier.align(Alignment.CenterVertically), color = if (inactive) n.pencil else n.text)
+                    if (!inactive) Box(Modifier.align(Alignment.CenterVertically)) { PriorityLabel(p.priority) }
+                }
+                // Ответ — своей строкой, зелёной или оранжевой ручкой: ради него список и открывают.
+                // Рукописный шрифт — не для сумм, поэтому обычный, но цветом.
+                val (text, color) = answerText(item.answer, today)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
             }
-            // Ответ — своей строкой, зелёной или оранжевой ручкой: ради него список и открывают.
-            // Рукописный шрифт — не для сумм, поэтому обычный, но цветом.
-            val (text, color) = answerText(item.answer, today)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
-            if (large) amount(Modifier.align(Alignment.End))
         }
-        if (!large) amount(Modifier)
     }
 }
 

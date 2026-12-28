@@ -310,6 +310,7 @@ fun OperationRow(
     } else {
         Modifier
     }
+    val gap = if (onMark != null) 4.dp else 10.dp
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -318,7 +319,7 @@ fun OperationRow(
             .heightIn(min = if (dense) 48.dp else 52.dp)
             .padding(vertical = if (dense) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (onMark != null) 4.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         if (onMark != null && op.source != OperationSource.ADJUSTMENT && op.source != OperationSource.CUSHION) {
             // Зона касания кружка — 48 dp (ТЗ 6: доступность).
@@ -344,42 +345,37 @@ fun OperationRow(
         }
         CategoryBadge(budget, op.categoryId, size = if (dense) 32.dp else 40.dp)
         Spacer(Modifier.width(if (onMark != null) 6.dp else 0.dp))
-        // Шрифт от 150 %: сумма — под названием, иначе название рвётся посреди слова (ТЗ дизайна 9).
-        val large = largeFont()
-        val amount: @Composable (Modifier) -> Unit = { m ->
+        val amount: @Composable () -> Unit = {
             Amount(
                 op.signed(),
                 style = MoneyText.list,
-                modifier = m,
                 color = operationColor(op),
                 showPlus = op.kind != SectionKind.EXPENSE,
                 strike = skipped,
             )
         }
-        Column(Modifier.weight(1f)) {
-            // Пропущенная — бледная и зачёркнута, по каждой строке названия.
-            var titleLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            val strikeColor = LocalNotebook.current.pencil
-            Text(
-                label.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (skipped) colors.onSurfaceVariant else colors.onSurface,
-                maxLines = titleLines(),
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { titleLayout = it },
-                modifier = if (skipped) Modifier.handStrike(strikeColor, seed = label.title.hashCode()) { titleLayout } else Modifier,
-            )
-            subtitle?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = if (large) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
+        // Просвет — у текста, а не у строки: строки в две-три линии не сливаются, а обычная остаётся 48 dp.
+        NameAndValue(Modifier.weight(1f).padding(vertical = if (dense) 3.dp else 0.dp), gap, value = amount) {
+            Column {
+                // Пропущенная — бледная и зачёркнута, по каждой строке названия.
+                var titleLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                val strikeColor = LocalNotebook.current.pencil
+                RowTitle(
+                    label.title,
+                    modifier = if (skipped) Modifier.handStrike(strikeColor, seed = label.title.hashCode()) { titleLayout } else Modifier,
+                    color = if (skipped) colors.onSurfaceVariant else colors.onSurface,
+                    onTextLayout = { titleLayout = it },
                 )
+                subtitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = if (largeFont()) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            if (large) amount(Modifier.align(Alignment.End))
         }
-        if (!large) amount(Modifier)
     }
 }

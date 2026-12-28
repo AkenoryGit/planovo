@@ -61,7 +61,6 @@ import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.handUnderline
 import com.akenory.planovo.ui.components.labelOf
 import com.akenory.planovo.ui.components.moneyText
-import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.components.zoneColor
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook

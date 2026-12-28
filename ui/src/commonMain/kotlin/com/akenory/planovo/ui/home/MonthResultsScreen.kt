@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.MonthResults
@@ -37,7 +36,8 @@ import com.akenory.planovo.ui.components.categoryColor
 import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
-import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.components.NameAndValue
+import com.akenory.planovo.ui.components.RowTitle
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
@@ -167,22 +167,10 @@ private fun Confirmed(budget: Budget, results: MonthResults) {
             SectionTitle("Куда ушло больше всего")
             val max = results.top.first().amount.kopecks.coerceAtLeast(1L)
             val hide = LocalHideAmounts.current
-            // Шрифт от 150 %: сумма — под названием, иначе «Непредвиденное» рвётся посреди слова.
-            val large = largeFont()
             results.top.forEach { t ->
                 val name = budget.category(t.categoryId).name
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = titleLines(),
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (!large) Amount(t.amount, MoneyText.list, color = n.text)
-                    }
-                    if (large) Amount(t.amount, MoneyText.list, Modifier.align(Alignment.End), color = n.text)
+                    NameAndValue(Modifier.fillMaxWidth().heightIn(min = 28.dp), value = { Amount(t.amount, MoneyText.list, color = n.text) }) { RowTitle(name) }
                     MarkerProgress(
                         t.amount.kopecks.toFloat() / max,
                         categoryColor(budget, t.categoryId),
