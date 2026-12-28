@@ -49,10 +49,11 @@ fun Budget.dayOrder(): Comparator<Operation> = compareBy<Operation>(
 
 /**
  * Операции дня [date] в порядке для экрана. Пропущенных и удалённых «только этот раз» здесь нет (решение 04.12):
- * трата либо есть, либо её нет — зачёркнутых строк в ленте не держим. Вернуть такой раз — в «Плане».
+ * трата либо есть, либо её нет — зачёркнутых строк в ленте не держим. Вернуть такой раз — в «Плане». Израсходованного
+ * бюджета (этап 25) тоже нет: видны сами покупки.
  */
 fun Forecast.dayOperations(date: LocalDate): List<Operation> =
-    operationsOn(date).filter { it.status != OpStatus.SKIPPED }.sortedWith(budget.dayOrder())
+    operationsOn(date).filter { it.status != OpStatus.SKIPPED && !it.isUsedUp }.sortedWith(budget.dayOrder())
 
 /** Длинный день, свёрнутый для ленты: [visible] видны, [hidden] — строкой «ещё 3 · −1 574». */
 data class CollapsedDay(val visible: List<Operation>, val hidden: List<Operation>) {
@@ -107,10 +108,6 @@ fun Forecast.upcoming(days: Int = 7, from: LocalDate = today): List<UpcomingLine
     return result
 }
 
-/** Прошедшие операции плана без отметки «прошло» (ТЗ 5.1, плашка «Не отмечено за прошлые дни»). */
-fun Forecast.unchecked(): List<Operation> =
-    operations.filter { it.needsCheck }.sortedWith(compareBy<Operation> { it.date }.then(budget.dayOrder()))
-
 /** Последняя сверка с банком: корректировка счёта или сумма на старте. */
 data class LastCheck(val date: LocalDate, val isAdjustment: Boolean, val daysAgo: Int)
 
@@ -120,13 +117,16 @@ data class BottomInfo(val point: BalancePoint, val daysUntil: Int, val belowLimi
 /** Всё для главной одним снимком. */
 data class Home(
     val today: LocalDate,
-    /** Свободные деньги — остаток на конец сегодняшнего дня; null — сегодня раньше даты старта. */
+    /** Сколько на картах сейчас ([onCards]); null — сегодня раньше даты старта. */
     val balance: Money?,
     val lastCheck: LastCheck,
     val bottom: BottomInfo?,
     val extra: ExtraSpending?,
     val todayOperations: List<Operation>,
-    val unchecked: List<Operation>,
+    /** Ждёт ответа: прошло после последней сверки, но не отмечено. */
+    val waiting: UncheckedList,
+    /** «Не проверено»: было до последней сверки — остаток уже верен, ответы нужны только отчётам. */
+    val unverified: UncheckedList,
     val upcoming: List<UpcomingLine>,
     /** Заработано сегодня; null — заработок не ведётся. */
     val earnings: DayEarnings?,
@@ -138,6 +138,10 @@ data class Home(
     val hardDay: HardDay? = null,
     /** Итоги прошлого месяца — карточка 1–3 числа (этап 15а). */
     val results: MonthResults? = null,
+    /** Перерыв в записях (этап 25): вместо горы неотмеченного — «Начать с сегодня». */
+    val pause: Pause? = null,
+    /** Ближайший день с платежами (этап 25). */
+    val next: PaymentDay? = null,
 )
 
 /** Главная на сегодня; [goals] — «Цели» на сегодня: с ними «лучше, чем месяц назад» и итоги месяца видят долги. */
@@ -149,17 +153,20 @@ fun Forecast.home(upcomingDays: Int = 7, goals: Goals? = null): Home {
     }
     return Home(
         today = today,
-        balance = balanceOn(today),
+        balance = onCards(),
         lastCheck = lastCheck,
         bottom = bottom,
         extra = extraSpending(),
         todayOperations = dayOperations(today),
-        unchecked = unchecked(),
+        waiting = waiting(),
+        unverified = unverified(),
         upcoming = upcoming(upcomingDays),
         earnings = if (budget.earners.isEmpty()) null else earningsOn(today),
         daily = dailyAllowance(),
         change = monthChange(goals),
         hardDay = hardDay(),
         results = monthResultsCard(goals),
+        pause = pause(),
+        next = nextPayments(),
     )
 }

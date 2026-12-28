@@ -70,9 +70,9 @@ class Stage8Test {
         val lines = csv.removePrefix("﻿").trimEnd().split("\r\n")
         assertEquals("Дата;Раздел;Статья;Подкатегория;Название;Сумма;Статус;По плану;Заметка", lines[0])
         assertEquals("10.10.2026;Доходы;Зарплата;;;50000,00;проверь;50000,00;", lines[1])
-        assertEquals("10.10.2026;Расходы;Еда домой;;;-1000,00;проверь;-1000,00;", lines[2])
-        assertEquals("11.10.2026;Расходы;Еда домой;;;-1234,50;прошло;;\"рынок; овощи\"", lines[3])
-        assertEquals(4, lines.size)
+        // Недельный бюджет еды израсходован покупкой — строка одна, сама покупка.
+        assertEquals("11.10.2026;Расходы;Еда домой;;;-1234,50;прошло;;\"рынок; овощи\"", lines[2])
+        assertEquals(3, lines.size)
         assertTrue(csv.startsWith("﻿"), "метка UTF-8 для Excel")
     }
 
@@ -94,7 +94,7 @@ class Stage8Test {
         val csv = CsvExport.monthReport(f.monthReport(YearMonth(2026, 10)), base)
         val lines = csv.removePrefix("﻿").trimEnd().split("\r\n")
         assertEquals("Отчёт за октябрь 2026", lines[0])
-        assertTrue(lines.any { it.startsWith("Расходы;Еда домой;;4000,00;1000,00;1234,50;234,50;1000,00") }, lines.joinToString("\n"))
+        assertTrue(lines.any { it.startsWith("Расходы;Еда домой;;4000,00;1000,00;1234,50;234,50;0,00") }, lines.joinToString("\n"))
         assertTrue(lines.any { it == "Пришло;50000,00" }, "итоги месяца — по плану и факту, как в отчёте")
     }
 

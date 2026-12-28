@@ -137,8 +137,8 @@ class HomeTest {
     @Test
     fun homeSnapshot() {
         val h = example().home()
-        // Остаток: 06, 07, 08 — еда по 1 000 → −103 000.
-        assertEquals(rub(-103_000), h.balance)
+        // На картах: 06 и 07 — еда по 1 000 → −102 000; сегодняшняя, 08.10, пока только в плане.
+        assertEquals(rub(-102_000), h.balance)
         assertEquals(d("2026-10-05"), h.lastCheck.date)
         assertFalse(h.lastCheck.isAdjustment)
         assertEquals(3, h.lastCheck.daysAgo)
@@ -151,7 +151,7 @@ class HomeTest {
         assertFalse(h.extra!!.allowed, "дно ниже нуля — сверх плана тратить нельзя")
         assertEquals(listOf(FOOD), h.todayOperations.map { it.categoryId })
         // Не отмечены 06.10 и 07.10 (день старта и сегодня не считаются).
-        assertEquals(listOf(d("2026-10-06"), d("2026-10-07")), h.unchecked.map { it.date })
+        assertEquals(listOf(d("2026-10-06"), d("2026-10-07")), h.waiting.operations.map { it.date })
         assertNull(h.earnings, "заработок не ведётся")
     }
 

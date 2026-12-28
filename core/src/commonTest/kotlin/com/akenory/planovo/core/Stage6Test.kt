@@ -202,7 +202,7 @@ class Stage6Test {
         assertEquals(rub(-4_000), op.effect)
 
         // Забытая трата до сверки не сдвигает прогноз после неё — банк её уже учёл; разница меньше.
-        val forgotten = adjusted.copy(oneOffs = listOf(OneOff(1, d("2026-10-11"), rub(500), FOOD, OpStatus.FACT)))
+        val forgotten = adjusted.copy(oneOffs = listOf(OneOff(1, d("2026-10-11"), rub(500), LOAN, OpStatus.FACT)))
         val h = forecast(forgotten)
         assertEquals(rub(55_000), h.balanceOn(today))
         assertEquals(rub(-3_500), h.operationsOn(today).single { it.source == OperationSource.ADJUSTMENT }.effect)
@@ -261,7 +261,7 @@ class Stage6Test {
         assertEquals(rub(4_000), food.plan, "4 субботы")
         assertEquals(rub(1_000), food.planToDate)
         assertEquals(rub(300), food.fact, "кофе — подкатегория еды")
-        assertEquals(rub(1_000), food.unchecked, "10.10 не отмечено")
+        assertEquals(Money.ZERO, food.unchecked, "неделя 10–16.10 ещё идёт: из неё взято 300, остальное впереди")
         assertEquals(listOf(22L), food.subs.map { it.categoryId })
         assertEquals(rub(300), food.subs.single().fact)
         assertEquals(rub(24_000), r.sections[1].plan)

@@ -53,6 +53,9 @@ internal class EverydayFilter(private val forecast: Forecast) {
     }
 }
 
+/** День, к которому относится план: остаток бюджета периода переезжает на завтра, а сам план — нет. */
+internal val Operation.planDay: LocalDate get() = envelope?.date ?: date
+
 /** Доход, от которого считается «до зарплаты»: не меньше порога крупной операции и не пропущен. */
 internal fun Forecast.isPayday(op: Operation): Boolean =
     op.kind == SectionKind.INCOME && op.categoryId != null && op.status != OpStatus.SKIPPED &&
@@ -134,31 +137,39 @@ fun Forecast.dailyAllowance(): DailyAllowance? {
         if (op.date <= today) lastIncome = op.date
         else if (nextIncome == null) nextIncome = op.date
     }
-    val from = lastIncome ?: today.yearMonth.firstDay
+    val payday = lastIncome ?: today.yearMonth.firstDay
     val until = nextIncome?.plusDays(-1) ?: today.yearMonth.lastDay
+    // После перерыва: с дохода до сверки трат не записывали. Что ушло, уже в остатке, — план считаем со дня сверки.
+    val check = budget.adjustments.filter { it.date < today }.maxOfOrNull { it.date }?.takeIf { it >= payday }
+    val fresh = check != null && operations.none { it.date in payday..check && filter.spentOf(it) != null }
+    val from = if (fresh) check!!.plusDays(1) else payday
     var plan = 0L
     var before = 0L
     var todaySpent = 0L
     var todayUnplanned = 0L
     for (op in operations) {
-        if (op.date < from) continue
-        if (op.date > until) break
-        filter.planOf(op)?.let { plan += it.kopecks }
-        if (op.date <= today) {
-            filter.spentOf(op)?.let {
-                if (op.date == today) {
-                    todaySpent += it.kopecks
-                    if (!filter.isEnvelope(op)) todayUnplanned += it.kopecks
-                } else {
-                    before += it.kopecks
-                }
+        filter.planOf(op)?.let {
+            val running = op.envelope
+            when {
+                op.planDay in from..until -> plan += it.kopecks
+                fresh && running != null && running.partial && op.planDay < from -> plan += running.planned.kopecks
+            }
+        }
+        if (op.date !in from..today) continue
+        filter.spentOf(op)?.let {
+            if (op.date == today) {
+                todaySpent += it.kopecks
+                if (!filter.isEnvelope(op)) todayUnplanned += (it - op.fromPlan).kopecks
+            } else {
+                before += it.kopecks
             }
         }
     }
     val daysLeft = today.daysUntil(until) + 1
     val planDay = maxOf(Money.ZERO, Money(plan - before).dividedBy(daysLeft))
-    // Поправка по самому низкому дню впереди. Сегодняшние траты без плана уже вычтены из прогноза, а из суммы на
-    // день они вычитаются отдельно («потрачено X из Y») — возвращаем их, чтобы не вычесть дважды.
+    // Поправка по самому низкому дню впереди. Сегодняшние траты сверх плана уже вычтены из прогноза, а из суммы на
+    // день они вычитаются отдельно («потрачено X из Y») — возвращаем их, чтобы не вычесть дважды. Взятое из бюджета
+    // периода прогноз не меняет — его не возвращаем.
     val minimum = budget.settings.minimum
     val bottom = bottom()
     var adjust = Money.ZERO

@@ -62,18 +62,26 @@ class Stage7Test {
 
     @Test
     fun enterSpending() {
+        // Один раз, когда записей нет два дня, — а не каждый вечер.
         val f = forecast(on = "2026-10-12")
-        assertEquals(ReminderKind.ENTER_SPENDING, f.enterSpendingReminder(d("2026-10-11"))?.kind)
-        assertNotNull(f.enterSpendingReminder(null))
+        assertEquals("Записей нет 2 дня. Пара касаний — и прогноз снова точный.", f.enterSpendingReminder(d("2026-10-10"))?.text)
         assertNull(f.enterSpendingReminder(d("2026-10-12")), "сегодня уже вносили")
+        assertNull(f.enterSpendingReminder(d("2026-10-11")), "вчера вносили")
+        assertNull(f.enterSpendingReminder(d("2026-10-09")), "уже напоминали вчера")
+        assertNull(f.enterSpendingReminder(null), "правок не было: считаем со дня старта, 05.10")
+        assertNotNull(forecast(on = "2026-10-07").enterSpendingReminder(null))
     }
 
     @Test
     fun bigDayTomorrow() {
-        // 09.10: завтра зарплата 50 000 и еда 1 000.
+        // 09.10: завтра зарплата 50 000 и еда 1 000 — названия и суммы, а не «крупный день».
         val r = forecast(on = "2026-10-09").bigDayReminder()!!
-        assertEquals("Завтра: придёт +50 000 ₽, уйдёт −1 000 ₽", r.text)
+        assertEquals("Завтра поступление и платежи", r.title)
+        assertEquals("Зарплата +50 000 ₽, Еда домой 1 000 ₽", r.text)
         assertEquals(d("2026-10-10"), r.date)
+        val loan = forecast(on = "2026-10-14").bigDayReminder()!!
+        assertEquals("Завтра платёж", loan.title)
+        assertEquals("Кредит 20 000 ₽", loan.text)
         // 15.10: завтра (пт 16.10) ничего — тишина; 16.10: завтра только еда 1 000 — ниже порога 5 000.
         assertNull(forecast(on = "2026-10-15").bigDayReminder())
         assertNull(forecast(on = "2026-10-16").bigDayReminder())
@@ -81,8 +89,10 @@ class Stage7Test {
 
     @Test
     fun uncheckedYesterday() {
-        // 11.10: вчера (10.10) зарплата и еда по плану без отметки.
-        assertEquals("Вчера 2 операции по плану без отметки", forecast(on = "2026-10-11").uncheckedReminder()?.text)
+        // 11.10: вчера (10.10) по плану зарплата; еда на неделю подождёт разбора.
+        val r = forecast(on = "2026-10-11").uncheckedReminder()!!
+        assertEquals("Зарплата +50 000 ₽. Прошло?", r.text)
+        assertEquals(listOf(1L), r.done.map { it.sourceId }, "кнопка «Прошло» отметит её")
         assertNull(forecast(on = "2026-10-12").uncheckedReminder(), "11.10 операций не было")
     }
 
@@ -105,6 +115,7 @@ class Stage7Test {
         assertEquals("Последняя сверка — 7 дней назад", forecast(on = "2026-10-12").checkBankReminder()?.text)
         assertNull(forecast(on = "2026-10-13").checkBankReminder())
         assertNotNull(forecast(on = "2026-10-19").checkBankReminder())
+        assertNull(forecast(on = "2026-10-19").checkBankReminder(weekly = true), "в недельном разборе сверка уже есть")
         val adjusted = base.apply(forecast(on = "2026-10-12").adjust(d("2026-10-12"), rub(55_000)))
         assertNull(forecast(adjusted, on = "2026-10-12").checkBankReminder(), "сверились сегодня")
         assertNotNull(forecast(adjusted, on = "2026-10-19").checkBankReminder())
@@ -122,23 +133,29 @@ class Stage7Test {
             ReminderKind.MONTH_RESULTS to 10 * 60,
         )
         val all = ReminderKind.entries.toSet()
-        // 09.10, 12:00, сегодня уже вносили: «Внесите траты» — с завтрашнего вечера, сегодня — нет.
-        val plan = planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), all, { times.getValue(it) }, lastEdit = d("2026-10-09"))
+        // 09.10, 12:00, сегодня уже вносили: «Внесите траты» — один раз, через два дня.
+        val plan = planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), all, { times.getValue(it) }, lastEdit = d("2026-10-09"), days = 7)
         val byKind = plan.groupBy({ it.reminder.kind }, { it.at.toString() })
-        assertEquals((10..15).map { "2026-10-${it}T21:00" }, byKind[ReminderKind.ENTER_SPENDING])
+        assertEquals(listOf("2026-10-11T21:00"), byKind[ReminderKind.ENTER_SPENDING])
         // Крупный день: накануне зарплаты (10.10) и кредита (15.10) — 09.10 и 14.10 в 20:00.
         assertEquals(listOf("2026-10-09T20:00", "2026-10-14T20:00"), byKind[ReminderKind.BIG_DAY])
         // Не отмечено: утром после дней с планом (10.10 — зарплата и еда, 15.10 — кредит).
         assertEquals(listOf("2026-10-11T09:00"), byKind[ReminderKind.UNCHECKED])
-        // Сверка: 7 дней со старта 05.10 — 12.10 в 10:00.
-        assertEquals(listOf("2026-10-12T10:00"), byKind[ReminderKind.CHECK_BANK])
+        // Сверка: 7 дней со старта 05.10 — но она есть в недельном разборе, отдельно не напоминаем.
+        assertEquals(null, byKind[ReminderKind.CHECK_BANK])
+        val noWeek = planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), all - ReminderKind.WEEK_REVIEW, { times.getValue(it) }, null, days = 7)
+        assertEquals(listOf("2026-10-12T10:00"), noWeek.filter { it.reminder.kind == ReminderKind.CHECK_BANK }.map { it.at.toString() })
         // Недельный разбор — в воскресенье 11.10 в 19:00; итогов месяца нет (1-го числа в эти дни нет).
         assertEquals(listOf("2026-10-11T19:00"), byKind[ReminderKind.WEEK_REVIEW])
         assertEquals(null, byKind[ReminderKind.MONTH_RESULTS])
         assertEquals(plan.sortedBy { it.at }, plan, "по времени")
         // Вечером того же дня прошедшие сроки пропускаются; выключенные виды не планируются.
-        val evening = planReminders(base, LocalDateTime(2026, 10, 9, 20, 30), setOf(ReminderKind.BIG_DAY), { times.getValue(it) }, null)
+        val evening = planReminders(base, LocalDateTime(2026, 10, 9, 20, 30), setOf(ReminderKind.BIG_DAY), { times.getValue(it) }, null, days = 7)
         assertEquals(listOf("2026-10-14T20:00"), evening.map { it.at.toString() })
+        // Приложение не открывали — iPhone напомнит и через месяц, но ставим не больше, чем он держит.
+        val long = planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), all, { times.getValue(it) }, lastEdit = d("2026-10-09"))
+        assertTrue(long.last().at.date > d("2026-11-15"), long.last().at.toString())
+        assertEquals(3, planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), all, { times.getValue(it) }, null, limit = 3).size)
         assertTrue(planReminders(base, LocalDateTime(2026, 10, 9, 12, 0), setOf(ReminderKind.THREAT), { 0 }, null).isEmpty())
     }
 }

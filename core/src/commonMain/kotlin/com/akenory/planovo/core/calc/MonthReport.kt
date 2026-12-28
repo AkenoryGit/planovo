@@ -95,11 +95,12 @@ fun Forecast.monthReport(month: YearMonth): MonthReport {
         if (planned) {
             s.plan += plannedAmount!!.kopecks
             // «Должно было пройти к дате»: в текущем месяце — по нынешней дате операции (оплаченное заранее —
-            // уже прошло, перенесённое на потом — ещё нет); пропущенное — по плановой дате.
+            // уже прошло, перенесённое на потом — ещё нет); у бюджета периода — по дню плана, а не по остатку,
+            // который переехал на завтра; пропущенное — по плановой дате.
             val due = when {
                 asOf == null -> false
                 state != MonthState.CURRENT || op.status == OpStatus.SKIPPED -> plannedDate!! <= asOf
-                else -> op.date <= asOf
+                else -> op.planDay <= asOf
             }
             if (due) s.planToDate += plannedAmount.kopecks
         }

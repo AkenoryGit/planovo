@@ -64,6 +64,9 @@ object Defaults {
         return base.copy(rules = rules)
     }
 
+    /** Название регулярной — подсказка первого запуска, а не имя платежа. */
+    fun isHint(title: String): Boolean = title.contains("уточните") || title.contains("разложите")
+
     /** Первая дата с числом [day] после [after]. */
     private fun firstOnDay(after: LocalDate, day: Int): LocalDate {
         val ym = after.yearMonth

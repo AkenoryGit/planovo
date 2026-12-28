@@ -16,6 +16,10 @@ import com.akenory.planovo.core.calc.monthResultsCard
 import com.akenory.planovo.core.calc.monthResultsReminder
 import com.akenory.planovo.core.calc.weekReviewReminder
 import com.akenory.planovo.core.calc.search
+import com.akenory.planovo.core.calc.unchecked
+import com.akenory.planovo.core.edit.apply
+import com.akenory.planovo.core.edit.editAll
+import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.calc.weekReview
 import com.akenory.planovo.core.calc.goals
 import com.akenory.planovo.core.model.Account
@@ -222,9 +226,11 @@ class NewHomeTest {
     fun weekReviewSplitsUncheckedAndDifferent() {
         val w = Forecast(everyday, d("2026-10-14")).weekReview()
         assertEquals(d("2026-10-08"), w.from)
-        // Зарплата 10.10 не отмечена — «как в плане»; еда 03.10 — повседневный конверт, сама не отмечается.
-        assertEquals(listOf(1L), w.asPlanned.map { it.sourceId })
-        assertEquals(listOf(d("2026-10-03")), w.envelopes.map { it.date })
+        // Зарплата 10.10 не отмечена — платёж; еда на неделю 03–09.10 — бюджет, вопрос к нему «сколько ушло».
+        assertEquals(listOf(1L), w.waiting.payments.map { it.sourceId })
+        assertEquals(listOf(FOOD), w.waiting.budgets.map { it.categoryId })
+        assertEquals(d("2026-10-03") to d("2026-10-09"), w.waiting.budgets.single().let { it.from to it.to })
+        assertTrue(w.unverified.isEmpty, "сверок не было")
         // Вещи без плана — «отличается»; еда другой суммой — конверт, она в итоге повседневного.
         assertEquals(listOf(14L), w.different.map { it.sourceId })
         assertEquals(rub(7_000), w.everydayPlan)
@@ -250,13 +256,24 @@ class NewHomeTest {
             rules = everyday.rules + loanRule,
             debts = listOf(Debt(1, LOAN, rub(100_000), d("2026-10-01"))),
         )
-        val f = Forecast(b, d("2026-11-02"))
-        val r = f.monthResults(YearMonth(2026, 10), b.goals(d("2026-11-02")))
+        // Три недели еды и кредит без отметки — больше половины трат: месяц не хвалим и с планом не сравниваем.
+        // Неделя с 31.10 ещё идёт — её деньги пока на картах.
+        val blank = Forecast(b, d("2026-11-02")).monthResults(YearMonth(2026, 10), b.goals(d("2026-11-02")))
+        assertTrue(blank.unconfirmed)
+        assertEquals(rub(36_000), blank.unchecked, "еда 3 × 7 000, кредит и ужин по плану")
+        assertEquals(5, blank.uncheckedCount)
+        assertTrue(blank.thought.startsWith("Большая часть трат не подтверждена"), blank.thought)
+        assertTrue(blank.notificationText.startsWith("Не подтверждено 36"), blank.notificationText)
+
+        val marked = b.apply(b.editAll(Forecast(b, d("2026-11-02")).unchecked()) { setStatus(it, OpStatus.FACT) })
+        val f = Forecast(marked, d("2026-11-02"))
+        val r = f.monthResults(YearMonth(2026, 10), marked.goals(d("2026-11-02")))
+        assertFalse(r.unconfirmed)
         assertEquals("Октябрь позади", r.title)
         assertEquals(rub(10_000), r.debtsPaid)
-        // Главные траты — без кредита: еда (8 000 + 4 неотмеченных по 7 000), кафе (1 000 + 3 000 + 1 500 + 5 000), вещи.
+        // Главные траты — без кредита: еда (8 000 + 3 недели по 7 000), кафе (1 000 + 3 000 + 1 500 + 5 000), вещи.
         assertEquals(listOf(FOOD, CAFE, THINGS), r.top.map { it.categoryId })
-        assertEquals(rub(36_000), r.top.first().amount)
+        assertEquals(rub(29_000), r.top.first().amount)
         assertTrue(r.entered > 0, "внесённые траты")
         // Кафе: план — день рождения и разовая (8 000), прошло 10 500 → больше на 2 500; вещи без плана — 2 000.
         assertEquals(listOf(CAFE, THINGS), r.over.map { it.categoryId })
@@ -273,7 +290,7 @@ class NewHomeTest {
         // 18.10.2026 — воскресенье: «Неделя позади»; в субботу — нет.
         val sunday = Forecast(everyday, d("2026-10-18")).weekReviewReminder(7)!!
         assertEquals("Неделя позади", sunday.title)
-        assertTrue(sunday.text.startsWith("Как в плане — 1 операция, проверить"), sunday.text)
+        assertEquals("Осталось ответить на 2 вопроса и сверить остаток с банком. Пара минут.", sunday.text)
         assertNull(Forecast(everyday, d("2026-10-17")).weekReviewReminder(7))
         assertTrue(Forecast(everyday, d("2026-10-17")).weekReviewReminder(6) != null, "день — из настроек")
         // 1 ноября — итоги октября; 2-го уведомления нет (карточка на главной ещё видна).

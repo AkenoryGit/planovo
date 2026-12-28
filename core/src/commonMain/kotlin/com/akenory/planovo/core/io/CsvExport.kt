@@ -5,6 +5,7 @@ import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.MonthReport
 import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.calc.PlanFactLine
+import com.akenory.planovo.core.calc.isUsedUp
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.SectionKind
@@ -25,7 +26,8 @@ object CsvExport {
         val rows = ArrayList<List<String>>()
         rows += listOf("Дата", "Раздел", "Статья", "Подкатегория", "Название", "Сумма", "Статус", "По плану", "Заметка")
         for (op in f.operations) {
-            if (op.date < from || op.date > to) continue
+            // Израсходованный бюджет периода — не строка: видны сами покупки.
+            if (op.date < from || op.date > to || op.isUsedUp) continue
             val categoryId = op.categoryId
             val category = categoryId?.let { budget.category(it) }
             val root = category?.parentId?.let { budget.category(it) } ?: category

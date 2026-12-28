@@ -3,6 +3,7 @@ package com.akenory.planovo.core.edit
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.calc.OperationSource
+import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.daysInMonth
 import com.akenory.planovo.core.epochDay
 import com.akenory.planovo.core.plusDays
@@ -64,13 +65,39 @@ private fun Budget.editOneOff(op: Operation, transform: (OneOff) -> OneOff): Cha
 
 /** Статус: «Прошло» (FACT), «Пропустить» (SKIPPED), «Вернуть в план» (PLAN). */
 fun Budget.setStatus(op: Operation, status: OpStatus): Change = when (op.source) {
-    OperationSource.RULE -> editOccurrence(op) { it.copy(status = status) }
+    OperationSource.RULE -> editOccurrence(op) { it.marked(op, status) }
     OperationSource.ONE_OFF -> editOneOff(op) {
         // Трату «по факту» вернули в план — теперь она запланирована на эту сумму.
         val planned = if (status == OpStatus.PLAN && it.plannedAmount == null) it.amount else it.plannedAmount
         it.copy(status = status, plannedAmount = planned)
     }
     OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
+}
+
+/**
+ * Отметка вхождения. У бюджета периода, из которого уже брали, на экране — остаток: «прошло» записывает его (покупки
+ * внесены отдельно), «пропустить» закрывает остальное нулём (потраченное не исчезает), «в план» возвращает бюджет целиком.
+ */
+private fun OccurrenceEdit.marked(op: Operation, status: OpStatus): OccurrenceEdit {
+    val envelope = op.envelope ?: return copy(status = status)
+    val before = this.status
+    return when {
+        status == OpStatus.FACT && before == OpStatus.PLAN && op.isRunning -> copy(status = status, newAmount = op.amount, newDate = minOf(op.date, envelope.asOf))
+        status == OpStatus.SKIPPED && envelope.spent > Money.ZERO -> copy(status = OpStatus.FACT, newAmount = Money.ZERO)
+        status == OpStatus.PLAN && before == OpStatus.FACT -> {
+            val rest = op.plannedAmount?.let { maxOf(Money.ZERO, it - envelope.spent) }
+            val closed = newAmount == Money.ZERO || newAmount != null && newAmount == rest
+            if (closed) copy(status = status, newAmount = null, newDate = null) else copy(status = status)
+        }
+        else -> copy(status = status)
+    }
+}
+
+/** «Остальное не потратили»: в бюджете периода остаются только внесённые покупки, остаток больше не ждёт. */
+fun Budget.closeRest(op: Operation): Change = when {
+    op.source != OperationSource.RULE || op.envelope == null -> setStatus(op, OpStatus.SKIPPED)
+    op.envelope.spent > Money.ZERO || op.envelope.partial -> editOccurrence(op) { it.copy(status = OpStatus.FACT, newAmount = Money.ZERO) }
+    else -> setStatus(op, OpStatus.SKIPPED)
 }
 
 /** Статус операции по данным [this] (а не по, возможно, устаревшей операции с экрана). */
@@ -98,7 +125,7 @@ fun Budget.move(op: Operation, date: LocalDate): Change = when (op.source) {
  */
 fun Budget.doneOn(op: Operation, date: LocalDate, all: Boolean = false): Change {
     val single = when (op.source) {
-        OperationSource.RULE -> editOccurrence(op) { it.copy(newDate = date, status = OpStatus.FACT) }
+        OperationSource.RULE -> editOccurrence(op) { it.marked(op, OpStatus.FACT).copy(newDate = date) }
         OperationSource.ONE_OFF -> editOneOff(op) { it.copy(date = date, status = OpStatus.FACT) }
         OperationSource.ADJUSTMENT, OperationSource.CUSHION -> Change()
     }
@@ -110,7 +137,10 @@ fun Budget.doneOn(op: Operation, date: LocalDate, all: Boolean = false): Change 
     return moved + Change(edits = mapOf(EditKey(rule.id, date) to current.copy(status = OpStatus.FACT)))
 }
 
-/** Сумма только этого раза. У запланированной разовой план меняется вместе с суммой. */
+/**
+ * Сумма только этого раза. У запланированной разовой план меняется вместе с суммой; у бюджета периода без отметки
+ * [amount] — он целиком, а не остаток ([com.akenory.planovo.core.calc.editedAmount]).
+ */
 fun Budget.setAmount(op: Operation, amount: Money): Change = when (op.source) {
     OperationSource.RULE -> editOccurrence(op) { it.copy(newAmount = amount) }
     OperationSource.ONE_OFF -> editOneOff(op) {

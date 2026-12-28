@@ -25,7 +25,8 @@ class HomeGoldenTest {
 
     @Test
     fun freeMoneyAndBottomAsInSpec() {
-        assertEquals(Money(-17_159_315), home.balance)
+        // На картах сейчас — без проезда 32 ₽, который сегодня пока только в плане; к вечеру — −171 593,15 ₽.
+        assertEquals(Money(-17_156_115), home.balance)
         assertEquals(Zone.BELOW_MINIMUM, budget.zoneOf(home.balance!!), "в долг по кредиткам, но в пределах лимитов")
         assertEquals(d("2026-10-05"), home.lastCheck.date)
         assertEquals(3, home.lastCheck.daysAgo)

@@ -10,22 +10,24 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.isoDayNumber
 
-// Уведомления (ТЗ 8 и этап 15а): когда напомнить и что написать. Расписание и показ — в приложении.
+// Уведомления (ТЗ 8, этапы 15а и 25): когда напомнить и что написать. Расписание и показ — в приложении.
+// Этап 25: семьдесят шесть напоминаний в месяц — это шум, их перестают читать. Остались платежи с названиями
+// (накануне и наутро) и один разбор в неделю.
 
 enum class ReminderKind {
-    /** Ежедневно в 21:00, если за день ничего не внесено и не отмечено. */
+    /** Вечером в 21:00, когда записей нет уже два дня, — один раз, а не каждый вечер. */
     ENTER_SPENDING,
 
-    /** Накануне в 20:00, если завтра есть крупные операции. */
+    /** Накануне в 20:00, если завтра крупный платёж или поступление: какие и на сколько. */
     BIG_DAY,
 
-    /** В 9:00, если вчерашний план не отмечен. */
+    /** В 9:00, если вчера был крупный платёж, а отметки нет: «Прошло» — прямо в уведомлении. */
     UNCHECKED,
 
     /** Когда прогноз впервые уходит ниже «минус лимит» в ближайшие 30 дней. */
     THREAT,
 
-    /** Если корректировки не было 7 дней. */
+    /** Сверки не было 7 дней — если недельный разбор выключен: он спрашивает о том же. */
     CHECK_BANK,
 
     /** Недельный разбор (этап 15а): в воскресенье в 19:00; день и час — в настройках. */
@@ -35,36 +37,55 @@ enum class ReminderKind {
     MONTH_RESULTS,
 }
 
-/** Уведомление: заголовок, текст и дата, на которую открыть ленту (если нужна). */
-data class Reminder(val kind: ReminderKind, val title: String, val text: String, val date: LocalDate? = null)
+/**
+ * Уведомление: заголовок, текст и дата, на которую открыть ленту (если нужна).
+ * [done] — что отметит кнопка «Прошло» прямо в уведомлении; пусто — кнопки нет.
+ */
+data class Reminder(
+    val kind: ReminderKind,
+    val title: String,
+    val text: String,
+    val date: LocalDate? = null,
+    val done: List<Operation> = emptyList(),
+)
 
-/** «Внесите траты»: [lastChange] — день последней правки данных; сегодня правок не было — напомнить. */
+/** «Внесите траты» — один раз, когда записей нет [SILENT_DAYS] дня: [lastChange] — день последней правки данных. */
 fun Forecast.enterSpendingReminder(lastChange: LocalDate?): Reminder? =
-    if (lastChange != null && lastChange >= today) null
-    else Reminder(ReminderKind.ENTER_SPENDING, "Внесите траты за сегодня", "Пара касаний — и прогноз снова точный.")
+    if ((lastChange ?: startDate).daysUntil(today) != SILENT_DAYS) null
+    else Reminder(
+        ReminderKind.ENTER_SPENDING, "Внесите траты",
+        "Записей нет ${Words.days(SILENT_DAYS)}. Пара касаний — и прогноз снова точный.",
+    )
 
-/** «Крупный день» накануне: «Завтра: придёт +139 100 ₽, уйдёт −87 420 ₽». */
+private const val SILENT_DAYS = 2
+
+/** Накануне крупного дня — что именно завтра: «Ипотека, Квартплата и ещё 12 на 86 044 ₽». */
 fun Forecast.bigDayReminder(): Reminder? {
     val tomorrow = today.plusDays(1)
     if (tomorrow !in this) return null
-    val ops = operationsOn(tomorrow).filter { it.categoryId != null && it.status != OpStatus.SKIPPED }
-    val large = budget.settings.largeOperation
-    if (ops.none { it.amount.abs() >= large }) return null
-    val income = Money(ops.filter { it.kind == SectionKind.INCOME }.sumOf { it.amount.kopecks })
-    val expense = Money(ops.filter { it.kind != SectionKind.INCOME }.sumOf { it.amount.kopecks })
-    val parts = listOfNotNull(
-        income.takeIf { it != Money.ZERO }?.let { "придёт ${it.format(showPlus = true)}" },
-        expense.takeIf { it != Money.ZERO }?.let { "уйдёт ${(-it).format()}" },
-    )
-    return Reminder(ReminderKind.BIG_DAY, "Завтра крупный день", "Завтра: ${parts.joinToString(", ")}", tomorrow)
+    val day = PaymentDay(tomorrow, payments(tomorrow).filter { it.status == OpStatus.PLAN })
+    if (day.operations.none { it.amount >= budget.settings.largeOperation }) return null
+    val payments = day.operations.count { it.kind == SectionKind.EXPENSE }
+    val title = when {
+        payments == 0 -> "Завтра поступление"
+        payments < day.operations.size -> "Завтра поступление и платежи"
+        payments == 1 -> "Завтра платёж"
+        else -> "Завтра платежи"
+    }
+    return Reminder(ReminderKind.BIG_DAY, title, day.text(budget), tomorrow)
 }
 
-/** «Не отмечено»: вчерашние операции по плану без отметки. */
+/**
+ * Вчерашние крупные платежи без отметки: ответить можно прямо в уведомлении. Мелкие и повседневные подождут
+ * недельного разбора, а в перерыве (записей нет неделю) молчим: там поможет только «Начать с сегодня».
+ */
 fun Forecast.uncheckedReminder(): Reminder? {
     val yesterday = today.plusDays(-1)
-    val n = operations.count { it.needsCheck && it.date == yesterday }
-    if (n == 0) return null
-    return Reminder(ReminderKind.UNCHECKED, "Не отмечено", "Вчера ${Words.operations(n)} по плану без отметки")
+    val large = budget.settings.largeOperation
+    val ops = payments(yesterday).filter { it.needsCheck && !it.beforeCheck && it.amount >= large }
+    if (ops.isEmpty() || pause() != null) return null
+    val text = PaymentDay(yesterday, ops).text(budget) + if (ops.size == 1) ". Прошло?" else ". Всё прошло?"
+    return Reminder(ReminderKind.UNCHECKED, "Вчера по плану", text, yesterday, done = ops)
 }
 
 /** Первый день ниже «минус лимит» в ближайшие [days] дней; null — такого нет. */
@@ -84,29 +105,38 @@ fun Forecast.threatReminder(previous: LocalDate?): Reminder? {
     return Reminder(ReminderKind.THREAT, "Не хватит даже лимитов", text, p.date)
 }
 
-/** «Пора сверить»: корректировки не было 7 дней — напоминаем на 7-й, 14-й, 21-й… день. */
-fun Forecast.checkBankReminder(): Reminder? {
-    val last = budget.adjustments.filter { it.date <= today }.maxOfOrNull { it.date } ?: startDate
-    val days = last.daysUntil(today)
-    if (days < 7 || days % 7 != 0) return null
+/**
+ * «Пора сверить»: сверки не было 7 дней — напоминаем на 7-й, 14-й, 21-й… день. Включён недельный разбор ([weekly]) —
+ * молчим: сверка в нём есть.
+ */
+fun Forecast.checkBankReminder(weekly: Boolean = false): Reminder? {
+    val days = lastCheck().daysAgo
+    if (weekly || days < 7 || days % 7 != 0) return null
     return Reminder(ReminderKind.CHECK_BANK, "Пора сверить остаток с банком", "Последняя сверка — ${Words.daysAgo(days)}")
 }
 
 /**
- * «Неделя позади» в день разбора [weekDay] (1 — понедельник … 7 — воскресенье): что отметить и проверить.
+ * «Неделя позади» в день разбора [weekDay] (1 — понедельник … 7 — воскресенье): сколько вопросов и сверка. После
+ * перерыва — не гора вопросов, а «Начать с сегодня». Отвечать не на что и сверялись только что — молчим.
  * В другие дни — null (напоминание проверяется каждый день в своё время).
  */
 fun Forecast.weekReviewReminder(weekDay: Int): Reminder? {
     if (today.dayOfWeek.isoDayNumber != weekDay) return null
-    val w = weekReview()
-    val parts = listOfNotNull(
-        w.asPlanned.size.takeIf { it > 0 }?.let { "как в плане — ${Words.operations(it)}" },
-        (w.envelopes.size + w.different.size).takeIf { it > 0 }?.let { "проверить — $it" },
-    )
-    val text = if (parts.isEmpty()) "Всё отмечено. Сверьте остаток с банком — и неделя закрыта."
-    else parts.joinToString(", ").replaceFirstChar { it.uppercaseChar() } + ". Пара минут — и прогноз снова точный."
+    pause()?.let {
+        return Reminder(
+            ReminderKind.WEEK_REVIEW, "Начать с сегодня",
+            "Записей нет ${Words.days(it.days)}. Впишите, сколько сейчас на картах, — и прогноз снова верный. Прошлое разбирать не обязательно.",
+        )
+    }
+    val questions = waiting().questions
+    if (questions == 0 && lastCheck().daysAgo < FRESH_CHECK) return null
+    val text = if (questions == 0) "Всё отмечено. Сверьте остаток с банком — и неделя закрыта."
+    else "Осталось ответить на $questions ${Words.plural(questions, "вопрос", "вопроса", "вопросов")} и сверить остаток с банком. Пара минут."
     return Reminder(ReminderKind.WEEK_REVIEW, "Неделя позади", text)
 }
+
+/** Сверка моложе — напоминать о ней рано. */
+private const val FRESH_CHECK = 3
 
 /** Итоги месяца 1-го числа: «Ноябрь позади» и одна строка; [goals] — для долгов. В другие дни — null. */
 fun Forecast.monthResultsReminder(goals: Goals? = null): Reminder? {
@@ -131,6 +161,9 @@ data class PlannedReminder(val at: LocalDateTime, val reminder: Reminder)
  * напоминания: прогноз на тот день, последняя правка — [lastEdit] (позже правок ещё не было; будет правка —
  * список составят заново). Включённые виды — [enabled], время — [minutes] (минуты от полуночи);
  * сроки не позже [now] пропускаются. [weekDay] — день недельного разбора (1 — понедельник … 7 — воскресенье).
+ *
+ * Полтора месяца, а не неделя (этап 25): приложение не открывали неделю — и iPhone замолкал как раз тогда, когда
+ * напомнить нужнее всего. Система держит не больше 64 уведомлений — берём ближайшие [limit].
  */
 fun planReminders(
     budget: Budget,
@@ -138,15 +171,17 @@ fun planReminders(
     enabled: Set<ReminderKind>,
     minutes: (ReminderKind) -> Int,
     lastEdit: LocalDate?,
-    days: Int = 7,
+    days: Int = 45,
     weekDay: Int = 7,
+    limit: Int = 60,
 ): List<PlannedReminder> {
     val kinds = TIMED_REMINDERS.filter { it in enabled }
     if (kinds.isEmpty()) return emptyList()
     val out = ArrayList<PlannedReminder>()
     for (i in 0 until days) {
         val day = now.date.plusDays(i)
-        val f = runCatching { Forecast(budget, day) }.getOrNull() ?: continue
+        // Короткий горизонт: напоминаниям хватает ближайших дней, а прогнозов нужно по одному на каждый день.
+        val f = runCatching { Forecast(budget, day, day.plusDays(PLAN_HORIZON)) }.getOrNull() ?: continue
         for (kind in kinds) {
             val m = minutes(kind)
             val at = LocalDateTime(day.year, day.monthNumber, day.dayOfMonth, m / 60, m % 60)
@@ -155,7 +190,7 @@ fun planReminders(
                 ReminderKind.ENTER_SPENDING -> f.enterSpendingReminder(lastEdit)
                 ReminderKind.BIG_DAY -> f.bigDayReminder()
                 ReminderKind.UNCHECKED -> f.uncheckedReminder()
-                ReminderKind.CHECK_BANK -> f.checkBankReminder()
+                ReminderKind.CHECK_BANK -> f.checkBankReminder(weekly = ReminderKind.WEEK_REVIEW in enabled)
                 ReminderKind.WEEK_REVIEW -> f.weekReviewReminder(weekDay)
                 ReminderKind.MONTH_RESULTS -> if (day.dayOfMonth == 1) f.monthResultsReminder(budget.goals(day)) else null
                 ReminderKind.THREAT -> null
@@ -163,6 +198,8 @@ fun planReminders(
             out += PlannedReminder(at, reminder)
         }
     }
-    return out.sortedBy { it.at }
+    return out.sortedBy { it.at }.take(limit)
 }
+
+private const val PLAN_HORIZON = 14
 

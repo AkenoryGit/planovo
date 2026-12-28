@@ -148,6 +148,17 @@ object Words {
     /** «3 операции», «5 операций». */
     fun operations(n: Int): String = "$n ${plural(n, "операция", "операции", "операций")}"
 
+    /** Названия одной строкой: до трёх — все («Ипотека, Квартплата и Интернет»), больше — два первых и «и ещё 12». */
+    fun names(all: List<String>): String {
+        val names = all.distinct()
+        return when {
+            names.size == 1 -> names[0] + if (all.size > 1) " (${all.size})" else ""
+            names.size <= 3 && names.size == all.size -> names.dropLast(1).joinToString(", ") + " и " + names.last()
+            else -> names.take(2).let { shown -> shown.joinToString(", ") + " и ещё ${all.size - all.count { it in shown }}" }
+                .removeSuffix(" и ещё 0")
+        }
+    }
+
     /** «3 раза», «5 раз». */
     fun times(n: Int): String = "$n ${plural(n, "раз", "раза", "раз")}"
 

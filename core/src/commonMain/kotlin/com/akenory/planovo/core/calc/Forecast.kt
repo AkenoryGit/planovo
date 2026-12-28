@@ -39,6 +39,12 @@ data class Operation(
     val needsCheck: Boolean = false,
     /** Разовая операция покупки — её покупка («В плане» или «Куплено»). */
     val purchaseId: Long? = null,
+    /** Бюджет на период (еда на неделю): [amount] и [date] у неотмеченного — остаток, а не записанное в плане. */
+    val envelope: Envelope? = null,
+    /** Сколько из этой траты взято из бюджета периода: на столько остаток от неё не изменился. */
+    val fromPlan: Money = Money.ZERO,
+    /** День до последней сверки: остаток уже взят из банка, отметка нужна только для отчётов («не проверено»). */
+    val beforeCheck: Boolean = false,
 )
 
 /** Итог одного дня. Доходы и расходы — положительные суммы. */
@@ -73,7 +79,11 @@ class Forecast(
     private val balance = LongArray(dayCount)
 
     init {
-        val planned = collectOperations()
+        val covered = budget.adjustments.filter { it.date in startDate..today }.maxOfOrNull { it.date }
+        val planned = EnvelopeBook(budget, today).distribute(collectOperations()).map { op ->
+            val waits = op.status == OpStatus.PLAN && op.amount != Money.ZERO && op.date > startDate && op.date < today
+            if (waits) op.copy(needsCheck = true, beforeCheck = covered != null && op.date <= covered) else op
+        }
         for (op in planned) {
             val i = op.date.epochDay - firstDay
             if (i < 0 || i >= dayCount || op.status == OpStatus.SKIPPED) continue
@@ -162,7 +172,6 @@ class Forecast(
                     plannedAmount = occ.plannedAmount,
                     title = rule.title,
                     note = occ.edit?.note ?: rule.note,
-                    needsCheck = needsCheck(occ.date, occ.status),
                 )
             }
         }
@@ -183,7 +192,6 @@ class Forecast(
                 plannedAmount = op.plannedAmount,
                 title = op.purchaseId?.let { purchaseTitles[it] }.orEmpty(),
                 note = op.note,
-                needsCheck = needsCheck(op.date, op.status),
                 purchaseId = op.purchaseId,
             )
         }
@@ -245,9 +253,6 @@ class Forecast(
         kind == SectionKind.INCOME -> amount
         else -> -amount
     }
-
-    private fun needsCheck(date: LocalDate, status: OpStatus): Boolean =
-        status == OpStatus.PLAN && date > startDate && date < today
 
     companion object {
         /** Конец горизонта: последний день месяца через [months] месяцев от [today]. */

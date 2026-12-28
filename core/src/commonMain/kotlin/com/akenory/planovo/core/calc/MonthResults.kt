@@ -3,6 +3,7 @@ package com.akenory.planovo.core.calc
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.YearMonth
 import com.akenory.planovo.core.model.SectionKind
+import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.core.yearMonth
 import kotlinx.datetime.LocalDate
@@ -39,6 +40,10 @@ data class Deviation(val categoryId: Long, val plan: Money, val actual: Money) {
  * [expensePlan] — расходы по плану; [debtsPaid] — насколько уменьшились долги «Целей» за месяц (null — долги
  * не вписаны); [top] — главные статьи трат (до четырёх, без кредитов); [entered] — сколько трат внесено «прошло»; [over] и [under] — статьи расходов, заметно
  * больше и меньше плана (самые большие отклонения первыми); [thought] — одна мысль на следующий месяц.
+ *
+ * [unchecked] — сколько из [expense] пока только план без отметки ([uncheckedCount] операций): хвалить месяц, в котором
+ * ничего не записано, нельзя. [unexplained] — «не разобрано»: на столько сверки с банком показали меньше денег, чем
+ * по записям (минус — больше). Это тоже траты, просто без статьи, — итог месяца с ними верен.
  */
 data class MonthResults(
     val month: YearMonth,
@@ -53,16 +58,29 @@ data class MonthResults(
     val over: List<Deviation>,
     val under: List<Deviation>,
     val thought: String,
+    val unchecked: Money = Money.ZERO,
+    val uncheckedCount: Int = 0,
+    val unexplained: Money = Money.ZERO,
 ) {
     /** Заголовок карточки и уведомления: «Ноябрь позади». */
     val title: String get() = Words.monthName(month.month).replaceFirstChar { it.uppercaseChar() } + " позади"
 
+    /** Ушло всего: по статьям и «не разобрано». */
+    val total: Money get() = expense + maxOf(Money.ZERO, unexplained)
+
     /** Расходы против плана: плюс — потратили больше. */
     val expenseDifference: Money get() = expense - expensePlan
+
+    /** Больше половины трат месяца — план без отметки: это ещё не итоги. */
+    val unconfirmed: Boolean get() = isUnconfirmed(expense, unchecked)
 
     /** Текст уведомления 1-го числа: одна строка. */
     val notificationText: String
         get() {
+            if (unconfirmed) {
+                return "Не подтверждено ${unchecked.formatShort()} ₽ из ${expense.formatShort()} ₽: это план, а не факт. " +
+                    "Загрузите выписку — и итоги станут настоящими."
+            }
             val parts = ArrayList<String>()
             debtsPaid?.takeIf { it > Money.ZERO }?.let { parts += "долги меньше на ${it.formatShort()} ₽" }
             parts += when {
@@ -101,6 +119,7 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         val before = month.firstDay.let { LocalDate.fromEpochDays(it.toEpochDays() - 1) }
         Money(g.debts.sumOf { (it.remainingOn(before) - it.remainingOn(month.lastDay)).kopecks })
     }
+    val unchecked = Money(expenseSections.sumOf { it.unchecked.kopecks })
     return MonthResults(
         month = month,
         income = income,
@@ -118,17 +137,26 @@ fun Forecast.monthResults(month: YearMonth, goals: Goals? = null): MonthResults 
         },
         over = over,
         under = under,
-        thought = thought(expense, expensePlan, over, debtsPaid),
+        thought = thought(expense, expensePlan, over, debtsPaid, unchecked),
+        unchecked = unchecked,
+        uncheckedCount = operations.count { it.needsCheck && it.kind == SectionKind.EXPENSE && it.date.yearMonth == month },
+        unexplained = -report.adjustments.filter { it.source == OperationSource.ADJUSTMENT }.sumOfMoney { it.effect },
     )
 }
+
+private fun isUnconfirmed(expense: Money, unchecked: Money): Boolean =
+    unchecked > Money.ZERO && unchecked.kopecks * 2 > expense.kopecks
 
 private val CREDIT_WORDS = listOf("кредит", "ипотек", "долг")
 
 /** Одна мысль на следующий месяц — по самому заметному. */
-private fun Forecast.thought(expense: Money, plan: Money, over: List<Deviation>, debtsPaid: Money?): String {
+private fun Forecast.thought(expense: Money, plan: Money, over: List<Deviation>, debtsPaid: Money?, unchecked: Money): String {
     val first = over.firstOrNull()
     val difference = expense - plan
     return when {
+        isUnconfirmed(expense, unchecked) ->
+            "Большая часть трат не подтверждена: это план, а не факт. Загрузите выписку банка или ответьте в «Разборе» — " +
+                "тогда итоги будут настоящими."
         first != null && isNotable(difference, plan) && difference > Money.ZERO ->
             "Больше всего сверх плана — «${budget.category(first.categoryId).name}»: " +
                 "на ${first.difference.formatShort()} ₽. Поднять план или ужаться?"
@@ -137,6 +165,8 @@ private fun Forecast.thought(expense: Money, plan: Money, over: List<Deviation>,
         first != null ->
             "«${budget.category(first.categoryId).name}» — больше плана на ${first.difference.formatShort()} ₽, " +
                 "остальное уложилось. Проверьте план этой статьи."
+        // «Как в плане» здесь мало что значит: неотмеченное и есть план.
+        unchecked.kopecks * 5 > expense.kopecks -> "Без отметки ${unchecked.formatShort()} ₽, остальное прошло по плану."
         debtsPaid != null && debtsPaid > Money.ZERO -> "Месяц прошёл по плану, долги стали меньше. Так держать."
         else -> "Месяц прошёл по плану. Так держать."
     }
