@@ -64,14 +64,14 @@ fun Route.pages() {
     }
 }
 
-/** Лист «тетради»: клетка, красное поле слева. */
-private fun page(title: String, body: String) = """
+/** Лист «тетради»: клетка, красное поле слева. [style] — своё оформление страницы, [nonce] — если страница закрыта CSP. */
+internal fun page(title: String, body: String, style: String = "", nonce: String? = null) = """
     <!doctype html>
     <html lang="ru"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>$title</title>
-    <style>
+    <style${nonce?.let { " nonce=\"$it\"" }.orEmpty()}>
       :root { --paper: #fbfaf5; --grid: #dfe6ee; --margin: #e06666; --ink: #1f2a44; --pencil: #6b7280; }
       @media (prefers-color-scheme: dark) { :root { --paper: #1c1f26; --grid: #2a303b; --margin: #a34a4a; --ink: #e8ebf2; --pencil: #9aa3b2; } }
       html, body { margin: 0; min-height: 100%; }
@@ -85,6 +85,7 @@ private fun page(title: String, body: String) = """
       h1 { font-size: 28px; margin: 0 0 16px; }
       .code { font: 600 44px/1.2 ui-monospace, "JetBrains Mono", Menlo, monospace; letter-spacing: 2px; margin: 24px 0; }
       .note { color: var(--pencil); font-size: 16px; }
+      $style
     </style></head>
     <body><main>
     $body

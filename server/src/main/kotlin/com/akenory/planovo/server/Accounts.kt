@@ -190,6 +190,7 @@ class Accounts {
         if (family != null) families.leave(c, family, user)
         c.update("UPDATE users SET deleted_at = now(), family_before_delete = ? WHERE id = ?", family, user)
         c.update("DELETE FROM devices WHERE user_id = ?", user)
+        AssistantAuth.closeAll(c, user)
     }
 
     /**

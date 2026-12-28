@@ -97,4 +97,4 @@ data class Config(
 private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
 
 /** Версия сервера — в ответе /health. */
-const val SERVER_VERSION = "0.6.0"
+const val SERVER_VERSION = "0.7.0"

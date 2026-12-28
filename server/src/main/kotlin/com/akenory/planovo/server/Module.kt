@@ -34,10 +34,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.slf4j.event.Level
 import java.sql.Connection
+import java.time.Clock
 
 /**
- * Всё, что нужно обработчикам: настройки, база, хранилища, почта, проверка входа через Apple и пуши.
- * В тестах почта, ключи Apple и пуши подменяются.
+ * Всё, что нужно обработчикам: настройки, база, хранилища, почта, проверка входа через Apple, пуши и помощник.
+ * В тестах почта, ключи Apple, пуши и часы подменяются.
  */
 class Services(
     val config: Config,
@@ -47,6 +48,8 @@ class Services(
     val pusher: Pusher = config.pusher(),
     val apns: Pusher = config.apnsPusher(),
     pushInterval: Long = PushQueue.INTERVAL_MS,
+    /** Часы сервера: по ним помощник знает, какое сегодня число. */
+    val clock: Clock = Clock.systemUTC(),
 ) : AutoCloseable {
     /** Фоновые дела сервера (пуши): ошибка одного не останавливает остальные. */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -60,6 +63,7 @@ class Services(
     val apple = AppleVerifier(appleKeys, config.appleAudiences)
     val pushes = PushQueue(db, mapOf("android" to pusher, "ios" to apns), background, pushInterval)
     val crashes = CrashStore()
+    val assistant = Assistant(this)
 
     override fun close() = background.cancel()
 }
@@ -86,6 +90,7 @@ fun Application.planovo(services: Services) {
             when (call.request.path()) {
                 "/sync/push" -> SyncStore.MAX_PUSH_BYTES
                 "/crash" -> CrashStore.MAX_BYTES
+                "/mcp" -> Assistant.MAX_BYTES
                 else -> 256L * 1024
             }
         }
@@ -120,6 +125,8 @@ fun Application.planovo(services: Services) {
         accounts(services)
         friends(services)
         crashes(services)
+        assistantAuth(services)
+        assistantMcp(services)
         pages()
     }
 }
@@ -217,7 +224,7 @@ fun ApplicationCall.client(s: Services): ClientInfo {
     return client
 }
 
-private fun bearer(header: String): String? {
+internal fun bearer(header: String): String? {
     val parts = header.trim().split(' ', limit = 2)
     if (parts.size != 2 || !parts[0].equals("Bearer", ignoreCase = true)) return null
     return parts[1].trim().takeIf { it.isNotEmpty() }

@@ -128,9 +128,10 @@ class TestServer(
     /** Пуши на iPhone (APNs). */
     val apns: FakePusher = FakePusher(),
     pushInterval: Long = 400,
+    clock: java.time.Clock = java.time.Clock.systemUTC(),
 ) : AutoCloseable {
     val db = TestDb.fresh()
-    val services = Services(config, db, mailerOverride ?: mailer, apple, pusher, apns, pushInterval)
+    val services = Services(config, db, mailerOverride ?: mailer, apple, pusher, apns, pushInterval, clock)
 
     /** Запрос к базе в обход сервера — «перевести часы»: сделать код старым, аккаунт удалённым давно и т. п. */
     fun sql(statement: String, vararg params: Any?): Int = db.tx { it.update(statement, *params) }
@@ -140,7 +141,7 @@ class TestServer(
 
     /** Семья из [people] человек, у каждого по [phones] телефонов (токены — по порядку: человек 1 телефоны…). */
     fun family(people: Int = 2, phones: Int = 1, platform: Platform = Platform.ANDROID): Family = db.tx { c ->
-        val users = (1..people).map { services.accounts.createUser(c, "user${System.nanoTime()}-$it@test", "Человек $it") }
+        val users = (1..people).map { services.accounts.createUser(c, "user${System.nanoTime()}-$it@test.ru", "Человек $it") }
         val family = services.accounts.createFamily(c, users.first())
         users.drop(1).forEach { services.accounts.join(c, family, it) }
         val tokens = users.flatMap { u -> (1..phones).map { n -> services.accounts.addDevice(c, u, u * 100 + n, platform) } }

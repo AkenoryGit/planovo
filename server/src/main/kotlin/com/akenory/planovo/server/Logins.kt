@@ -73,6 +73,10 @@ class Logins(private val random: SecureRandom = SecureRandom()) {
         )
     }
 
+    /** Есть ли у [email] отправленный код, который ещё подойдёт. */
+    fun isWaiting(c: Connection, email: String): Boolean =
+        c.queryOne("SELECT 1 FROM login_codes WHERE email = ? AND expires_at > now() AND attempts < $MAX_ATTEMPTS", email) { true } == true
+
     /** Проверить код. Неверный — попытка засчитана (её надо зафиксировать — не бросать ошибку внутри транзакции). */
     fun check(c: Connection, email: String, code: String): CodeCheck {
         val row = c.queryOne(

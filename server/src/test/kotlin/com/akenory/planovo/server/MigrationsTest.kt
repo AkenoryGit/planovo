@@ -17,6 +17,8 @@ class MigrationsTest {
                 c.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'") { it.getString(1) }.toSet()
             }
             assertTrue(tables.containsAll(setOf("users", "families", "members", "devices", "changes", "schema_version", "login_codes", "login_sends", "invites", "invite_failures", "crash_reports")), "$tables")
+            val assistant = setOf("clients", "connections", "spent_refresh", "actions", "reviews", "rows").map { "assistant_$it" }
+            assertTrue(tables.containsAll(assistant), "$tables")
         }
     }
 

@@ -4,6 +4,7 @@ import com.akenory.planovo.core.wire.*
 import com.akenory.planovo.core.sync.Hlc
 import java.sql.Connection
 import java.sql.ResultSet
+import java.sql.Types
 import java.time.OffsetDateTime
 
 /**
@@ -15,8 +16,8 @@ import java.time.OffsetDateTime
  * не пропустит. Повторная отправка (ответ потерялся по дороге) — тот же номер, без дубля.
  */
 class SyncStore {
-    /** Принять изменения [changes] (уже проверенные [validate]) в журнал семьи [family]. */
-    fun push(c: Connection, family: Long, author: Long, device: Long, changes: List<OutgoingChange>): PushResponse {
+    /** Принять изменения [changes] (уже проверенные [validate]) в журнал семьи [family]; [device] == null — от помощника. */
+    fun push(c: Connection, family: Long, author: Long, device: Long?, changes: List<OutgoingChange>): PushResponse {
         var head = c.queryOne("SELECT head FROM families WHERE id = ? FOR UPDATE", family) { it.getLong(1) }
             ?: throw Errors.noFamily()
         if (changes.isEmpty()) return PushResponse(emptyList(), head)
@@ -45,7 +46,7 @@ class SyncStore {
                 insert.setLong(3, change.id)
                 insert.setString(4, change.hlc)
                 insert.setLong(5, author)
-                insert.setLong(6, device)
+                insert.setObject(6, device, Types.BIGINT)
                 insert.setArray(7, c.createArrayOf("text", change.keys.toTypedArray()))
                 insert.setString(8, change.payload)
                 insert.addBatch()

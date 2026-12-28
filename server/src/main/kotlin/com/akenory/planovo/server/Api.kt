@@ -39,7 +39,7 @@ object Errors {
     fun tooManyInvites() = ApiException(HttpStatusCode.TooManyRequests, "too_many_invites", "Действующих приглашений уже пять — используйте их или подождите сутки")
 
     /** «40 секунд», «5 минут». */
-    private fun waitText(seconds: Int): String = if (seconds < 90) "$seconds ${plural(seconds, "секунду", "секунды", "секунд")}" else {
+    fun waitText(seconds: Int): String = if (seconds < 90) "$seconds ${plural(seconds, "секунду", "секунды", "секунд")}" else {
         val m = (seconds + 59) / 60
         "$m ${plural(m, "минуту", "минуты", "минут")}"
     }
