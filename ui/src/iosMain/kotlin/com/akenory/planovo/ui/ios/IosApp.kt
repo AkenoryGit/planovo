@@ -34,6 +34,7 @@ import com.akenory.planovo.sync.AccountStore
 import com.akenory.planovo.sync.FamilySync
 import com.akenory.planovo.sync.PeopleStore
 import com.akenory.planovo.sync.SyncLog
+import com.akenory.planovo.widget.markPassed
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -50,6 +51,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -146,6 +148,7 @@ internal object IosApp {
             terminateWithUnhandledException(error)
         }
         IosNotifications.onOpen = { model.open(it) }
+        IosNotifications.onPassed = ::markPassed
         IosNotifications.start()
     }
 
@@ -220,6 +223,24 @@ internal object IosApp {
         val names = info?.members?.associate { it.id to it.name.trim() }.orEmpty()
         val notice = partnerNotice(got.spends, forecast.today) { names[it]?.takeIf(String::isNotEmpty) ?: "Участник семьи" } ?: return
         IosNotifications.post(notice, got.spends.first().oneOffId)
+    }
+
+    /**
+     * «Прошло» из уведомления (этап 25): Planovo мог быть закрыт, поэтому после правки сами обновляем напоминания,
+     * «Угрозу» и виджеты и отдаём правку семье. [done] — iPhone ждёт ответа и потом снова усыпит приложение.
+     */
+    private fun markPassed(refs: List<String>, done: () -> Unit) {
+        scope.launch {
+            runCatching {
+                val before = data.repository.load() ?: return@runCatching
+                val change = Forecast(before, today()).markPassed(refs)
+                if (!change.isEmpty) data.repository.apply(change)
+                data.repository.load()?.let { effects.onForecast(Forecast(it, today())) }
+                effects.awaitReschedule()
+                withTimeoutOrNull(SEND_MS) { family.syncNow() }
+            }
+            done()
+        }
     }
 
     /** «Прошло», отмеченное в виджете, пока Planovo был закрыт, — в базу. */
@@ -316,6 +337,8 @@ internal object IosApp {
         }
     }
 
+    /** Сколько ждать сервер семьи после «Прошло» в уведомлении; не успели — отдадим при следующем открытии. */
+    private const val SEND_MS = 10_000L
     private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
     private const val SLACK_MS = 2L * 60 * 60 * 1000
 }
@@ -337,7 +360,7 @@ private fun nowLocal(): LocalDateTime {
 private fun today() = nowLocal().date
 
 /**
- * Что делает приложение вокруг экранов (как `PlanovoApplication` на Android): напоминания на неделю вперёд
+ * Что делает приложение вокруг экранов (как `PlanovoApplication` на Android): напоминания на полтора месяца вперёд
  * после каждой правки и смены настроек, «Угроза» сразу, автокопия. Виджеты — шаг 12.6.
  */
 private class IosEffects(
@@ -380,6 +403,11 @@ private class IosEffects(
             }
             IosNotifications.replace(plan)
         }
+    }
+
+    /** Дождаться [reschedule]: приложение, разбуженное кнопкой уведомления, сразу после ответа снова уснёт. */
+    suspend fun awaitReschedule() {
+        planning?.join()
     }
 
     /** «Угроза» (ТЗ 8): когда прогноз впервые уходит ниже «минус лимит» в ближайшие 30 дней — сразу. */
@@ -437,7 +465,6 @@ internal class IosPrefs : PrefsStore {
         lastAutoBackup = d.doubleForKey(LAST_AUTO_BACKUP).toLong(),
         autoBackupError = d.stringForKey(AUTO_BACKUP_ERROR),
         secure = d.boolForKey(SECURE),
-        grid = !d.boolForKey(NO_GRID),
         partnerSpends = d.boolForKey(PARTNER_SPENDS),
         detailedHome = d.boolForKey(DETAILED_HOME),
         weekDay = if (d.objectForKey(WEEK_DAY) == null) 7 else d.integerForKey(WEEK_DAY).toInt().coerceIn(1, 7),
@@ -471,7 +498,6 @@ internal class IosPrefs : PrefsStore {
 
     override fun setTheme(mode: ThemeMode) = d.setObject(mode.name, THEME)
     override fun setSecure(on: Boolean) = d.setBool(on, SECURE)
-    override fun setGrid(on: Boolean) = d.setBool(!on, NO_GRID)
     override fun setPartnerSpends(on: Boolean) = d.setBool(on, PARTNER_SPENDS)
     override fun setDetailedHome(on: Boolean) = d.setBool(on, DETAILED_HOME)
     override fun setWeekDay(day: Int) = d.setInteger(day.coerceIn(1, 7).toLong(), WEEK_DAY)
@@ -490,7 +516,6 @@ internal class IosPrefs : PrefsStore {
         const val MONTH_VIEW = "monthView"
         const val CHART_RANGE = "chartRange"
         const val THEME = "theme"
-        const val NO_GRID = "noGrid"
         const val SECURE = "secure"
         const val PARTNER_SPENDS = "partnerSpends"
         const val DETAILED_HOME = "detailedHome"

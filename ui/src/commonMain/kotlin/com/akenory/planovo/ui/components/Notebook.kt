@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.akenory.planovo.ui.theme.HAND_SCALE_MAX
 import com.akenory.planovo.ui.theme.HandText
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
@@ -83,9 +84,6 @@ fun dayTitle(date: LocalDate, today: LocalDate): String {
 
 /** Дата на полях: «9.10», «14.10» — число без нуля, месяц двумя цифрами. */
 fun marginDate(date: LocalDate): String = "${date.dayOfMonth}.${date.monthNumber.toString().padStart(2, '0')}"
-
-/** Даты на полях растут не больше чем до 120 %: «14.10» должно влезть в 48 dp полей. */
-private const val MARGIN_SCALE_MAX = 1.2f
 
 /**
  * Строка экрана («Графит»: полей нет): отступы 16 dp по бокам; пометка [margin] (кнопка «назад», число дня) —
@@ -138,7 +136,7 @@ fun MarginRow(
 fun MarginNote(text: String, color: Color = LocalNotebook.current.pencil, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Center) {
     Text(
         text,
-        style = HandText.margin.hand(MARGIN_SCALE_MAX),
+        style = HandText.margin.hand(HAND_SCALE_MAX),
         color = color,
         textAlign = textAlign,
         maxLines = 1,

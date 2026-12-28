@@ -38,7 +38,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController {
         ThemeMode.DARK -> true
     }
     val gestures = remember { BackGestures() }
-    PlanovoTheme(dark = dark, grid = device.grid) {
+    PlanovoTheme(dark = dark) {
         BoxWithConstraints(Modifier.fillMaxSize().background(LocalNotebook.current.paper).edgeSwipeBack(gestures)) {
             CompositionLocalProvider(LocalBackGestures provides gestures) {
                 PlanovoScreens(

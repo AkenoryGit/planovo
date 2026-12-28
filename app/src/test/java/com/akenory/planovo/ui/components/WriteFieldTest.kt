@@ -37,7 +37,7 @@ class WriteFieldTest {
     fun lettersStayInOrderWhenModelLagsOneFrame() {
         var model by mutableStateOf("")
         compose.setContent {
-            PlanovoTheme(dark = false, grid = false) {
+            PlanovoTheme(dark = false) {
                 // Поле получает текст модели кадром позже — как содержимое шторки на iPhone.
                 var lagged by remember { mutableStateOf("") }
                 LaunchedEffect(model) {
@@ -60,7 +60,7 @@ class WriteFieldTest {
     fun modelCorrectionAndOutsideChangeAreShown() {
         var model by mutableStateOf("12")
         compose.setContent {
-            PlanovoTheme(dark = false, grid = false) {
+            PlanovoTheme(dark = false) {
                 // Модель берёт только цифры (как код приглашения).
                 WriteField(value = model, onValueChange = { v -> model = v.filter { it.isDigit() } }, modifier = Modifier.testTag("field"))
             }

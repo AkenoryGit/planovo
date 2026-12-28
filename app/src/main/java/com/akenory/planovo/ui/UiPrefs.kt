@@ -40,7 +40,6 @@ class UiPrefs(context: Context) : PrefsStore {
         lastAutoBackup = prefs.getLong(LAST_AUTO_BACKUP, 0L),
         autoBackupError = prefs.getString(AUTO_BACKUP_ERROR, null),
         secure = prefs.getBoolean(SECURE, false),
-        grid = prefs.getBoolean(GRID, true),
         partnerSpends = prefs.getBoolean(PARTNER_SPENDS, false),
         detailedHome = prefs.getBoolean(DETAILED_HOME, false),
         weekDay = prefs.getInt(WEEK_DAY, 7).coerceIn(1, 7),
@@ -51,7 +50,6 @@ class UiPrefs(context: Context) : PrefsStore {
 
     override fun setTheme(mode: ThemeMode) = prefs.edit().putString(THEME, mode.name).apply()
     override fun setSecure(on: Boolean) = prefs.edit().putBoolean(SECURE, on).apply()
-    override fun setGrid(on: Boolean) = prefs.edit().putBoolean(GRID, on).apply()
     override fun setPartnerSpends(on: Boolean) = prefs.edit().putBoolean(PARTNER_SPENDS, on).apply()
     override fun setDetailedHome(on: Boolean) = prefs.edit().putBoolean(DETAILED_HOME, on).apply()
     override fun setWeekDay(day: Int) = prefs.edit().putInt(WEEK_DAY, day.coerceIn(1, 7)).apply()
@@ -89,7 +87,6 @@ class UiPrefs(context: Context) : PrefsStore {
         const val AUTO_BACKUP_ERROR = "auto_backup_error"
         const val LAST_SHOWN = "reminder_shown_"
         const val SECURE = "secure"
-        const val GRID = "paper_grid"
         const val PARTNER_SPENDS = "partner_spends"
         const val DETAILED_HOME = "detailed_home"
         const val WEEK_DAY = "week_review_day"

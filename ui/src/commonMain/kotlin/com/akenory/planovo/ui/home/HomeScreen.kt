@@ -3,6 +3,7 @@
 package com.akenory.planovo.ui.home
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,7 @@ import com.akenory.planovo.core.calc.Goals
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Home
 import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.PaymentDay
 import com.akenory.planovo.core.calc.UpcomingLine
 import com.akenory.planovo.core.calc.Zone
 import com.akenory.planovo.core.calc.zoneOf
@@ -119,7 +122,6 @@ fun HomeScreen(
     onAdjust: () -> Unit,
     onOpenOp: (Operation) -> Unit = {},
     onMarkOp: (Operation) -> Unit = {},
-    onOpenUnchecked: () -> Unit = {},
     forecast: Forecast? = null,
     chartRange: ChartRange = ChartRange.M6,
     onChartRange: (ChartRange) -> Unit = {},
@@ -132,8 +134,8 @@ fun HomeScreen(
     onUpdateLater: () -> Unit = {},
     /** «Подробный вид» (настройка): прежняя главная с графиком и всеми цифрами. */
     detailed: Boolean = false,
-    /** Недельный разбор (этап 15а). */
-    onOpenWeek: () -> Unit = onOpenUnchecked,
+    /** «Разбор» (этап 25): всё, что ждёт ответа. */
+    onOpenWeek: () -> Unit = {},
     /** Итоги месяца → экран итогов (доска «Итоги месяца»); null — карточки нет (уже посмотрели). */
     onOpenResults: (() -> Unit)? = {},
     /** Своё имя в семье — «Привет, Паша!»; null — просто «Привет!». */
@@ -168,21 +170,23 @@ fun HomeScreen(
                 FreeMoney(budget, home, onAdjust)
                 Stickies(budget, home, onOpenDate)
                 goals?.let { GoalNote(it, onOpenGoals) }
-                if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
+                WaitingNote(home, onAdjust, onOpenWeek)
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
                 forecast?.let { BalanceChartCard(it, chartRange, onChartRange, onOpenDate, Modifier.fillMaxWidth(), height = if (wide) 268.dp else 228.dp) }
             } else {
                 // «Графит»: одна главная сумма, под ней — короткие плитки; пояснения — по касанию, на своих экранах.
                 // Сверху — свой ранг и путь (04.12, Дмитрий): кто я, куда иду и сколько шагов до следующего.
                 path?.let { com.akenory.planovo.ui.path.RankCard(it, onOpenPath, onOpenRanks) }
-                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp, today = if (wide) null else { { TodayBlock(budget, home, onOpenOp, onMarkOp) } })
+                // После перерыва первым делом — «Начать с сегодня»: пока не сверились, суммы ниже неверны.
+                if (home.pause != null) WaitingNote(home, onAdjust, onOpenWeek)
+                MoneyCard(budget, home, onAdjust, onOpenDate, onOpenOp, today = if (wide) null else { { TodayBlock(budget, home, onOpenOp, onMarkOp, onOpenDate) } })
                 path?.task?.let { NextTaskTile(it, onOpenPath) }
                 leak?.let { LeakNote(it, onOpenAdvice) }
                 if (path == null) goals?.let { GoalNote(it, onOpenGoals) }
                 val results = home.results
                 if (results != null && onOpenResults != null) ResultsNote(results, onOpenResults)
                 if (bankWaiting > 0) BankNote(bankWaiting, onOpenImport)
-                if (home.unchecked.isNotEmpty()) WeekNote(home.unchecked.size, onOpenWeek)
+                if (home.pause == null) WaitingNote(home, onAdjust, onOpenWeek)
             }
         }
     }
@@ -193,7 +197,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // В простом виде на узком экране «Сегодня» — наверху, под суммой на день.
-            if (detailed || wide) TodayBlock(budget, home, onOpenOp, onMarkOp)
+            if (detailed || wide) TodayBlock(budget, home, onOpenOp, onMarkOp, onOpenDate)
             // Подробный вид — ещё крупные операции на неделю; в простом они в ленте.
             if (detailed) UpcomingBlock(budget, home, onOpenDate)
         }
@@ -364,9 +368,18 @@ private fun GoalNote(goals: Goals, onOpen: () -> Unit) {
     }
 }
 
-/** «Сегодня»: плитка — сколько записей и сколько ждёт отметки, ниже — сами операции с кружком «прошло». */
+/**
+ * «Сегодня»: плитка — сколько записей и сколько ждёт отметки, ниже — сами операции с кружком «прошло»; под ними —
+ * ближайшие платежи одной строкой (этап 25): «Завтра: ипотека, квартплата и ещё 12 на 86 044 ₽».
+ */
 @Composable
-private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit, onMarkOp: (Operation) -> Unit) {
+private fun TodayBlock(
+    budget: Budget,
+    home: Home,
+    onOpenOp: (Operation) -> Unit,
+    onMarkOp: (Operation) -> Unit,
+    onOpenDate: (LocalDate) -> Unit,
+) {
     val n = LocalNotebook.current
     val ops = home.todayOperations
     Sticky(Modifier.fillMaxWidth()) {
@@ -383,6 +396,39 @@ private fun TodayBlock(budget: Budget, home: Home, onOpenOp: (Operation) -> Unit
             if (waiting > 0) Caption("$waiting ${Words.plural(waiting, "ждёт", "ждут", "ждут")} отметки", LocalSemanticColors.current.warning)
             ops.forEach { op -> OperationRow(op, budget, dense = true, onClick = { onOpenOp(op) }, onMark = { onMarkOp(op) }) }
         }
+        home.next?.let { NextPayments(budget, it, home.today, onOpenDate) }
+    }
+}
+
+/** Ближайший день с платежами: когда, за что и сколько всего; касание — этот день в ленте. */
+@Composable
+private fun NextPayments(budget: Budget, next: PaymentDay, today: LocalDate, onOpenDate: (LocalDate) -> Unit) {
+    val n = LocalNotebook.current
+    val hide = LocalHideAmounts.current
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(n.highlight)
+            .clickable(role = Role.Button, onClickLabel = "открыть день в ленте") { onOpenDate(next.date) }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(Words.relativeDay(next.date, today).replaceFirstChar { it.uppercaseChar() })
+                }
+                append(": " + next.text(budget) { if (hide) "•••" else it.format() })
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = n.text,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(PlanovoIcons.Chevron, contentDescription = null, tint = n.pencil, modifier = Modifier.size(20.dp))
     }
 }
 

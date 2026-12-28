@@ -61,9 +61,9 @@ import kotlinx.datetime.LocalDate
 // Общие части «Пути» (этап 15б): кубики шагов, карточка ранга на главной, строка ранга в списке.
 
 /** «Шаг 4 из 17» словами для TalkBack: сколько кубиков закрыто и насколько заполнен текущий. */
-fun stepsSpoken(s: PathSteps): String {
+fun stepsSpoken(s: PathSteps, total: Int = s.total): String {
     val part = (s.partial * 100).toInt()
-    return "Пройдено ${s.done} ${Words.plural(s.done, "шаг", "шага", "шагов")} из ${s.total}" +
+    return "Пройдено ${s.done} ${Words.plural(s.done, "шаг", "шага", "шагов")} из $total" +
         if (s.done < s.total && part > 0) ", следующий — на $part процентов" else ""
 }
 
@@ -143,7 +143,7 @@ fun RankCard(
         path.levelUp != null -> "Новый ранг — откройте путь"
         path.paused -> "Рост на паузе"
         steps != null && next != null -> {
-            val left = (steps.total - steps.done).coerceAtLeast(1)
+            val left = (path.stepsTotal - steps.done).coerceAtLeast(1)
             "ещё $left ${Words.plural(left, "шаг", "шага", "шагов")} до «${Ranks.name(next)}»"
         }
         next != null -> "дальше — «${Ranks.name(next)}»"

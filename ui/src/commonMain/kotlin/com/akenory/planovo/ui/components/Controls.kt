@@ -1,6 +1,7 @@
 package com.akenory.planovo.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
@@ -115,7 +117,7 @@ fun InkButton(
         colors = colors,
         elevation = null,
         contentPadding = contentPadding,
-        content = content,
+        content = { ProvideTextStyle(centered) { content() } },
     )
 }
 
@@ -137,9 +139,12 @@ fun OutlineButton(
         colors = colors,
         border = null,
         contentPadding = contentPadding,
-        content = content,
+        content = { ProvideTextStyle(centered) { content() } },
     )
 }
+
+/** Надпись в две строки (крупный шрифт, длинная сумма) — по центру кнопки. */
+private val centered = TextStyle(textAlign = TextAlign.Center)
 
 /** Текстовая кнопка — слово цветом [colors] (по умолчанию — салатовым), без подчёркивания. */
 @Composable
@@ -209,7 +214,7 @@ fun RowScope.ChoiceWord(
 
 /**
  * Чип статьи или даты: «таблетка» серой плитки; выбранный — салатовый с тёмным текстом.
- * Касание — не меньше 48 × 48 dp. Параметры — как у FilterChip.
+ * Касание — не меньше 48 × 48 dp. Параметры — как у FilterChip. Чип, который сразу что-то делает, — [ActionChip].
  */
 @Composable
 fun NoteChip(
@@ -219,7 +224,46 @@ fun NoteChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
-) {
+) = Chip(
+    selected,
+    enabled,
+    modifier,
+    press = Modifier
+        .selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.Checkbox,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = androidx.compose.material3.ripple(),
+            onClick = onClick,
+        )
+        .selectedWords(selected),
+    leadingIcon,
+    label,
+)
+
+/**
+ * Чип-действие: «Не помню», «+ Карта», «Все…». С виду — как невыбранный [NoteChip], но это кнопка: TalkBack и VoiceOver
+ * не говорят про неё «флажок, не выбрано».
+ */
+@Composable
+fun ActionChip(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Composable () -> Unit) = Chip(
+    selected = false,
+    enabled,
+    modifier,
+    press = Modifier.clickable(
+        enabled = enabled,
+        role = Role.Button,
+        interactionSource = remember { MutableInteractionSource() },
+        indication = androidx.compose.material3.ripple(),
+        onClick = onClick,
+    ),
+    leadingIcon = null,
+    label,
+)
+
+@Composable
+private fun Chip(selected: Boolean, enabled: Boolean, modifier: Modifier, press: Modifier, leadingIcon: (@Composable () -> Unit)?, label: @Composable () -> Unit) {
     val n = LocalNotebook.current
     val shape = RoundedCornerShape(percent = 50)
     val content = when {
@@ -235,15 +279,7 @@ fun NoteChip(
             .heightIn(min = 36.dp)
             .clip(shape)
             .background(if (selected) n.accent else n.highlight)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.Checkbox,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick,
-            )
-            .selectedWords(selected)
+            .then(press)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

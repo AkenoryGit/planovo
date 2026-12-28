@@ -69,6 +69,7 @@ private fun WidgetModel.json(): JsonObject = buildJsonObject {
                 put("spoken", spoken(op.amount))
                 put("income", op.income)
                 put("done", op.done)
+                put("running", op.running)
             })
         }
     })

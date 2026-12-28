@@ -52,6 +52,8 @@ import com.akenory.planovo.core.calc.zoneOf
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.ui.components.Amount
+import com.akenory.planovo.ui.components.InkButton
+import com.akenory.planovo.ui.components.MoreLink
 import com.akenory.planovo.ui.components.LocalHideAmounts
 import com.akenory.planovo.ui.components.PenButton
 import com.akenory.planovo.ui.components.Sticky
@@ -145,10 +147,12 @@ private fun DailyHero(daily: DailyAllowance) {
         when {
             daily.overPlan -> Caption("план до дохода потрачен · $until", semantic.warning)
             daily.overToday -> Caption("сегодня больше на ${sum(-daily.todayLeft)} · $until", semantic.warning)
-            daily.short && lowDay != null -> Caption(
-                (if (daily.perDay == Money.ZERO) "впереди не хватает" else "меньше плана") + " — дотянуть до $lowDay · $until",
-                if (warn) semantic.warning else quiet,
-            )
+            // Ноль на день — не повод не показать, сколько на еду всё-таки заложено (этап 25).
+            daily.short && lowDay != null && daily.perDay == Money.ZERO -> {
+                Caption("По плану ${sum(daily.planDay)} в день", n.text)
+                Caption("впереди не хватает — дотянуть до $lowDay · $until", semantic.warning)
+            }
+            daily.short && lowDay != null -> Caption("меньше плана — дотянуть до $lowDay · $until", if (warn) semantic.warning else quiet)
             daily.spentToday > Money.ZERO -> Caption("потрачено ${sum(daily.spentToday)} из ${sum(daily.perDay)} · $until", quiet)
             else -> Caption(until, quiet)
         }
@@ -206,6 +210,16 @@ private fun MoneyStrip(budget: Budget, home: Home, onAdjust: () -> Unit, onOpenD
             val balance = home.balance
             if (balance != null) {
                 Amount(balance, MoneyText.big.copy(fontSize = 20.sp, lineHeight = 26.sp), color = zoneColor(budget.zoneOf(balance)), animate = true)
+                // Когда сверяли: давно — оранжевым, сумме уже нельзя верить (этап 25).
+                val check = home.lastCheck
+                Caption(
+                    when {
+                        !check.isAdjustment -> "ещё не сверяли"
+                        check.daysAgo <= 1 -> "сверено " + Words.relativeDay(check.date, home.today)
+                        else -> "сверено " + Words.dayMonth(check.date, withYear = check.date.year != home.today.year)
+                    },
+                    if (check.daysAgo > STALE_DAYS) LocalSemanticColors.current.warning else n.pencil,
+                )
             } else {
                 Text("с ${Words.date(budget.account.startDate)}", style = MaterialTheme.typography.titleSmall)
             }
@@ -304,10 +318,11 @@ internal fun NoticeTile(
 internal fun ResultsNote(results: MonthResults, onOpen: () -> Unit) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
-    NoticeTile(onClickLabel = "посмотреть итоги", onClick = onOpen, border = semantic.good) {
+    NoticeTile(onClickLabel = "посмотреть итоги", onClick = onOpen, border = if (results.unconfirmed) Color.Unspecified else semantic.good) {
         Column(Modifier.weight(1f)) {
             Text(results.title, style = MaterialTheme.typography.titleSmall, color = n.text, modifier = Modifier.semantics { heading() })
-            val paid = results.debtsPaid?.takeIf { it > Money.ZERO }
+            // Месяц почти без отметок — хвалить не за что: сначала разобрать.
+            val paid = results.debtsPaid?.takeIf { it > Money.ZERO && !results.unconfirmed }
             Caption(if (paid != null) "Долги меньше на ${sum(paid)}" else "Посмотреть итоги", if (paid != null) semantic.good else n.pencil)
         }
     }
@@ -336,13 +351,33 @@ internal fun BankNote(waiting: Int, onOpen: () -> Unit) {
     }
 }
 
-/** «Разобрать неделю · 3» — прошлый план без отметки; касание открывает недельный разбор. */
+/**
+ * Что ждёт ответа (этап 25). После перерыва — «Начать с сегодня»: одна сверка вместо разбора каждого дня; прошлое —
+ * отдельно, когда захочется. Без перерыва — одна строка в «Разбор»; ничего не ждёт — плитки нет.
+ */
 @Composable
-internal fun WeekNote(unchecked: Int, onOpen: () -> Unit) {
-    NoticeTile(onClickLabel = "разобрать неделю", onClick = onOpen) {
-        Text("Разобрать неделю · $unchecked", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+internal fun WaitingNote(home: Home, onAdjust: () -> Unit, onOpen: () -> Unit) {
+    val pause = home.pause
+    if (pause == null) {
+        val count = home.waiting.questions
+        if (count > 0) {
+            NoticeTile(onClickLabel = "открыть разбор", onClick = onOpen) {
+                Text("Разобрать прошедшее · $count", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            }
+        }
+        return
+    }
+    val n = LocalNotebook.current
+    Sticky(Modifier.fillMaxWidth(), border = n.accent) {
+        Text("Перерыв — ${Words.days(pause.days)}", style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
+        Caption("Сверьте карты — и суммы снова верны. Прошлое разберёте потом.", modifier = Modifier.padding(bottom = 10.dp))
+        InkButton(onClick = onAdjust, modifier = Modifier.fillMaxWidth()) { Text("Начать с сегодня") }
+        MoreLink("разобрать прошлое", onClick = onOpen)
     }
 }
+
+/** Через столько дней после сверки дата под «На картах» — оранжевая. */
+private const val STALE_DAYS = 14
 
 /**
  * «Ближайшая задача» (04.12, Дмитрий): что делать сейчас ради следующего ранга и сколько уже сделано — полосой.

@@ -87,7 +87,6 @@ interface AppModel {
     fun openHistory()
     fun moreHistory()
     fun setTheme(mode: ThemeMode)
-    fun setGrid(on: Boolean)
     fun setSecure(on: Boolean)
     fun setReminder(kind: ReminderKind, on: Boolean)
     fun setReminderTime(kind: ReminderKind, minutes: Int)

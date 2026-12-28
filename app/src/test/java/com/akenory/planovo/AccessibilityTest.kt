@@ -21,12 +21,23 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.UncheckedBudget
 import com.akenory.planovo.core.calc.dailyAllowance
+import com.akenory.planovo.core.calc.unchecked
+import com.akenory.planovo.core.calc.waiting
+import com.akenory.planovo.core.edit.editAll
+import com.akenory.planovo.core.edit.setStatus
+import com.akenory.planovo.core.model.OpStatus
+import com.akenory.planovo.ui.home.ReviewActions
+import com.akenory.planovo.ui.home.ReviewContent
 import com.akenory.planovo.core.calc.home
 import com.akenory.planovo.core.calc.monthSummary
 import com.akenory.planovo.core.calc.months
@@ -95,7 +106,7 @@ class AccessibilityTest {
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent {
-            PlanovoTheme(dark = false, grid = true) {
+            PlanovoTheme(dark = false) {
                 Surface(color = MaterialTheme.colorScheme.background) { content() }
             }
         }
@@ -116,9 +127,9 @@ class AccessibilityTest {
                 onOpenDate = {}, onAdjust = {}, forecast = forecast, chartRange = ChartRange.M6,
             )
         }
-        // Свободные деньги −171 593 ₽ — словами, а не цифрами.
+        // На картах −171 561 ₽ — словами, а не цифрами; сегодняшний автобус ещё не отмечен, его 32 ₽ пока на карте.
         assertTrue(
-            compose.onAllNodes(hasContentDescription("минус сто семьдесят одна тысяча пятьсот девяносто три", substring = true))
+            compose.onAllNodes(hasContentDescription("минус сто семьдесят одна тысяча пятьсот шестьдесят один", substring = true))
                 .fetchSemanticsNodes().isNotEmpty(),
         )
         assertTrue(compose.onAllNodes(isHeading()).fetchSemanticsNodes().isNotEmpty())
@@ -191,6 +202,17 @@ class AccessibilityTest {
         compose.onNodeWithText("Расход").assertIsSelected()
         compose.onNodeWithText("Доход").assertIsNotSelected()
         assertTrue(compose.onAllNodes(roleIs(Role.RadioButton)).fetchSemanticsNodes().size >= 2)
+    }
+
+    /** «Это по плану?» (этап 25): ответ — выбор с состоянием, по умолчанию — «да». */
+    @Test
+    fun quickAddAsksIfPaymentIsPlanned() {
+        var draft = QuickAddDraft(amount = "6480", categoryId = budget.categories.single { it.name == "Квартплата" }.id)
+        show { QuickAddContent(draft, forecast, onChange = { draft = it(draft) }, onSave = {}) }
+        compose.onNodeWithText("Да, по плану").assertIsSelected()
+        compose.onNodeWithText("Нет, отдельно").assertIsNotSelected()
+        compose.onNodeWithText("Нет, отдельно").performClick()
+        assertEquals(false, draft.planned)
     }
 
     @Test
@@ -324,27 +346,75 @@ class AccessibilityTest {
         assertTrue("$said / $expected", said.contains(expected))
     }
 
+    /** «Разбор» (этап 25): галочки у платежей, кнопка отмечает только видимые и не снятые, повседневное — по статьям. */
     @Test
-    fun weekHasOneButtonForAllAndCheckboxes() {
-        // 15 октября: неделя с неотмеченным планом (на 8.10 всё отмечено).
-        val f = Forecast(budget, today = LocalDate(2026, 10, 15))
-        show { com.akenory.planovo.ui.home.WeekContent(f, onMark = {}, onOpen = {}, onAllAsPlanned = {}, onAdjust = {}) }
-        assertTrue(compose.onAllNodes(hasText("Всё прошло как в плане", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodes(roleIs(Role.Checkbox), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodes(hasText("Как в плане") and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    fun reviewMarksOnlyTickedAndVisiblePayments() {
+        val f = Forecast(budget, today = LocalDate(2026, 10, 12))
+        val waiting = f.waiting()
+        assertTrue("в примере должно быть что разбирать", waiting.payments.isNotEmpty() && waiting.budgets.isNotEmpty())
+        var passed: List<Operation>? = null
+        var missed: List<Operation>? = null
+        var planned: UncheckedBudget? = null
+        show {
+            ScrollPage(wide = false, title = "Разбор", onBack = {}) {
+                ReviewContent(f, ReviewActions(passed = { passed = it }, missed = { missed = it }, asPlanned = { planned = it }))
+            }
+        }
+        assertTrue(compose.onAllNodes(hasText("Платежи") and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        val boxes = compose.onAllNodes(isToggleable(), useUnmergedTree = true)
+        val count = boxes.fetchSemanticsNodes().size
+        assertTrue("галочек нет", count > 0)
+        // Чип, который сразу что-то делает, — кнопка: «флажок, не выбрано» про «Не тратили» сбивает с толку.
+        assertTrue(compose.onAllNodes(hasText("Не тратили") and roleIs(Role.Button)).fetchSemanticsNodes().isNotEmpty())
+        // Снимаем первую: «прошло» — остальные видимые, «не было» — она.
+        boxes[0].performClick()
+        compose.onNode(hasText("Прош", substring = true) and hasClickAction()).performScrollTo().performClick()
+        assertEquals(count - 1, passed?.size)
+        compose.onNode(hasText("Не было: 1") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf(waiting.payments.first()), missed)
+        assertTrue(waiting.payments.first() !in passed!!)
+        compose.onAllNodes(hasText("Как в плане") and hasClickAction())[0].performScrollTo().performClick()
+        assertEquals(waiting.budgets.first(), planned)
+    }
+
+    /** После перерыва «Начать с сегодня» — первым заголовком страницы, рядом — выписка. */
+    @Test
+    fun reviewAfterBreakStartsWithToday() {
+        val f = Forecast(budget, today = LocalDate(2026, 11, 14))
+        var started = false
+        var loaded = false
+        show { ScrollPage(wide = false, title = "Разбор", onBack = {}) { ReviewContent(f, ReviewActions(adjust = { started = true }, statement = { loaded = true })) } }
+        assertTrue(compose.onAllNodes(hasText("Перерыв", substring = true) and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNode(hasText("Начать с сегодня") and hasClickAction()).performClick()
+        compose.onNode(hasText("Загрузить выписку") and hasClickAction()).performClick()
+        assertTrue(started && loaded)
     }
 
     @Test
     fun monthResultsTopIsSpokenAndIdeaIsHeading() {
-        val f = Forecast(budget, today = LocalDate(2026, 11, 2))
-        val r = f.monthResults(com.akenory.planovo.core.YearMonth(2026, 10), budget.goals(f.today))
-        show { Column { com.akenory.planovo.ui.home.MonthResultsContent(budget, r, onDone = {}, onOpenReport = {}) } }
+        val now = LocalDate(2026, 11, 2)
+        val b = budget.apply(budget.editAll(Forecast(budget, now).unchecked()) { setStatus(it, OpStatus.FACT) })
+        val r = Forecast(b, now).monthResults(com.akenory.planovo.core.YearMonth(2026, 10), b.goals(now))
+        show { Column { com.akenory.planovo.ui.home.MonthResultsContent(b, r, onDone = {}, onOpenReport = {}) } }
         assertTrue(compose.onAllNodes(hasText("Одна идея", substring = true) and isHeading(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         // Полосы «Куда ушло больше всего» — статья и сумма словами.
         val bars = compose.onAllNodes(SemanticsMatcher("полоса") { it.config.contains(SemanticsProperties.ProgressBarRangeInfo) }).fetchSemanticsNodes()
         assertTrue("полос нет", bars.isNotEmpty())
         assertTrue(bars.all { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.contains("рубл") == true })
         assertTrue(compose.onAllNodes(hasText("Отлично, дальше") and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** Месяц без отметок не хвалим: говорим, сколько не подтверждено, и ведём в «Разбор». */
+    @Test
+    fun unconfirmedMonthIsNotPraised() {
+        val f = Forecast(budget, today = LocalDate(2026, 11, 2))
+        val r = f.monthResults(com.akenory.planovo.core.YearMonth(2026, 10), budget.goals(f.today))
+        assertTrue("в примере октябрь не отмечен", r.unconfirmed)
+        var review = false
+        show { Column { com.akenory.planovo.ui.home.MonthResultsContent(budget, r, onDone = {}, onOpenReport = {}, onReview = { review = true }) } }
+        assertEquals(0, compose.onAllNodes(hasText("Отлично", substring = true)).fetchSemanticsNodes().size)
+        compose.onNode(hasText("Разобрать") and hasClickAction()).performClick()
+        assertTrue(review)
     }
 
     @Test
@@ -360,7 +430,7 @@ class AccessibilityTest {
 
     @Test
     fun statementImportIsSpokenAndAnswersAreButtons() {
-        var own: Int? = null
+        var own: List<Int>? = null
         val ui = ImportSamples.ui(budget)
         show {
             Column {

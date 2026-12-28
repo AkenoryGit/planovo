@@ -32,6 +32,7 @@ import com.akenory.planovo.ui.CrashDevice
 import com.akenory.planovo.ui.FileCrashStore
 import com.akenory.planovo.ui.UiPrefs
 import com.akenory.planovo.widget.Widgets
+import com.akenory.planovo.widget.markPassed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.system.exitProcess
 
 /**
@@ -161,6 +163,27 @@ class PlanovoApplication : Application(), AppEffects {
         Notifier.post(this, notice, (got.spends.first().oneOffId and 0xFFFFF).toInt())
     }
 
+    /**
+     * «Прошло» из уведомления: Planovo может быть закрыт, поэтому после правки сами делаем то, что обычно делает
+     * открытое приложение, — «Угроза», виджеты и отдать правку семье. [done] — записалось ли.
+     */
+    fun markPassed(refs: List<String>, done: (Boolean) -> Unit) {
+        scope.launch {
+            val saved = runCatching {
+                val budget = data.repository.load() ?: return@runCatching
+                val change = Forecast(budget, today()).markPassed(refs)
+                if (!change.isEmpty) data.repository.apply(change)
+            }.isSuccess
+            if (saved && !robolectric) {
+                runCatching { data.repository.load()?.let { checkThreat(Forecast(it, today())) } }
+                runCatching { Widgets.updateAll(this@PlanovoApplication) }
+                // Без ответа сервера уведомление не держим: не вышло сейчас — уйдёт при следующем открытии.
+                if (accountFile.exists()) runCatching { withTimeoutOrNull(SEND_MS) { family.syncNow() } }
+            }
+            done(saved)
+        }
+    }
+
     override fun onForecast(forecast: Forecast) {
         if (robolectric) return
         scope.launch {
@@ -181,4 +204,9 @@ class PlanovoApplication : Application(), AppEffects {
     }
 
     override suspend fun backupNow(): String? = AutoBackup.run(this)
+
+    private companion object {
+        /** Сколько ждать сервер семьи, пока Android держит закрытое приложение ради кнопки в уведомлении (всего — 10 с). */
+        const val SEND_MS = 6_000L
+    }
 }

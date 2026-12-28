@@ -1,7 +1,12 @@
 package com.akenory.planovo
 
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.edit.Change
+import com.akenory.planovo.core.edit.apply
 import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.Ids
+import com.akenory.planovo.core.model.OneOff
+import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.statement.ImportAnswer
 import com.akenory.planovo.core.statement.ImportGroup
 import com.akenory.planovo.core.statement.Reconcile
@@ -45,14 +50,27 @@ object ImportSamples {
             ),
         )
         val savings = statement("Накопительный", listOf(line(12, 2_000_000, "Пополнение со счёта карты")))
-        val review = Reconcile.review(budget, listOf(card, savings), day)
-        val fresh = review.group(ImportGroup.NEW)
         val byName = { name: String -> budget.categories.single { it.name == name }.id }
-        val answers = if (!answered) emptyMap() else buildMap {
-            fresh.getOrNull(0)?.let { put(it.id, ImportAnswer.Spend(byName("Обеды и перекусы"))) }
-            fresh.getOrNull(1)?.let { put(it.id, ImportAnswer.Spend(byName("Еда домой"))) }
-            fresh.getOrNull(2)?.let { put(it.id, ImportAnswer.Spend(byName("Автобус"))) }
+        // Магазин и автобус знакомы по сентябрьской выписке — статью спрашивать не нужно.
+        val taught = listOf("Покупка СУПЕРМАРКЕТ ЛЕНТОЧКА" to "Еда домой", "Покупка ГОРОДСКОЙ ТРАНСПОРТ 12 поездок" to "Автобус").associate { (text, name) ->
+            val id = Ids.next()
+            id to OneOff(id, LocalDate(2026, 9, 12), Money(100_000), byName(name), OpStatus.FACT, note = Reconcile.bankNote(text))
         }
+        val review = Reconcile.review(budget.apply(Change(oneOffs = taught)), listOf(card, savings), day)
+        val cafe = review.group(ImportGroup.NEW).first()
+        val answers = if (answered) mapOf(cafe.id to ImportAnswer.Spend(byName("Обеды и перекусы"))) else emptyMap()
         return ImportUi(names = listOf(card.name, savings.name), review = review, answers = answers)
+    }
+
+    /** После перерыва (этап 25): девять незнакомых мест, в некоторых платили по нескольку раз; ответов ещё нет. */
+    fun afterBreak(budget: Budget): ImportUi {
+        val places = listOf(
+            "АПТЕКА РОМАШКА" to 187_000L, "ПЕКАРНЯ БУЛОЧКА" to 42_000L, "ЗООТОВАРЫ ХВОСТИК" to 236_500L,
+            "ТАКСИ ГОРОД" to 61_300L, "КИНОТЕАТР ЛУЧ" to 128_000L, "СТРОЙМАТЕРИАЛЫ МАСТЕР" to 414_900L,
+            "ЦВЕТЫ НА УГЛУ" to 250_000L, "КНИЖНАЯ ПОЛКА" to 93_700L, "ХИМЧИСТКА БЛЕСК" to 156_000L,
+        )
+        val lines = places.flatMapIndexed { i, (name, kopecks) -> List(i % 3 + 1) { k -> line(2 + i + k * 4, -kopecks - k * 1_100L, "Покупка $name") } }
+        val review = Reconcile.review(budget, listOf(statement("Карта", lines)), day)
+        return ImportUi(names = listOf("Карта"), review = review)
     }
 }

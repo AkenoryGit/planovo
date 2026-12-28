@@ -56,10 +56,9 @@ import com.akenory.planovo.core.io.Updates
 import com.akenory.planovo.core.YearMonth
 import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.calc.Operation
-import com.akenory.planovo.core.edit.editAll
-import com.akenory.planovo.core.edit.setStatus
+import com.akenory.planovo.core.calc.frequentCategories
+import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.io.CsvExport
-import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.ui.components.BackHandler
 import com.akenory.planovo.ui.components.LocalHideAmounts
@@ -74,13 +73,13 @@ import com.akenory.planovo.ui.components.hand
 import com.akenory.planovo.ui.components.sheetText
 import com.akenory.planovo.ui.edit.OperationSheet
 import com.akenory.planovo.ui.edit.QuickAddSheet
-import com.akenory.planovo.ui.edit.UncheckedSheet
 import com.akenory.planovo.ui.edit.find
 import com.akenory.planovo.ui.feed.FeedScreen
 import com.akenory.planovo.ui.feed.rememberFeedNav
 import com.akenory.planovo.ui.home.HomeScreen
 import com.akenory.planovo.ui.home.MonthResultsContent
-import com.akenory.planovo.ui.home.WeekContent
+import com.akenory.planovo.ui.home.ReviewActions
+import com.akenory.planovo.ui.home.ReviewContent
 import com.akenory.planovo.ui.statement.ImportContent
 import com.akenory.planovo.ui.more.AdjustmentContent
 import com.akenory.planovo.ui.more.CategoriesContent
@@ -264,7 +263,6 @@ private fun MainScaffold(
     val myName = homePeople.me.firstNotNullOfOrNull { homePeople.names[it]?.trim()?.takeIf(String::isNotEmpty) }
     val quickAdd by editor.quickAdd.collectAsStateWithLifecycle()
     val card by editor.card.collectAsStateWithLifecycle()
-    val uncheckedOpen by editor.uncheckedOpen.collectAsStateWithLifecycle()
     val ruleDraft by editor.rule.collectAsStateWithLifecycle()
     val categoryDraft by editor.category.collectAsStateWithLifecycle()
     val purchaseDraft by editor.purchase.collectAsStateWithLifecycle()
@@ -368,15 +366,12 @@ private fun MainScaffold(
                 editor.openQuickAdd()
             }
             is OpenRequest.Feed -> openDate(r.date)
-            OpenRequest.Unchecked -> {
-                tab = Tab.TODAY
-                editor.openUnchecked()
-            }
             OpenRequest.Adjustment -> {
                 tab = Tab.TODAY
                 openAdjustment()
             }
-            OpenRequest.Week -> {
+            // «Не отмечено» — тоже «Разбор» (этап 25): отдельного списка больше нет.
+            OpenRequest.Week, OpenRequest.Unchecked -> {
                 tab = Tab.TODAY
                 openWeek()
             }
@@ -429,7 +424,6 @@ private fun MainScaffold(
                         onAdjust = openAdjustment,
                         onOpenOp = { editor.openCard(it) },
                         onMarkOp = markOp,
-                        onOpenUnchecked = { editor.openUnchecked() },
                         detailed = device.detailedHome,
                         onOpenWeek = openWeek,
                         onOpenResults = state.home.results?.takeIf { it.month.toString() != device.resultsSeen }?.let { openResults },
@@ -504,19 +498,23 @@ private fun MainScaffold(
                                     )
                                 }
                                 MorePage.ADJUSTMENT -> ScrollPage(wide, "Сверка с банком", onBack = moreBack, fullWidth = true) {
-                                    AdjustmentContent(state.forecast, adjustmentDraft, editor)
+                                    AdjustmentContent(state.forecast, adjustmentDraft, editor, onSaved = moreBack)
                                 }
-                                MorePage.WEEK -> ScrollPage(wide, "Неделя", onBack = moreBack, fullWidth = true) {
-                                    WeekContent(
+                                MorePage.WEEK -> ScrollPage(wide, "Разбор", onBack = moreBack) {
+                                    ReviewContent(
                                         state.forecast,
-                                        onMark = markOp,
-                                        onOpen = { editor.openCard(it) },
-                                        onAllAsPlanned = { ops ->
-                                            editor.apply("Отмечено как в плане: ${ops.size}", ops.minOfOrNull { it.date }) {
-                                                editAll(ops) { setStatus(it, OpStatus.FACT) }
-                                            }
-                                        },
-                                        onAdjust = { morePage = MorePage.ADJUSTMENT },
+                                        ReviewActions.of(
+                                            editor,
+                                            budget,
+                                            adjust = { morePage = MorePage.ADJUSTMENT },
+                                            // Пришли с главной — «Назад» из выписки тоже ведёт на главную.
+                                            statement = importModel?.let { statements ->
+                                                {
+                                                    statements.start()
+                                                    morePage = MorePage.IMPORT
+                                                }
+                                            },
+                                        ),
                                     )
                                 }
                                 MorePage.IMPORT -> {
@@ -530,8 +528,14 @@ private fun MainScaffold(
                                                 onPickFile = files.pickStatement,
                                                 onAnswer = importModel::answer,
                                                 onOwn = importModel::ownAccount,
-                                                onCommit = importModel::commit,
+                                                // Внесли — дальше «Разбор»: что выписка не закрыла, и сверка с банком.
+                                                onCommit = {
+                                                    importModel.commit()
+                                                    morePage = MorePage.WEEK
+                                                },
                                                 onDrop = importModel::close,
+                                                onCloseRest = importModel::setCloseRest,
+                                                frequent = remember(state.forecast) { state.forecast.frequentCategories(SectionKind.EXPENSE) },
                                             )
                                         }
                                     }
@@ -553,6 +557,7 @@ private fun MainScaffold(
                                                     morePage = MorePage.REPORTS
                                                     reportMonth = results.month.toString()
                                                 },
+                                                onReview = { morePage = MorePage.WEEK },
                                             )
                                         }
                                     }
@@ -594,7 +599,6 @@ private fun MainScaffold(
                                         editor = editor,
                                         actions = SettingsActions(
                                             setTheme = model::setTheme,
-                                            setGrid = model::setGrid,
                                             setSecure = model::setSecure,
                                             setReminder = model::setReminder,
                                             setReminderTime = model::setReminderTime,
@@ -726,23 +730,6 @@ private fun MainScaffold(
         } else {
             CategorySheet(draft, budget, editor)
         }
-    }
-    if (uncheckedOpen) {
-        UncheckedSheet(
-            ops = state.home.unchecked,
-            budget = budget,
-            today = state.today,
-            onMark = markOp,
-            onOpen = { editor.openCard(it) },
-            onAllDone = {
-                val ops = state.home.unchecked
-                editor.closeUnchecked()
-                editor.apply("Отмечено как в плане: ${ops.size}", ops.minOfOrNull { it.date }) {
-                    editAll(ops) { setStatus(it, OpStatus.FACT) }
-                }
-            },
-            onDismiss = editor::closeUnchecked,
-        )
     }
 }
 

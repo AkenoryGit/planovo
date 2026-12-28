@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.isUsedUp
+import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.calc.RulePreview
 import com.akenory.planovo.core.calc.preview
 import com.akenory.planovo.core.edit.Change
@@ -311,19 +313,21 @@ fun RuleEditor(draft: RuleDraft, forecast: Forecast, editor: Editor) {
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Сохранить") }
 
-            // Удалённые «только этот раз» и пропущенные в ленте не видны (решение 04.12) — вернуть их можно здесь.
+            // Удалённые «только этот раз», пропущенные и бюджеты, закрытые ответом «больше не тратили», в ленте не
+            // видны (решение 04.12) — вернуть их можно здесь.
             val removed = remember(forecast, draft.ruleId) {
                 val id = draft.ruleId
                 if (id == null) emptyList() else forecast.operations.filter {
                     it.source == com.akenory.planovo.core.calc.OperationSource.RULE && it.sourceId == id &&
-                        it.status == com.akenory.planovo.core.model.OpStatus.SKIPPED && it.date >= today.minus(60, kotlinx.datetime.DateTimeUnit.DAY)
+                        (it.status == com.akenory.planovo.core.model.OpStatus.SKIPPED || it.status == com.akenory.planovo.core.model.OpStatus.FACT && it.isUsedUp) &&
+                        it.date >= today.minus(60, kotlinx.datetime.DateTimeUnit.DAY)
                 }
             }
             if (removed.isNotEmpty()) {
-                Label("Удалённые разы")
+                Label("Убранные разы")
                 removed.forEach { op ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(Words.dayMonth(op.date, withYear = op.date.year != today.year), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(removedDay(op, today), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         OutlineButton(onClick = {
                             editor.apply("Вернули ${Words.short(op.date)}", op.date) { setStatus(op, com.akenory.planovo.core.model.OpStatus.PLAN) }
                         }) { Text("Вернуть") }
@@ -454,6 +458,12 @@ private fun ReserveRow(checked: Boolean, onChange: (Boolean) -> Unit) {
             }
         }
     }
+}
+
+/** День убранного раза; у бюджета на период — за какие дни он был. */
+private fun removedDay(op: Operation, today: LocalDate): String {
+    val e = op.envelope?.takeIf { it.from != it.to } ?: return Words.dayMonth(op.date, withYear = op.date.year != today.year)
+    return Words.period(e.from, e.to)
 }
 
 @Composable

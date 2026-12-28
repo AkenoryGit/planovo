@@ -57,6 +57,7 @@ import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.CategoryBadge
+import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.ui.components.OperationRow
 import com.akenory.planovo.ui.components.balanceColor
 import com.akenory.planovo.ui.components.moneyText
@@ -143,7 +144,7 @@ private fun LedgerHeader() {
 }
 
 /**
- * Строка ведомости: месяц от руки, три суммы столбиками; ниже карандашом — самый низкий остаток и корректировки.
+ * Строка ведомости: месяц от руки, три суммы столбиками; ниже карандашом — самый низкий остаток и «не разобрано».
  * Крупный шрифт: столбцам тесно — остаток на конец рядом с месяцем, «пришло · ушло» строкой ниже.
  */
 @Composable
@@ -155,7 +156,7 @@ private fun LedgerRow(m: MonthSummary, budget: Budget, large: Boolean, onClick: 
     val notes = buildList {
         if (large) add("пришло ${moneyText(m.income, showPlus = true)} · ушло ${moneyText(-m.expense)}")
         m.minBalance?.let { add("самый низкий ${moneyText(it.balance)}, ${Words.short(it.date)}") }
-        if (m.adjustments != Money.ZERO) add("сверки ${moneyText(m.adjustments, showPlus = true)}")
+        if (m.checks != Money.ZERO) add("${checksLabel(m.checks).replaceFirstChar { it.lowercaseChar() }} ${moneyText(if (m.checks.isNegative) -m.checks else m.checks)}")
     }
     Column(
         Modifier
@@ -210,9 +211,12 @@ private fun LedgerAmount(value: Money, color: Color, showPlus: Boolean = false, 
     )
 }
 
+/** Чем кончились сверки с банком: денег меньше, чем по записям, — «не разобрано» (этап 25), больше — нашлись. */
+private fun checksLabel(checks: Money): String = if (checks.isNegative) "Не разобрано" else "Нашлось при сверке"
+
 /**
- * Итоги месяца столбиком (ТЗ дизайна 7): пришло, ушло, двойная черта, итог; ниже — остаток на конец,
- * самый низкий и корректировки.
+ * Итоги месяца столбиком (ТЗ дизайна 7): пришло, ушло, «не разобрано» и подушка (если были), двойная черта, итог —
+ * столбик сходится; ниже — остаток на конец и самый низкий.
  */
 @Composable
 private fun MonthTotals(m: MonthSummary, budget: Budget) {
@@ -221,6 +225,8 @@ private fun MonthTotals(m: MonthSummary, budget: Budget) {
     Column {
         FigureLine("Пришло", m.income, semantic.good, showPlus = true)
         FigureLine("Ушло", -m.expense, n.text)
+        if (m.checks != Money.ZERO) FigureLine(checksLabel(m.checks), m.checks, n.pencil, showPlus = true)
+        if (m.cushion != Money.ZERO) FigureLine(if (m.cushion.isNegative) "В подушку" else "Из подушки", m.cushion, n.pencil, showPlus = true)
         TotalRow("Итог", Modifier.padding(top = 4.dp), double = true, labelStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) {
             Amount(m.net, MoneyText.list.copy(fontWeight = FontWeight.Bold), color = if (m.net.isNegative) n.text else semantic.good, showPlus = true)
         }
@@ -233,7 +239,6 @@ private fun MonthTotals(m: MonthSummary, budget: Budget) {
                 low?.let { balanceColor(budget, it.balance) } ?: n.text,
             )
         }
-        if (m.adjustments != Money.ZERO) FigureLine("Сверки с банком", m.adjustments, n.pencil, showPlus = true)
     }
 }
 
@@ -298,10 +303,18 @@ fun MonthReportContent(
         report.sections.forEach { s -> SectionTable(budget, report, s) { opened = it } }
     }
 
-    if (report.adjustments.isNotEmpty()) {
+    val checks = report.adjustments.filter { it.source == OperationSource.ADJUSTMENT }
+    if (checks.isNotEmpty()) {
         Column {
             SectionTitle("Сверки с банком")
-            report.adjustments.forEach { op ->
+            if (report.summary.checks.isNegative) {
+                Text(
+                    "Минус — ушло сверх записей. На что, подскажет выписка.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = n.pencil,
+                )
+            }
+            checks.forEach { op ->
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Words.dayMonth(op.date), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Amount(op.effect, MoneyText.list, showPlus = true, color = n.pencil)

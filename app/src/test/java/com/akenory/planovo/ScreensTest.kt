@@ -68,7 +68,6 @@ import com.akenory.planovo.ui.edit.OpRef
 import com.akenory.planovo.ui.edit.OperationCardContent
 import com.akenory.planovo.ui.edit.QuickAddContent
 import com.akenory.planovo.ui.edit.QuickAddDraft
-import com.akenory.planovo.ui.edit.UncheckedContent
 import com.akenory.planovo.ui.edit.CategoryDraft
 import com.akenory.planovo.ui.more.CategoriesContent
 import com.akenory.planovo.ui.more.CategoryEditorContent
@@ -106,7 +105,14 @@ import com.akenory.planovo.core.model.stats
 import com.akenory.planovo.core.calc.monthResults
 import com.akenory.planovo.ui.feed.FeedSearch
 import com.akenory.planovo.ui.home.MonthResultsContent
-import com.akenory.planovo.ui.home.WeekContent
+import com.akenory.planovo.ui.home.ReviewActions
+import com.akenory.planovo.ui.home.ReviewContent
+import com.akenory.planovo.ui.more.CardInput
+import com.akenory.planovo.core.calc.CardSum
+import com.akenory.planovo.core.calc.CheckNote
+import com.akenory.planovo.core.calc.frequentCategories
+import com.akenory.planovo.core.edit.checkNow
+import com.akenory.planovo.core.edit.editAll
 import com.akenory.planovo.ui.components.paper
 import com.akenory.planovo.ui.components.rememberStillPaper
 import com.akenory.planovo.core.edit.setStatus
@@ -153,20 +159,19 @@ class ScreensTest {
         return f.operations.first { it.categoryId == id && it.date == LocalDate.parse(date) }
     }
 
-    /** [fontScale] — размер шрифта в настройках телефона (2f — 200 %); [grid] — «Клетка на фоне». */
+    /** [fontScale] — размер шрифта в настройках телефона (2f — 200 %). */
     private fun shot(
         name: String,
         dark: Boolean = false,
         hide: Boolean = false,
         fontScale: Float = 1f,
-        grid: Boolean = true,
         content: @Composable () -> Unit,
     ) {
         compose.setContent {
             val density = Density(LocalDensity.current.density, fontScale)
             // Шрифт телефона — снаружи темы: от него зависят рукописные стили (растут не больше 130 %).
             CompositionLocalProvider(LocalDensity provides density) {
-                PlanovoTheme(dark = dark, grid = grid) {
+                PlanovoTheme(dark = dark) {
                     CompositionLocalProvider(LocalHideAmounts provides hide) {
                         Surface(color = MaterialTheme.colorScheme.background) { content() }
                     }
@@ -262,6 +267,23 @@ class ScreensTest {
         }
     }
 
+    /** Платёж есть в плане на завтра (этап 25): «+» спрашивает, он ли это, и берёт сумму по факту. */
+    @Composable
+    private fun PlannedPayment() = Sheet {
+        QuickAddContent(
+            draft = QuickAddDraft(amount = "6480", categoryId = cat("Квартплата")),
+            forecast = forecast, onChange = {}, onSave = {}, onStatement = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h880dp-xxhdpi")
+    fun quickAddPlanned() = shot("10b-quick-add-planned") { PlannedPayment() }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1400dp-xxhdpi")
+    fun quickAddPlannedFont200() = shot("10c-font200-quick-add-planned", fontScale = 2f) { PlannedPayment() }
+
     @Test
     @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
     fun cardRule() = shot("11-card-rule") {
@@ -280,15 +302,13 @@ class ScreensTest {
         }
     }
 
+    /** «Разбор» (этап 25): три дня без отметок — платежи списком с галочками, повседневное — плитка на статью. */
     @Test
-    @Config(qualifiers = "w400dp-h1300dp-xxhdpi")
-    fun unchecked() = shot("13-unchecked") {
-        Sheet {
-            // Четыре дня без отметок: 09–11.10 считаются по плану и ждут подтверждения.
-            val later = Forecast(budget, today = LocalDate(2026, 10, 12))
-            UncheckedContent(later.unchecked(), budget, later.today, onMark = {}, onOpen = {}, onAllDone = {})
-        }
-    }
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun review() = shot("13-review") { Page { Review(LocalDate(2026, 10, 12)) } }
+
+    @Composable
+    private fun Review(day: LocalDate, b: Budget = budget) = ReviewContent(Forecast(b, today = day), ReviewActions(statement = {}))
 
     @Test
     @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
@@ -375,12 +395,29 @@ class ScreensTest {
         }
     }
 
+    /** Сверка «сейчас» (этап 25): две карты и кредитка, один сегодняшний платёж уже прошёл. */
     @Test
     @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
-    fun adjustment() = shot("23-adjustment") {
-        WidePage {
-            AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 8), negative = true, amount = "172 450"), editor)
-        }
+    fun adjustment() = shot("23-adjustment") { WidePage { AdjustmentContent(stage6Forecast, cardsDraft, editor) } }
+
+    private val cardsDraft = AdjustmentDraft(
+        LocalDate(2026, 10, 8),
+        cards = listOf(
+            CardInput("Карта Паши", "12 340"),
+            CardInput("Карта Ани", "4 810,50"),
+            CardInput("Кредитка", "110 400", limit = "300 000"),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w400dp-h3200dp-xxhdpi")
+    fun adjustmentCardsFont200() = shot("23b-font200-adjustment", fontScale = 2f) { WidePage { AdjustmentContent(stage6Forecast, cardsDraft, editor) } }
+
+    /** Сверка на конец другого дня — одной суммой, как раньше. */
+    @Test
+    @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
+    fun adjustmentPast() = shot("23c-adjustment-past") {
+        WidePage { AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 7), negative = true, amount = "172 450"), editor) }
     }
 
     @Test
@@ -556,7 +593,7 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h2000dp-xxhdpi")
     fun adjustmentDark() = shot("43-dark-adjustment", dark = true) {
-        WidePage { AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 8), negative = true, amount = "172 450"), editor) }
+        WidePage { AdjustmentContent(stage6Forecast, cardsDraft, editor) }
     }
 
     @Test
@@ -664,7 +701,7 @@ class ScreensTest {
                 left = { ScrollPage(wide = true, title = "Ещё") { More(selected = com.akenory.planovo.ui.MorePage.ADJUSTMENT) } },
                 right = {
                     ScrollPage(wide = true, title = "Сверка с банком", onBack = {}, fullWidth = true) {
-                        AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 8), negative = true, amount = "172 450"), editor)
+                        AdjustmentContent(stage6Forecast, cardsDraft, editor)
                     }
                 },
             )
@@ -717,11 +754,6 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h1900dp-xxhdpi")
     fun samplesFont200() = shot("53-samples-font200", fontScale = 2f) { NotebookSamples() }
-
-    /** «Клетка на фоне» выключена: чистая бумага, поля остаются. */
-    @Test
-    @Config(qualifiers = "w400dp-h1400dp-xxhdpi")
-    fun homeNoGrid() = shot("54-home-no-grid", grid = false) { Home(wide = false) }
 
     /** Лента прокручена: клетка уехала вместе со строками, под закреплённой шапкой месяца она продолжается. */
     @Test
@@ -880,8 +912,8 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "w400dp-h3600dp-xxhdpi")
-    fun adjustmentFont200() = shot("72-font200-adjustment", fontScale = 2f) {
-        WidePage { AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 8), negative = true, amount = "172 450"), editor) }
+    fun adjustmentPastFont200() = shot("72-font200-adjustment-past", fontScale = 2f) {
+        WidePage { AdjustmentContent(stage6Forecast, AdjustmentDraft(LocalDate(2026, 10, 7), negative = true, amount = "172 450"), editor) }
     }
 
     /** Развёрнутый Fold: оглавление «Ещё» слева, открытые «Отчёты» справа. */
@@ -1317,34 +1349,86 @@ class ScreensTest {
         )
     }
 
+    /**
+     * Октябрь, где почти всё отмечено «прошло», а сверка 25.10 показала, что денег на 4 200 меньше записанного:
+     * «не разобрано» — отдельной строкой.
+     */
+    private val confirmed: Budget by lazy {
+        val b = budget.apply(budget.editAll(resultsDay.unchecked()) { setStatus(it, OpStatus.FACT) })
+        val f = Forecast(b, resultsDay.today)
+        val day = LocalDate(2026, 10, 25)
+        b.apply(f.adjust(day, requireNotNull(f.balanceOn(day)) - Money.rub(4_200)))
+    }
+
     @Composable
-    private fun Results() = MonthResultsContent(
-        budget,
-        resultsDay.monthResults(YearMonth(2026, 10), budget.goals(resultsDay.today)),
+    private fun Results(b: Budget = confirmed) = MonthResultsContent(
+        b,
+        Forecast(b, resultsDay.today).monthResults(YearMonth(2026, 10), b.goals(resultsDay.today)),
         onDone = {},
         onOpenReport = {},
     )
 
+    /** Месяц без отметок (этап 25): не похвала, а сколько не подтверждено и «Разобрать». */
     @Test
+    @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
+    fun monthResultsUnconfirmed() = shot("113d-month-results-unconfirmed") { Page { Results(budget) } }
+
+    @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
+    fun monthResultsUnconfirmedFont200() = shot("113e-font200-month-results-unconfirmed", fontScale = 2f) { Page { Results(budget) } }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
     fun monthResults() = shot("113-month-results") { Page { Results() } }
 
     @Test
+    @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
     fun monthResultsDark() = shot("113b-dark-month-results", dark = true) { Page { Results() } }
 
     @Test
+    @Config(qualifiers = "w400dp-h3000dp-xxhdpi")
     fun monthResultsFont200() = shot("113c-font200-month-results", fontScale = 2f) { Page { Results() } }
 
-    @Composable
-    private fun Week() = WeekContent(Forecast(budget, today = LocalDate(2026, 10, 15)), onMark = {}, onOpen = {}, onAllAsPlanned = {}, onAdjust = {})
+    /** Больше месяца без записей (этап 25): сверху — «Начать с сегодня», повседневное — плитка на статью. */
+    private val afterBreak = LocalDate(2026, 11, 14)
 
     @Test
-    fun week() = shot("114-week") { WidePage { Week() } }
+    @Config(qualifiers = "w400dp-h2800dp-xxhdpi")
+    fun reviewBreak() = shot("114-review-break") { Page { Review(afterBreak) } }
 
     @Test
-    fun weekDark() = shot("114b-dark-week", dark = true) { WidePage { Week() } }
+    @Config(qualifiers = "w400dp-h2800dp-xxhdpi")
+    fun reviewBreakDark() = shot("114b-dark-review-break", dark = true) { Page { Review(afterBreak) } }
 
     @Test
-    fun weekFont200() = shot("114c-font200-week", fontScale = 2f) { WidePage { Week() } }
+    @Config(qualifiers = "w400dp-h5600dp-xxhdpi")
+    fun reviewBreakFont200() = shot("114c-font200-review-break", fontScale = 2f) { Page { Review(afterBreak) } }
+
+    /** «Начали с сегодня»: сверка есть, прошлое — «не проверено» и ничего не требует. */
+    private val restarted: Budget by lazy {
+        val f = Forecast(budget, afterBreak)
+        budget.apply(f.checkNow(CheckNote(afterBreak, Money.rub(18_400), listOf(CardSum("Карта Паши", Money.rub(18_400))))))
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h1600dp-xxhdpi")
+    fun reviewAfterCheck() = shot("114d-review-after-check") { Page { Review(afterBreak, restarted) } }
+
+    @Test
+    fun homeAfterCheck() = shot("112b-home-after-check") {
+        val f = Forecast(restarted, today = afterBreak)
+        HomeScreen(
+            budget = restarted, home = f.home(goals = restarted.goals(f.today)), wide = false, hideAmounts = false,
+            onToggleHide = {}, onOpenDate = {}, onAdjust = {}, forecast = f,
+        )
+    }
+
+    /** Отчёт месяца с «не разобрано»: столбик сходится. */
+    @Test
+    @Config(qualifiers = "w400dp-h4200dp-xxhdpi")
+    fun reportUnexplained() = shot("24b-report-unexplained") {
+        Page { MonthReportContent(Forecast(confirmed, resultsDay.today), YearMonth(2026, 10), wide = false, onOpenRule = {}) }
+    }
 
     @Test
     fun feedSearch() = shot("115-feed-search") {
@@ -1355,7 +1439,10 @@ class ScreensTest {
 
     @Composable
     private fun Import(ui: com.akenory.planovo.ui.statement.ImportUi = ImportSamples.ui(budget)) =
-        com.akenory.planovo.ui.statement.ImportContent(ui, budget, onPickFile = {}, onAnswer = { _, _ -> }, onOwn = {}, onCommit = {}, onDrop = {})
+        com.akenory.planovo.ui.statement.ImportContent(
+            ui, budget, onPickFile = {}, onAnswer = { _, _ -> }, onOwn = {}, onCommit = {}, onDrop = {},
+            frequent = Forecast(budget, today = ImportSamples.day).frequentCategories(SectionKind.EXPENSE),
+        )
 
     @Test
     @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
@@ -1366,8 +1453,13 @@ class ScreensTest {
     fun statementImportDark() = shot("123b-dark-import", dark = true) { Page { Import() } }
 
     @Test
-    @Config(qualifiers = "w400dp-h5200dp-xxhdpi")
+    @Config(qualifiers = "w400dp-h3600dp-xxhdpi")
     fun statementImportFont200() = shot("123c-font200-import", fontScale = 2f) { Page { Import() } }
+
+    /** Полторы дюжины незнакомых мест после перерыва: пять вопросов сразу, остальные — одним «не помню». */
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xxhdpi")
+    fun statementImportBreak() = shot("123e-import-break") { Page { Import(ImportSamples.afterBreak(budget)) } }
 
     @Test
     fun statementImportEmpty() = shot("123d-import-empty") { Page { Import(com.akenory.planovo.ui.statement.ImportUi()) } }

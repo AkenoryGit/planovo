@@ -1,0 +1,39 @@
+# Виджет iPhone: собирается ли его Swift — без подписи, Kotlin и TestFlight, пара минут на Mac GitHub.
+# «Сборка» компилирует под iPhone только Kotlin, а workflow «iPhone» собирает всё лишь при выпуске: ошибка в Swift
+# всплыла бы, когда Android уже вышел, и телефоны семьи остались бы на разных версиях.
+name: Виджет iPhone
+
+on:
+  push:
+    branches: [main, 'ccr-*']
+    paths:
+      - 'iosApp/**'
+      - '.github/workflows/ios-widget.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-widget-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  widget:
+    name: Сборка виджета
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборка виджета
+        shell: bash
+        run: |
+          if xcodebuild -project iosApp/iosApp.xcodeproj -target PlanovoWidget -configuration Debug \
+              -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build > widget.log 2>&1; then
+            echo "::notice title=Виджет iPhone::собрался"
+          else
+            grep -E "error:" widget.log | sort -u | head -10 | sed 's/^/::error title=Виджет iPhone::/' || true
+            tail -30 widget.log
+            exit 1
+          fi

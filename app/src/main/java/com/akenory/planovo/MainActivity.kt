@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            PlanovoTheme(dark = dark, grid = device.grid) {
+            PlanovoTheme(dark = dark) {
                 PlanovoApp(vm)
             }
         }

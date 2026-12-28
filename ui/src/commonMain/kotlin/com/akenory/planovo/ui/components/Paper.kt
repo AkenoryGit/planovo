@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.ui.theme.LocalNotebook
-import com.akenory.planovo.ui.theme.LocalPaperGrid
 import com.akenory.planovo.ui.theme.NotebookColors
 import androidx.compose.ui.composed
 
@@ -84,21 +83,19 @@ fun rememberStillPaper(): PaperState = remember { PaperState { 0f } }
 val LocalPaper = compositionLocalOf<PaperState?> { null }
 
 /**
- * Фон листа: бумага, клетка 24 dp (если включена настройкой) и красная линия полей.
- * Ставится на сам прокручиваемый контейнер (до `verticalScroll`, на `LazyColumn`): лист — во всю
- * высоту экрана, а клетка сдвигается на прокрутку [state]. TalkBack фон не видит.
+ * Фон листа. Ставится на сам прокручиваемый контейнер (до `verticalScroll`, на `LazyColumn`): лист — во всю
+ * высоту экрана. TalkBack фон не видит.
  */
 @Composable
 fun Modifier.paper(state: PaperState, margin: Boolean = true): Modifier {
     val colors = LocalNotebook.current
-    val grid = LocalPaperGrid.current
     val right = LocalMarginRight.current
     return this
         .onGloballyPositioned {
             state.origin = it.positionInWindow()
             state.width = it.size.width.toFloat()
         }
-        .drawBehind { drawPaper(colors, grid, dy = state.scroll(), dx = 0f, margin = margin, marginRight = right, sheetWidth = size.width) }
+        .drawBehind { drawPaper(colors, dy = state.scroll(), dx = 0f, margin = margin, marginRight = right, sheetWidth = size.width) }
 }
 
 /**
@@ -108,7 +105,6 @@ fun Modifier.paper(state: PaperState, margin: Boolean = true): Modifier {
 @Composable
 fun Modifier.paperPatch(margin: Boolean = true): Modifier {
     val colors = LocalNotebook.current
-    val grid = LocalPaperGrid.current
     val sheet = LocalPaper.current ?: return drawBehind { drawRect(colors.paper) }
     val right = LocalMarginRight.current
     val at = remember { PatchPosition() }
@@ -116,7 +112,7 @@ fun Modifier.paperPatch(margin: Boolean = true): Modifier {
         .onGloballyPositioned { at.value = it.positionInWindow() }
         .drawBehind {
             val rel = at.value - sheet.origin
-            drawPaper(colors, grid, dy = sheet.scroll() + rel.y, dx = rel.x, margin = margin, marginRight = right, sheetWidth = sheet.width)
+            drawPaper(colors, dy = sheet.scroll() + rel.y, dx = rel.x, margin = margin, marginRight = right, sheetWidth = sheet.width)
         }
 }
 
@@ -166,7 +162,6 @@ fun Modifier.sheetText(): Modifier = composed {
 @Suppress("UNUSED_PARAMETER")
 internal fun DrawScope.drawPaper(
     colors: NotebookColors,
-    grid: Boolean,
     dy: Float,
     dx: Float,
     margin: Boolean,

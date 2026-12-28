@@ -26,7 +26,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Разбор выписки на экране (этап 16.4): прочитанные выписки, сверка и ответы человека. [review] — null, пока
- * ни одна выписка не прочиталась; [error] — последняя выписка не понята (по-русски); [reading] — читаем файл.
+ * ни одна выписка не прочиталась; [error] — последняя выписка не понята (по-русски); [reading] — читаем файл;
+ * [closeRest] — остальное в бюджетах закрытых выпиской дней не потратили; [saving] — вносим.
  */
 data class ImportUi(
     val names: List<String> = emptyList(),
@@ -34,14 +35,16 @@ data class ImportUi(
     val answers: Map<Int, ImportAnswer> = emptyMap(),
     val error: String? = null,
     val reading: Boolean = false,
+    val closeRest: Boolean = true,
+    val saving: Boolean = false,
 ) {
-    /** «N трат из банка ждут вас» — новые траты и вопросы, пока разбор не внесли. */
-    val waiting: Int get() = review?.let { it.newCount + it.questionCount } ?: 0
+    /** «N трат из банка ждут вас» — что ещё не внесли и о чём не ответили. */
+    val waiting: Int by lazy { if (saving) 0 else review?.waiting(answers) ?: 0 }
 }
 
 /**
  * Модель разбора выписок: файлы приходят из «Поделиться», «Открыть в», «+» → «Выписка» и «Ещё» → «Данные»;
- * разбор живёт, пока его не внесли или не убрали («Назад» его не теряет — на главной «ждут вас»).
+ * разбор живёт, пока на всё не ответили или его не убрали («Назад» его не теряет — на главной «ждут вас»).
  * Внесение — одна правка через [Editor] (с «Отменить»), в журнал семьи.
  */
 class StatementImport(
@@ -56,14 +59,14 @@ class StatementImport(
     private val save: (String?) -> Unit = {},
 ) {
     private val mutex = Mutex()
-    private val statements = ArrayList<Statement>()
+    private var statements: List<Statement> = emptyList()
     private val _state = MutableStateFlow<ImportUi?>(null)
 
     init {
         // Разбор пережил выгрузку приложения из памяти: выписки и ответы — на месте, «ждут вас» — на главной.
         saved?.let(ImportDraft::decode)?.let { (list, answers) ->
             if (list.isNotEmpty()) {
-                statements += list
+                statements = list
                 _state.value = ImportUi(answers = answers, reading = true)
                 scope.launch { mutex.withLock { recount(null) } }
             }
@@ -73,7 +76,7 @@ class StatementImport(
     /** Состояние разбора изменилось — сохранить (выписки и ответы). */
     private fun persist() {
         val answers = _state.value?.answers.orEmpty()
-        save(if (statements.isEmpty()) null else ImportDraft.encode(statements.toList(), answers))
+        save(if (statements.isEmpty()) null else ImportDraft.encode(statements, answers))
     }
 
     /** Пересчитать разбор, когда данные бюджета готовы (после запуска сохранённый разбор ждёт их). */
@@ -90,9 +93,13 @@ class StatementImport(
     /** Растёт, когда пришёл файл, — оболочка открывает экран разбора. */
     val openRequests: StateFlow<Int> = _open.asStateFlow()
 
-    /** Пустой разбор — экран с кнопкой «Выбрать файл». */
+    /**
+     * Открыли экран: разбора нет — пустой, с кнопкой «Выбрать файл»; есть — сверяем заново, за это время часть строк
+     * могли отметить руками или внести со второго телефона.
+     */
     fun start() {
         if (_state.value == null) _state.value = ImportUi()
+        else scope.launch { mutex.withLock { if (statements.isNotEmpty()) recount(_state.value?.error) } }
     }
 
     /** Пришёл файл выписки [name] с содержимым [bytes]. */
@@ -102,8 +109,7 @@ class StatementImport(
         scope.launch {
             mutex.withLock {
                 val error = try {
-                    val st = withContext(Dispatchers.Default) { StatementParser.parse(name, bytes) }
-                    if (statements.none { it.name == st.name && it.lines == st.lines }) statements += st
+                    put(withContext(Dispatchers.Default) { StatementParser.parse(name, bytes) })
                     null
                 } catch (e: CancellationException) {
                     throw e
@@ -125,13 +131,17 @@ class StatementImport(
         if (lines.isEmpty()) return
         scope.launch {
             mutex.withLock {
-                val old = statements.firstOrNull { it.name == BankNotice.NAME }
-                if (old != null) statements.remove(old)
-                statements += BankNotice.statement(old?.lines.orEmpty() + lines)
-                if (_state.value == null) _state.value = ImportUi()
+                put(BankNotice.statement(lines))
                 recount(_state.value?.error)
             }
         }
+    }
+
+    /** Добавить выписку: ответы остаются у своих строк. */
+    private fun put(vararg more: Statement) {
+        val all = ImportDraft.added(statements, more.toList())
+        _state.update { (it ?: ImportUi()).let { s -> s.copy(answers = ImportDraft.moved(s.answers, statements, all)) } }
+        statements = all
     }
 
     /** Платформа не смогла прочитать файл. */
@@ -140,53 +150,91 @@ class StatementImport(
         _open.update { it + 1 }
     }
 
-    fun answer(id: Int, answer: ImportAnswer?) {
-        _state.update { s -> s?.copy(answers = if (answer == null) s.answers - id else s.answers + (id to answer)) }
+    /** Ответ на вопрос — сразу про все строки места; null — спросить снова. */
+    fun answer(ids: List<Int>, answer: ImportAnswer?) {
+        _state.update { s ->
+            if (s == null || s.saving) s
+            else s.copy(answers = if (answer == null) s.answers - ids.toSet() else s.answers + ids.associateWith { answer })
+        }
         persist()
     }
 
+    /** «Остальное из бюджетов не потратили» — снять, если тратили наличными. */
+    fun setCloseRest(close: Boolean) = _state.update { it?.copy(closeRest = close) }
+
     /** «Мой счёт»: перевод не трата, и этот телефон запомнит его для следующих выписок. */
-    fun ownAccount(id: Int) {
-        val key = _state.value?.review?.items?.firstOrNull { it.id == id }?.key ?: return
-        if (key.isNotEmpty()) setOwnAccounts(ownAccounts() + key)
-        _state.update { s -> s?.copy(answers = s.answers + (id to ImportAnswer.Skip)) }
+    fun ownAccount(ids: List<Int>) {
+        val keys = _state.value?.review?.items.orEmpty().filter { it.id in ids && it.key.isNotEmpty() }.map { it.key }
+        if (keys.isNotEmpty()) setOwnAccounts(ownAccounts() + keys)
+        answer(ids, ImportAnswer.Skip)
         scope.launch { mutex.withLock { recount(_state.value?.error) } }
     }
 
-    /** «Внести N трат и отметить M» — одной правкой; разбор закрывается. */
+    /**
+     * «Внести N трат и отметить M» — одной правкой. Сверяем ещё раз по свежим данным: пока отвечали, ту же выписку мог
+     * внести второй телефон. Вопросы без ответа остаются в разборе и ждут на главной; ответили на всё — он закрывается.
+     */
     fun commit() {
-        val s = _state.value ?: return
-        val review = s.review ?: return
-        val n = review.toEnter(s.answers).size
-        val label = when {
-            n > 0 && review.planCount > 0 -> "Внесено ${ImportReview.spends(n)}, отмечено ${review.planCount}"
-            n > 0 -> "Внесено ${ImportReview.spends(n)}"
-            else -> "Отмечено ${review.planCount}"
+        val ui = _state.value ?: return
+        val review = ui.review ?: return
+        val day = today() ?: return
+        if (ui.saving) return
+        _state.value = ui.copy(saving = true)
+        scope.launch {
+            mutex.withLock {
+                val list = statements
+                val own = ownAccounts()
+                var after = ui.answers
+                val done = editor.save(review.savedText(ui.answers), null, onUndo = { returned(list, ui.answers) }) {
+                    withContext(Dispatchers.Default) {
+                        val fresh = Reconcile.review(this@save, list, day, own)
+                        after = fresh.afterSaving(ui.answers)
+                        Reconcile.change(this@save, fresh, ui.answers, ui.closeRest)
+                    }
+                }
+                // Не записалось — разбор с ответами остаётся как был. Пока вносили, его могли убрать.
+                if (_state.value == null) return@withLock
+                _state.update { it?.copy(saving = false, answers = if (done) after else ui.answers) }
+                persist()
+                if (done) recount(ui.error)
+                if (done && _state.value?.waiting == 0) close()
+            }
         }
-        editor.apply(label, null) { Reconcile.change(this, review, s.answers) }
-        close()
+    }
+
+    /** Внесённое отменили — строки снова ждут, с прежними ответами. */
+    private fun returned(list: List<Statement>, answers: Map<Int, ImportAnswer>) {
+        scope.launch {
+            mutex.withLock {
+                val (all, before) = ImportDraft.returned(list, answers, statements, _state.value?.answers.orEmpty())
+                statements = all
+                _state.update { (it ?: ImportUi()).copy(answers = before) }
+                recount(null)
+            }
+        }
     }
 
     /** Убрать разбор, ничего не внося. */
     fun close() {
-        statements.clear()
-        _state.value = null
+        statements = emptyList()
         save(null)
+        _state.value = null
     }
 
     private suspend fun recount(error: String?) {
         val budget = load()
         val day = today()
-        val review = if (statements.isEmpty() || budget == null || day == null) null else {
-            val list = statements.toList()
-            val own = ownAccounts()
-            withContext(Dispatchers.Default) { Reconcile.review(budget, list, day, own) }
-        }
+        val list = statements
+        val own = ownAccounts()
+        val review = if (list.isEmpty() || budget == null || day == null) null
+        else withContext(Dispatchers.Default) { Reconcile.review(budget, list, day, own) }
+        // Пока сверяли, разбор убрали.
+        if (statements !== list) return
         _state.update { s ->
-            ImportUi(
-                names = statements.map { it.name },
+            (s ?: ImportUi()).copy(
+                names = list.map { it.name },
                 review = review,
-                answers = s?.answers.orEmpty(),
+                answers = s?.answers.orEmpty().let { review?.carried(it) ?: it },
                 error = error,
                 reading = false,
             )

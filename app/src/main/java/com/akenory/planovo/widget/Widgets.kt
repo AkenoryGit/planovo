@@ -57,6 +57,7 @@ import com.akenory.planovo.core.calc.OperationSource
 import com.akenory.planovo.core.calc.Zone
 import com.akenory.planovo.core.calc.bottom
 import com.akenory.planovo.core.calc.dayOperations
+import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.calc.upcoming
 import com.akenory.planovo.core.calc.zoneOf
 import com.akenory.planovo.core.edit.setStatus
@@ -127,6 +128,8 @@ class MarkDoneAction : ActionCallback {
         val budget = runCatching { app.data.repository.load() }.getOrNull() ?: return
         val op = Forecast(budget, today()).find(ref) ?: return
         val target = if (shownDone) OpStatus.PLAN else OpStatus.FACT
+        // Из бюджета уже покупали, а виджет ещё не перерисовался: остаток одним касанием не закрываем.
+        if (op.isRunning) return
         if (op.status != target) runCatching { app.data.repository.apply(budget.setStatus(op, target)) }
         runCatching { app.data.repository.load()?.let { app.checkThreat(Forecast(it, today())) } }
         runCatching { Widgets.updateAll(context) }
@@ -351,7 +354,7 @@ internal fun BigContent(m: WidgetModel?, size: DpSize) {
     }
 }
 
-/** Сегодняшняя трата: кружок (касание — «прошло» / обратно в план), название, сумма — крупно. */
+/** Сегодняшняя трата: кружок (касание — «прошло» / обратно в план; начатый бюджет — открыть день), название, сумма — крупно. */
 @Composable
 private fun TodayRow(m: WidgetModel, op: WidgetOp) {
     Row(
@@ -359,12 +362,14 @@ private fun TodayRow(m: WidgetModel, op: WidgetOp) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            GlanceModifier.size(40.dp).clickable(actionRunCallback<MarkDoneAction>(actionParametersOf(RefKey to op.ref, DoneKey to op.done))),
+            GlanceModifier.size(40.dp).clickable(
+                if (op.running) open(OpenRequest.Feed(m.today)) else actionRunCallback<MarkDoneAction>(actionParametersOf(RefKey to op.ref, DoneKey to op.done)),
+            ),
             contentAlignment = Alignment.CenterStart,
         ) {
             Image(
                 provider = ImageProvider(if (op.done) R.drawable.widget_box_done else R.drawable.widget_box),
-                contentDescription = if (op.done) "прошло — вернуть в план" else "отметить: прошло",
+                contentDescription = if (op.done) "прошло — вернуть в план" else if (op.running) "открыть: потратили остальное или нет" else "отметить: прошло",
                 modifier = GlanceModifier.size(24.dp),
             )
         }

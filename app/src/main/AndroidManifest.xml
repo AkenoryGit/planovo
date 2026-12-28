@@ -89,6 +89,11 @@
             android:name="firebase_analytics_collection_deactivated"
             android:value="true" />
 
+        <!-- «Прошло» прямо в уведомлении о вчерашних платежах (этап 25). -->
+        <receiver
+            android:name=".notify.PassedReceiver"
+            android:exported="false" />
+
         <!-- Виджеты на рабочий стол (ТЗ 8). -->
         <receiver
             android:name=".widget.BigWidgetReceiver"

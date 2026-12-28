@@ -3,6 +3,7 @@
 package com.akenory.planovo.ui.ios
 
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.OpStatus
@@ -58,6 +59,8 @@ internal object IosWidgets {
             val budget = repository.load() ?: return applied
             val op = Forecast(budget, today).find(ref) ?: continue
             val target = if (done) OpStatus.FACT else OpStatus.PLAN
+            // Из бюджета уже покупали: потратили остаток или нет, квадратиком не ответить (этап 25).
+            if (op.isRunning) continue
             if (op.status != target) {
                 runCatching { repository.apply(budget.setStatus(op, target)) }.onSuccess { applied++ }
             }

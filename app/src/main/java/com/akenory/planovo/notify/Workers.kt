@@ -60,7 +60,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         }
                         ReminderKind.BIG_DAY -> f.bigDayReminder()
                         ReminderKind.UNCHECKED -> f.uncheckedReminder()
-                        ReminderKind.CHECK_BANK -> f.checkBankReminder()
+                        ReminderKind.CHECK_BANK -> f.checkBankReminder(weekly = prefs.isOn(ReminderKind.WEEK_REVIEW))
                         ReminderKind.WEEK_REVIEW -> f.weekReviewReminder(prefs.weekDay)
                         ReminderKind.MONTH_RESULTS -> f.monthResultsReminder(budget.goals(day))
                         ReminderKind.THREAT -> null

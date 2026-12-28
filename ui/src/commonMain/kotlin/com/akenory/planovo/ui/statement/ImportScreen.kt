@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
@@ -28,22 +31,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.nameOf
 import com.akenory.planovo.core.model.Budget
+import com.akenory.planovo.core.model.Category
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.statement.ImportAnswer
+import com.akenory.planovo.core.statement.ImportCard
 import com.akenory.planovo.core.statement.ImportGroup
 import com.akenory.planovo.core.statement.ImportItem
+import com.akenory.planovo.core.statement.ImportPlace
 import com.akenory.planovo.core.statement.ImportQuestion
+import com.akenory.planovo.core.statement.Reconcile
+import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.text.Spoken
 import com.akenory.planovo.core.text.Words
+import com.akenory.planovo.ui.components.ActionChip
 import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.components.CategoryBadge
 import com.akenory.planovo.ui.components.InkButton
@@ -52,21 +64,31 @@ import com.akenory.planovo.ui.components.MoreLink
 import com.akenory.planovo.ui.components.OutlineButton
 import com.akenory.planovo.ui.components.PenButton
 import com.akenory.planovo.ui.components.SectionTitle
+import com.akenory.planovo.ui.components.SelectMark
 import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.largeFont
+import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.titleLines
+import com.akenory.planovo.ui.edit.CategoryChip
 import com.akenory.planovo.ui.edit.CategoryPickerDialog
 import com.akenory.planovo.ui.theme.LocalNotebook
 import com.akenory.planovo.ui.theme.LocalSemanticColors
 import com.akenory.planovo.ui.theme.MoneyText
 
-/** Сколько новых трат показываем сразу; остальные — «и ещё N». */
+/** Сколько мест с известной статьёй показываем сразу; остальные — «и ещё N». */
 private const val FIRST_NEW = 6
 
+/** Сколько вопросов на экране сразу: остальные можно закрыть одним «не помню». */
+private const val FIRST_QUESTIONS = 5
+
+/** Сколько частых статей предлагаем под вопросом. */
+private const val SUGGESTED = 4
+
 /**
- * «Разбор выписки» (доска «Разбор выписки», этап 16.4): что прочитали и сошлось ли, четыре счётчика, вопросы
- * («Нужен ваш ответ»), новые траты со статьёй (касание — выбрать другую), остальное свёрнуто; внизу —
- * «Внести 52 траты и отметить 4» одной правкой. Заголовок страницы рисует [com.akenory.planovo.ui.ScrollPage].
+ * «Разбор выписки» (доска «Разбор выписки», этапы 16.4 и 25): что прочитали и сошлось ли, четыре счётчика, вопросы —
+ * по одному на место, крупные первыми; остальные закрывает одно «не помню». Ниже — места, статья которых известна
+ * (касание — выбрать другую), остальное свёрнуто; внизу — «Внести 52 траты и отметить 4» одной правкой.
+ * Заголовок страницы рисует [com.akenory.planovo.ui.ScrollPage].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,15 +96,19 @@ fun ImportContent(
     ui: ImportUi,
     budget: Budget,
     onPickFile: () -> Unit,
-    onAnswer: (Int, ImportAnswer?) -> Unit,
-    onOwn: (Int) -> Unit,
+    onAnswer: (List<Int>, ImportAnswer?) -> Unit,
+    onOwn: (List<Int>) -> Unit,
     onCommit: () -> Unit,
     onDrop: () -> Unit,
+    /** Остальное в бюджетах закрытых выпиской дней не потратили. */
+    onCloseRest: (Boolean) -> Unit = {},
+    /** Частые статьи расходов — одним касанием под вопросом. */
+    frequent: List<Category> = emptyList(),
 ) {
     val n = LocalNotebook.current
     val semantic = LocalSemanticColors.current
     val review = ui.review
-    var pickFor by remember { mutableStateOf<ImportItem?>(null) }
+    var pickFor by remember { mutableStateOf<Pick?>(null) }
 
     // Что прочитали.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -131,99 +157,137 @@ fun ImportContent(
         return
     }
 
-    // Четыре счётчика.
+    // Счётчики: чего нет, того и не показываем.
     val counts = listOf(
         review.newCount to "новые",
         review.planCount to "по плану",
-        review.recordedCount to "уже есть",
+        review.recordedCount + review.repeatedCount to "уже есть",
         review.ownCount to "свои",
-    )
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), maxItemsInEachRow = if (largeFont()) 2 else 4) {
-        counts.forEachIndexed { i, (value, word) ->
-            Sticky(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Text(
-                    value.toString(),
-                    style = MoneyText.list,
-                    color = if (i < 2) n.ink else n.pencil,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                Text(word, style = MaterialTheme.typography.bodySmall, color = n.pencil, modifier = Modifier.align(Alignment.CenterHorizontally))
+    ).filter { (value, _) -> value > 0 }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        counts.chunked(if (largeFont()) 2 else 4).forEach { row ->
+            // Плитки одной высоты, даже если «по плану» заняло две строки.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (value, word) ->
+                    Sticky(Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {}) {
+                        Text(
+                            value.toString(),
+                            style = MoneyText.list,
+                            color = if (word == "новые" || word == "по плану") n.ink else n.pencil,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                        Text(
+                            word,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = n.pencil,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                    }
+                }
             }
         }
     }
 
-    // Нужен ваш ответ.
-    val questions = review.group(ImportGroup.QUESTION)
-    if (questions.isNotEmpty()) {
-        Sticky(Modifier.fillMaxWidth(), border = semantic.warning, fill = semantic.warningContainer) {
-            Text(
-                "Нужен ваш ответ · ${questions.size}",
-                style = MaterialTheme.typography.titleSmall,
-                color = semantic.warning,
-                modifier = Modifier.semantics { heading() },
+    // Нужен ваш ответ: по одному вопросу на место.
+    val (open, answered) = remember(review, ui.answers) {
+        val unanswered = review.unanswered(ui.answers)
+        unanswered to review.cards(ui.answers).filter { it !in unanswered }
+    }
+    if (open.isNotEmpty()) {
+        var all by rememberSaveable { mutableStateOf(false) }
+        val shown = if (all || open.size <= FIRST_QUESTIONS + 1) open else open.take(FIRST_QUESTIONS)
+        SectionTitle("Нужен ваш ответ · ${open.size}")
+        shown.forEach { card ->
+            QuestionCard(
+                card,
+                review.statements[card.items.first().statement].name,
+                budget,
+                frequent,
+                onAnswer = { onAnswer(card.ids, it) },
+                onOwn = { onOwn(card.ids) },
+                onPick = { pickFor = Pick(card.ids, if (card.isExpense) SectionKind.EXPENSE else SectionKind.INCOME) },
             )
-            questions.forEachIndexed { i, q ->
-                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = n.grid)
-                QuestionRow(
-                    q,
-                    review.statements[q.statement].name,
-                    budget,
-                    ui.answers[q.id],
-                    onPick = { pickFor = q },
-                    onSkip = { onAnswer(q.id, ImportAnswer.Skip) },
-                    onOwn = { onOwn(q.id) },
-                    onReset = { onAnswer(q.id, null) },
-                )
+        }
+        val rest = open.drop(shown.size)
+        if (rest.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth()) {
+                val unknown = rest.filter { it.canForget }
+                if (unknown.isNotEmpty()) {
+                    OutlineButton(
+                        onClick = { onAnswer(unknown.flatMap { it.ids }, ImportAnswer.Forgot) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text("Остальные ${unknown.size} на ${moneyText(unknown.sumOfMoney { it.total })} — не помню") }
+                }
+                MoreLink("показать все ${open.size}", { all = true })
             }
         }
     }
+    if (answered.isNotEmpty()) Answered(answered, ui.answers, budget, onReset = { onAnswer(it.ids, null) })
 
-    // Новые траты.
-    val fresh = review.group(ImportGroup.NEW)
-    if (fresh.isNotEmpty()) {
+    // Места, статью которых уже знаем.
+    val places = remember(review, ui.answers) { review.places(ui.answers) }
+    if (places.isNotEmpty()) {
         var all by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth()) {
-            SectionTitle("Новые траты · ${fresh.size}")
-            (if (all) fresh else fresh.take(FIRST_NEW)).forEach { item ->
-                val answer = ui.answers[item.id]
-                val cat = (answer as? ImportAnswer.Spend)?.categoryId ?: item.categoryId.takeIf { answer == null }
-                NewRow(item, budget, cat, skipped = answer == ImportAnswer.Skip, onPick = { pickFor = item })
+            SectionTitle("Новые траты · ${places.sumOf { it.items.size }}")
+            (if (all) places else places.take(FIRST_NEW)).forEach { place ->
+                PlaceRow(place, budget, onPick = { pickFor = Pick(place.ids, SectionKind.EXPENSE.takeIf { place.items.first().isExpense } ?: SectionKind.INCOME) })
             }
-            if (!all && fresh.size > FIRST_NEW) MoreLink("и ещё ${fresh.size - FIRST_NEW} →", { all = true })
+            if (!all && places.size > FIRST_NEW) MoreLink("и ещё ${places.size - FIRST_NEW} →", { all = true })
         }
     }
 
     // Остальное — свёрнуто.
     FoldedGroup("По плану, отметить «прошло»", review.group(ImportGroup.PLAN), budget, showOperation = true)
     FoldedGroup("Уже записаны", review.group(ImportGroup.RECORDED), budget)
+    FoldedGroup("Есть и в другой выписке, считаем один раз", review.group(ImportGroup.REPEATED), budget)
     FoldedGroup("Переводы между своими", review.group(ImportGroup.OWN), budget)
     FoldedGroup("Возвраты учтены в покупках", review.group(ImportGroup.MERGED), budget)
 
-    val left = review.unanswered(ui.answers)
+    // Дни, которые выписка закрывает целиком: чего в ней нет, того не тратили.
+    val left = remember(review, ui.answers) { review.leftInBudgets(ui.answers) }
+    if (left > Money.ZERO) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(value = ui.closeRest, role = Role.Checkbox, onValueChange = onCloseRest)
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SelectMark(ui.closeRest)
+            Column(Modifier.weight(1f)) {
+                Text("Остальные ${moneyText(left)} из бюджетов не потратили", style = MaterialTheme.typography.bodyLarge)
+                Text("За эти дни выписка полная. Тратили наличными — снимите галочку.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+            }
+        }
+    }
+
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (left.isNotEmpty()) {
+        if (open.isNotEmpty()) {
             Text(
-                "Без ответа — ${left.size}: их не внесём, пока не выберете статью",
+                "Без ответа — ${open.size}: ${Words.plural(open.size, "подождёт", "подождут", "подождут")} на главной.",
                 style = MaterialTheme.typography.bodySmall,
                 color = n.pencil,
             )
         }
-        InkButton(onClick = onCommit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        InkButton(onClick = onCommit, enabled = !ui.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(review.buttonText(ui.answers))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             PenButton(onClick = onPickFile) { Text("Добавить выписку") }
             PenButton(onClick = onDrop) { Text("Убрать разбор") }
         }
     }
 
-    pickFor?.let { item ->
-        val kind = if (item.isExpense) SectionKind.EXPENSE else SectionKind.INCOME
+    pickFor?.let { pick ->
         CategoryPickerDialog(
             budget,
-            kind,
+            pick.kind,
             onPick = { root, sub ->
-                onAnswer(item.id, ImportAnswer.Spend(sub ?: root))
+                onAnswer(pick.ids, ImportAnswer.Spend(sub ?: root))
                 pickFor = null
             },
             onDismiss = { pickFor = null },
@@ -231,76 +295,105 @@ fun ImportContent(
     }
 }
 
+/** Строки, для которых выбирают статью. */
+private class Pick(val ids: List<Int>, val kind: SectionKind)
+
+/** Трата, про которую можно честно сказать «не помню»: сумма останется верной, а в отчётах — отдельной строкой. */
+private val ImportCard.canForget: Boolean
+    get() = isExpense && (question == ImportQuestion.PLACE || question == ImportQuestion.CASH || question == ImportQuestion.PERSON)
+
+/** Название вопроса: место, человек или «Снятие наличных». */
+private val ImportCard.title: String get() = if (question == ImportQuestion.CASH) "Снятие наличных" else items.first().merchant
+
+/** «18 декабря» или «3 раза, 4–18 декабря». */
+private fun List<ImportItem>.whenText(): String {
+    val from = minOf { it.line.date }
+    val to = maxOf { it.line.date }
+    return if (size == 1) Words.dayMonth(from) else "$size ${Words.plural(size, "раз", "раза", "раз")}, ${Words.period(from, to)}"
+}
+
 /** Сумма строки со знаком: расход — минусом. */
 private fun ImportItem.signed(): Money = if (isExpense) -amount else amount
 
-@Composable
-private fun spokenAmount(item: ImportItem): String =
-    if (LocalHideAmounts.current) "сумма скрыта" else (if (item.isExpense) "минус " else "плюс ") + Spoken.money(item.amount)
-
+/** Вопрос про одно место: сколько и когда там платили, ниже — ответы одним касанием. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionRow(
-    q: ImportItem,
+private fun QuestionCard(
+    card: ImportCard,
     bank: String,
     budget: Budget,
-    answer: ImportAnswer?,
-    onPick: () -> Unit,
-    onSkip: () -> Unit,
+    frequent: List<Category>,
+    onAnswer: (ImportAnswer) -> Unit,
     onOwn: () -> Unit,
-    onReset: () -> Unit,
+    onPick: () -> Unit,
 ) {
     val n = LocalNotebook.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val title = when (q.question) {
-            ImportQuestion.CASH -> "Снятие наличных"
-            else -> q.merchant
-        }
-        val spoken = spokenAmount(q)
+    val item = card.items.first()
+    val transfer = Reconcile.isTransfer(item.line.text)
+    // Из плана на ту же сумму — первой подсказкой, дальше частые.
+    val suggested = remember(card, frequent) {
+        (listOfNotNull(item.hint?.categoryId?.let { budget.category(it) }) + frequent).distinctBy { it.id }.take(SUGGESTED)
+    }
+    // Шрифт от 150 %: сумма — под названием, иначе магазин рвётся посреди слова.
+    val large = largeFont()
+    val sum: @Composable (Modifier) -> Unit = { m -> Amount(if (card.isExpense) -card.total else card.total, MoneyText.list, m, color = n.text) }
+    Sticky(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                contentDescription = "$title, $bank, ${q.line.date.dayOfMonth} ${Words.monthGenitive(q.line.date.monthNumber)}, $spoken"
-            },
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
-                Text("$bank · ${q.line.date.dayOfMonth} ${Words.monthGenitive(q.line.date.monthNumber)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                Text(card.title, style = MaterialTheme.typography.titleMedium, color = n.text, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+                Text("$bank · ${card.items.whenText()}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                if (large) sum(Modifier.align(Alignment.End))
             }
-            Amount(q.signed(), MoneyText.list, color = n.text)
+            if (!large) sum(Modifier)
         }
-        if (answer != null) {
-            val text = when (answer) {
-                is ImportAnswer.Spend -> "→ ${budget.category(answer.categoryId).name}"
-                ImportAnswer.Skip -> if (q.question == ImportQuestion.PERSON) "Не трата" else "Не учитываем"
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = n.ink, modifier = Modifier.weight(1f))
-                PenButton(onClick = onReset) { Text("Изменить") }
-            }
-        } else {
-            Text(
-                when (q.question) {
-                    ImportQuestion.CASH -> "На что ушли эти деньги?"
-                    ImportQuestion.PERSON -> "Кто это? «Мой счёт» запомню для следующих выписок."
-                    else -> "Что это за поступление?"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (q.question) {
-                    ImportQuestion.PERSON -> {
-                        OutlineButton(onClick = onOwn) { Text("Мой счёт") }
-                        OutlineButton(onClick = onPick) { Text("Трата → статья") }
-                        PenButton(onClick = onSkip) { Text("Не трата") }
-                    }
-                    ImportQuestion.INCOME -> {
-                        OutlineButton(onClick = onPick) { Text("Доход → статья") }
-                        PenButton(onClick = onSkip) { Text("Не учитывать") }
-                    }
-                    else -> {
-                        OutlineButton(onClick = onPick) { Text("Выбрать статью") }
-                        PenButton(onClick = onSkip) { Text("Не трата") }
+        val op = card.operation
+        val record = op?.let { "«${budget.nameOf(it)}» — ${moneyText(it.amount)}, ${Words.dayMonth(it.date)}" }
+        Text(
+            when (card.question) {
+                ImportQuestion.PLACE -> "Какая это статья?"
+                ImportQuestion.CASH -> "На что ушли эти деньги?"
+                ImportQuestion.PERSON -> "Кому и за что? «Мой счёт» запомню для следующих выписок."
+                ImportQuestion.INCOME -> "Что это за поступление?"
+                ImportQuestion.PLAN -> "Это из плана: $record?"
+                ImportQuestion.SAME -> "Похоже, уже записано: $record. Это оно?"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = n.text,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (card.question) {
+                ImportQuestion.PLACE, ImportQuestion.CASH -> {
+                    suggested.forEach { c -> CategoryChip(budget, c, selected = false) { onAnswer(ImportAnswer.Spend(c.id)) } }
+                    Answer(if (suggested.isEmpty()) "Выбрать статью…" else "Другая…", onPick)
+                    Answer("Не помню") { onAnswer(ImportAnswer.Forgot) }
+                    if (card.question == ImportQuestion.CASH) Answer("Не трата") { onAnswer(ImportAnswer.Skip) }
+                }
+                ImportQuestion.PERSON -> {
+                    Answer("Мой счёт", onOwn)
+                    Answer("Трата…", onPick)
+                    Answer("Не помню") { onAnswer(ImportAnswer.Forgot) }
+                    Answer("Не трата") { onAnswer(ImportAnswer.Skip) }
+                }
+                ImportQuestion.INCOME -> {
+                    Answer("Доход…", onPick)
+                    if (transfer) Answer("Мой счёт", onOwn)
+                    Answer("Не учитывать") { onAnswer(ImportAnswer.Skip) }
+                }
+                ImportQuestion.PLAN -> {
+                    Answer("Да") { onAnswer(ImportAnswer.Same()) }
+                    // Статью места знаем — «нет» её и поставит; не знаем — спросим.
+                    Answer("Нет, другое") { item.categoryId?.let { onAnswer(ImportAnswer.Spend(it)) } ?: onPick() }
+                    if (transfer) Answer("Мой счёт", onOwn)
+                }
+                ImportQuestion.SAME -> {
+                    Answer("Да") { onAnswer(if (item.operation != null) ImportAnswer.Same() else ImportAnswer.Same(card.categoryId)) }
+                    Answer("Нет, другая трата") {
+                        (card.categoryId ?: item.categoryId ?: op?.categoryId)?.let { onAnswer(ImportAnswer.Spend(it, another = true)) } ?: onPick()
                     }
                 }
             }
@@ -309,41 +402,84 @@ private fun QuestionRow(
 }
 
 @Composable
-private fun NewRow(item: ImportItem, budget: Budget, categoryId: Long?, skipped: Boolean, onPick: () -> Unit) {
+private fun Answer(text: String, onClick: () -> Unit) = ActionChip(onClick = onClick) { Text(text) }
+
+/** Отвеченное — свёрнуто, чтобы не мешать следующим вопросам; «Изменить» возвращает вопрос. */
+@Composable
+private fun Answered(cards: List<ImportCard>, answers: Map<Int, ImportAnswer>, budget: Budget, onReset: (ImportCard) -> Unit) {
     val n = LocalNotebook.current
-    val semantic = LocalSemanticColors.current
-    val catName = categoryId?.let { budget.category(it).name }
-    val refund = if (item.refund > Money.ZERO) " · с учётом возврата" else ""
-    val spoken = spokenAmount(item)
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        FoldTitle("Отвечено", cards.size, open) { open = !open }
+        if (open) {
+            cards.forEach { card ->
+                val all = card.items.mapNotNull { answers[it.id] }
+                val category = all.firstNotNullOfOrNull { (it as? ImportAnswer.Spend)?.categoryId ?: (it as? ImportAnswer.Same)?.categoryId }
+                val text = when {
+                    category != null -> budget.category(category).name
+                    all.any { it is ImportAnswer.Same } -> if (card.question == ImportQuestion.PLAN) "по плану" else "уже записано"
+                    ImportAnswer.Forgot in all -> "не помню"
+                    card.isExpense -> "не трата"
+                    else -> "не учитываем"
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(card.title, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+                        Text("$text · ${moneyText(card.total)}", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                    }
+                    PenButton(onClick = { onReset(card) }) { Text("Изменить") }
+                }
+            }
+        }
+    }
+}
+
+/** Место, статью которого знаем: сколько раз и на сколько; касание — другая статья, сразу для всех покупок там. */
+@Composable
+private fun PlaceRow(place: ImportPlace, budget: Budget, onPick: () -> Unit) {
+    val n = LocalNotebook.current
+    val item = place.items.first()
+    val category = budget.category(place.categoryId).name
+    val times = place.items.size.takeIf { it > 1 }?.let { " · $it ${Words.plural(it, "раз", "раза", "раз")}" }.orEmpty()
+    val refund = if (place.items.any { it.refund > Money.ZERO }) " · с учётом возврата" else ""
+    val spoken = if (LocalHideAmounts.current) "сумма скрыта" else (if (item.isExpense) "минус " else "плюс ") + Spoken.money(place.total)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Выбрать статью", onClick = onPick)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "${item.merchant}$refund, $spoken, " +
-                    (catName?.let { "статья $it" } ?: "статья не выбрана")
-            }
+            .clickable(role = Role.Button, onClickLabel = "Выбрать другую статью", onClick = onPick)
+            .semantics(mergeDescendants = true) { contentDescription = "${item.merchant}$times$refund, $spoken, статья $category" }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CategoryBadge(budget, categoryId, size = 28.dp)
+        val large = largeFont()
+        val sum: @Composable (Modifier) -> Unit = { m -> Amount(if (item.isExpense) -place.total else place.total, MoneyText.list, m, color = n.text) }
+        CategoryBadge(budget, place.categoryId, size = 28.dp)
         Column(Modifier.weight(1f)) {
-            Text(item.merchant + refund, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
-            Text(
-                when {
-                    skipped -> "не вносим ▾"
-                    catName != null -> "$catName ▾"
-                    else -> "Выберите статью ▾"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (catName == null && !skipped) semantic.warning else n.ink,
-            )
+            Text(item.merchant, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
+            Text("$category$times$refund ▾", style = MaterialTheme.typography.bodySmall, color = n.ink)
+            if (large) sum(Modifier.align(Alignment.End))
         }
-        Amount(item.signed(), MoneyText.list, color = n.text)
+        if (!large) sum(Modifier)
     }
     HorizontalDivider(color = n.grid)
+}
+
+/** Заголовок свёрнутого списка. */
+@Composable
+private fun FoldTitle(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = if (open) "Свернуть" else "Показать", onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Неразрывный пробел: число не остаётся одно на новой строке.
+        Text("$title ·\u00A0$count", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(if (open) "▴" else "▾", color = LocalNotebook.current.pencil, modifier = Modifier.clearAndSetSemantics {})
+    }
 }
 
 @Composable
@@ -352,16 +488,7 @@ private fun FoldedGroup(title: String, items: List<ImportItem>, budget: Budget, 
     val n = LocalNotebook.current
     var open by rememberSaveable(title) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .clickable(role = Role.Button, onClickLabel = if (open) "Свернуть" else "Показать", onClick = { open = !open }),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("$title · ${items.size}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(if (open) "▴" else "▾", color = n.pencil)
-        }
+        FoldTitle(title, items.size, open) { open = !open }
         if (open) {
             items.forEach { item ->
                 Row(

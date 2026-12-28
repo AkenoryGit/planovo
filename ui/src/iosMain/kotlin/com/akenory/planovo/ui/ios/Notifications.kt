@@ -6,7 +6,9 @@ import com.akenory.planovo.core.calc.PlannedReminder
 import com.akenory.planovo.core.calc.Reminder
 import com.akenory.planovo.core.sync.PartnerNotice
 import com.akenory.planovo.ui.OpenRequest
+import com.akenory.planovo.ui.edit.OpRef
 import com.akenory.planovo.ui.openRequest
+import com.akenory.planovo.widget.encodeRef
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,10 @@ import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNCalendarNotificationTrigger
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
+import platform.UserNotifications.UNNotificationAction
+import platform.UserNotifications.UNNotificationActionOptionNone
+import platform.UserNotifications.UNNotificationCategory
+import platform.UserNotifications.UNNotificationCategoryOptionNone
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -40,14 +46,19 @@ import platform.darwin.NSObject
 
 /**
  * Уведомления на iPhone (шаг 12.3). Приложение не просыпается само в 21:00, как WorkManager на Android, —
- * поэтому напоминания на неделю ставятся заранее ([replace], список — `planReminders` ядра) и пересоставляются
- * при каждой правке и открытии. «Угроза» — сразу после правки ([post]). Касание открывает нужный экран
- * ([OpenRequest] в userInfo). Суммы на заблокированном экране iPhone по умолчанию скрывает сам
- * («Показ миниатюр: без блокировки»).
+ * поэтому напоминания на полтора месяца ставятся заранее ([replace], список — `planReminders` ядра) и
+ * пересоставляются при каждой правке и открытии. «Угроза» — сразу после правки ([post]). Касание открывает нужный
+ * экран ([OpenRequest] в userInfo); кнопка «Прошло» отмечает вчерашние платежи, не открывая Planovo (этап 25).
+ * Суммы на заблокированном экране iPhone по умолчанию скрывает сам («Показ миниатюр: без блокировки»).
  */
 internal object IosNotifications {
     private const val PREFIX = "planovo.reminder."
     private const val OPEN = "open"
+    private const val REFS = "refs"
+
+    /** Кнопка «Прошло» и две надписи к ней: у iPhone надпись — часть категории уведомления. */
+    private const val PASSED = "planovo.passed"
+    private const val PASSED_ALL = "planovo.passed.all"
 
     private val center: UNUserNotificationCenter get() = UNUserNotificationCenter.currentNotificationCenter()
 
@@ -59,13 +70,24 @@ internal object IosNotifications {
     /** Касание уведомления — какой экран открыть. */
     var onOpen: (OpenRequest) -> Unit = {}
 
+    /** «Прошло» в уведомлении: какие платежи отметить; `done` — iPhone ждёт, пока запишем. */
+    var onPassed: (refs: List<String>, done: () -> Unit) -> Unit = { _, done -> done() }
+
     // Делегат хранится здесь: центр уведомлений держит его слабой ссылкой.
     private val delegate = Delegate()
 
     /** При запуске (до того, как iPhone передаст касание уведомления, открывшего приложение). */
     fun start() {
         center.delegate = delegate
+        center.setNotificationCategories(setOf(passedCategory(PASSED, "Прошло"), passedCategory(PASSED_ALL, "Всё прошло")))
         refreshAllowed()
+    }
+
+    private fun passedCategory(id: String, title: String): UNNotificationCategory {
+        val action = UNNotificationAction.actionWithIdentifier(PASSED, title = title, options = UNNotificationActionOptionNone)
+        return UNNotificationCategory.categoryWithIdentifier(
+            id, actions = listOf(action), intentIdentifiers = emptyList<String>(), options = UNNotificationCategoryOptionNone,
+        )
     }
 
     fun refreshAllowed() {
@@ -138,7 +160,8 @@ internal object IosNotifications {
             setBody(r.text)
             setSound(UNNotificationSound.defaultSound)
             setThreadIdentifier(r.kind.name)
-            setUserInfo(mapOf<Any?, Any?>(OPEN to r.openRequest().encode()))
+            if (r.done.isNotEmpty()) setCategoryIdentifier(if (r.done.size > 1) PASSED_ALL else PASSED)
+            setUserInfo(mapOf<Any?, Any?>(OPEN to r.openRequest().encode(), REFS to r.done.map { encodeRef(OpRef.of(it)) }))
         }
         return UNNotificationRequest.requestWithIdentifier(id, content, trigger)
     }
@@ -169,8 +192,13 @@ internal object IosNotifications {
             didReceiveNotificationResponse: UNNotificationResponse,
             withCompletionHandler: () -> Unit,
         ) {
-            val open = didReceiveNotificationResponse.notification.request.content.userInfo[OPEN] as? String
-            OpenRequest.parse(open)?.let { request -> onMain { onOpen(request) } }
+            val info = didReceiveNotificationResponse.notification.request.content.userInfo
+            if (didReceiveNotificationResponse.actionIdentifier == PASSED) {
+                val refs = (info[REFS] as? List<*>).orEmpty().mapNotNull { it as? String }
+                onMain { onPassed(refs, withCompletionHandler) }
+                return
+            }
+            OpenRequest.parse(info[OPEN] as? String)?.let { request -> onMain { onOpen(request) } }
             withCompletionHandler()
         }
     }

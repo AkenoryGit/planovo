@@ -16,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -44,6 +43,7 @@ import com.akenory.planovo.ui.components.Amount
 import com.akenory.planovo.ui.components.ChoiceRow
 import com.akenory.planovo.ui.components.ChoiceWord
 import com.akenory.planovo.ui.components.InkButton
+import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.components.OutlineButton
 import com.akenory.planovo.ui.components.PenButton
 import com.akenory.planovo.ui.components.SectionTitle
@@ -136,9 +136,8 @@ private fun LoanCard(forecast: Forecast, loan: LoanView, expanded: Boolean, onTo
         Column(
             Modifier.fillMaxWidth().clickable(onClickLabel = "сверить с банком", role = Role.Button) { actions.onOpen(loan.debt.categoryId) },
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(plan.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                Amount(plan.now, MoneyText.list)
+            NameAndValue(Modifier.fillMaxWidth(), value = { Amount(plan.now, MoneyText.list) }) {
+                Text(plan.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             }
             val parts = buildList {
                 add(kindText(loan.debt.kind))

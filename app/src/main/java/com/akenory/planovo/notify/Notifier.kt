@@ -17,33 +17,16 @@ import com.akenory.planovo.core.calc.Reminder
 import com.akenory.planovo.core.calc.ReminderKind
 import com.akenory.planovo.core.sync.PartnerNotice
 import com.akenory.planovo.ui.OpenRequest
+import com.akenory.planovo.ui.edit.OpRef
 import com.akenory.planovo.ui.openRequest
+import com.akenory.planovo.widget.encodeRef
 
 /**
  * Показ уведомлений (ТЗ 8). У каждого вида — свой канал: его можно выключить и в настройках Android.
- * Касание открывает нужный экран: быстрое добавление, ленту на дату, «Не отмечено», корректировку.
+ * Касание открывает нужный экран: быстрое добавление, ленту на дату, «Разбор», сверку. Про вчерашние платежи
+ * можно ответить, не открывая Planovo: кнопка «Прошло» ([PassedReceiver], этап 25).
  */
 object Notifier {
-    fun title(kind: ReminderKind): String = when (kind) {
-        ReminderKind.ENTER_SPENDING -> "Внести траты"
-        ReminderKind.BIG_DAY -> "Крупный день"
-        ReminderKind.UNCHECKED -> "Не отмечено"
-        ReminderKind.THREAT -> "Угроза"
-        ReminderKind.CHECK_BANK -> "Пора сверить"
-        ReminderKind.WEEK_REVIEW -> "Неделя позади"
-        ReminderKind.MONTH_RESULTS -> "Итоги месяца"
-    }
-
-    fun description(kind: ReminderKind): String = when (kind) {
-        ReminderKind.ENTER_SPENDING -> "Вечером, если за день ничего не внесено и не отмечено"
-        ReminderKind.BIG_DAY -> "Накануне, если завтра есть крупные операции"
-        ReminderKind.UNCHECKED -> "Утром, если вчерашний план не отмечен"
-        ReminderKind.THREAT -> "Когда прогноз впервые уходит ниже «минус лимит» в ближайшие 30 дней"
-        ReminderKind.CHECK_BANK -> "Если сверки с банком не было 7 дней"
-        ReminderKind.WEEK_REVIEW -> "Раз в неделю: что прошло как в плане, что проверить, сверка с банком"
-        ReminderKind.MONTH_RESULTS -> "1-го числа: как прошёл прошлый месяц"
-    }
-
     private fun channelId(kind: ReminderKind) = "reminder_" + kind.name.lowercase()
 
     fun createChannels(context: Context) {
@@ -52,7 +35,7 @@ object Notifier {
         for (kind in ReminderKind.entries) {
             val importance = if (kind == ReminderKind.THREAT) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
             manager.createNotificationChannel(
-                NotificationChannel(channelId(kind), title(kind), importance).apply { description = description(kind) },
+                NotificationChannel(channelId(kind), kind.title, importance).apply { description = kind.hint.replaceFirstChar { it.uppercaseChar() } },
             )
         }
         manager.createNotificationChannel(
@@ -84,7 +67,8 @@ object Notifier {
 
     fun post(context: Context, r: Reminder) {
         if (!allowed(context)) return
-        val intent = openIntent(context, target(r), 100 + r.kind.ordinal)
+        val id = REMINDER_ID_BASE + r.kind.ordinal
+        val intent = openIntent(context, target(r), id)
         // На заблокированном экране — без сумм: только заголовок.
         val public = NotificationCompat.Builder(context, channelId(r.kind))
             .setSmallIcon(R.drawable.ic_notification)
@@ -101,12 +85,22 @@ object Notifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             .setAutoCancel(true)
+            .apply { if (r.done.isNotEmpty()) addAction(0, r.doneText, passedIntent(context, r, id)) }
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(100 + r.kind.ordinal, notification)
+            NotificationManagerCompat.from(context).notify(id, notification)
         } catch (e: SecurityException) {
             // Разрешение отозвали между проверкой и показом — молча пропускаем.
         }
+    }
+
+    /** «Прошло» в уведомлении: какие платежи отметить и какое уведомление убрать. */
+    private fun passedIntent(context: Context, r: Reminder, id: Int): PendingIntent {
+        val intent = Intent(context, PassedReceiver::class.java).apply {
+            putExtra(PassedReceiver.REFS, r.done.map { encodeRef(OpRef.of(it)) }.toTypedArray())
+            putExtra(PassedReceiver.ID, id)
+        }
+        return PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     /**
@@ -139,6 +133,7 @@ object Notifier {
         }
     }
 
+    private const val REMINDER_ID_BASE = 100
     private const val PARTNER_CHANNEL = "partner_spends"
     private const val PARTNER_ID_BASE = 1_000
 }

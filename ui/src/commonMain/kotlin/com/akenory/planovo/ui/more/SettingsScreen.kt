@@ -106,7 +106,6 @@ data class SettingsDraft(
 /** Действия экрана настроек, которые идут мимо данных бюджета: телефон, система, файлы. */
 class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
-    val setGrid: (Boolean) -> Unit = {},
     val setSecure: (Boolean) -> Unit = {},
     val setReminder: (ReminderKind, Boolean) -> Unit = { _, _ -> },
     val setReminderTime: (ReminderKind, Int) -> Unit = { _, _ -> },
@@ -131,22 +130,11 @@ class SettingsActions(
     val bankNotices: com.akenory.planovo.ui.statement.BankNoticesUi? = null,
 )
 
-/** Заголовок и описание уведомления в настройках (ТЗ 8). */
-private fun reminderTitle(kind: ReminderKind): Pair<String, String> = when (kind) {
-    ReminderKind.ENTER_SPENDING -> "Внести траты" to "если за день ничего не внесено и не отмечено"
-    ReminderKind.BIG_DAY -> "Крупный день" to "накануне, если завтра есть операции от порога"
-    ReminderKind.UNCHECKED -> "Не отмечено" to "если вчерашний план не отмечен"
-    ReminderKind.THREAT -> "Угроза" to "когда впервые видно, что в ближайшие 30 дней не хватит даже кредиток"
-    ReminderKind.CHECK_BANK -> "Пора сверить" to "если сверки с банком не было 7 дней"
-    ReminderKind.WEEK_REVIEW -> "Неделя позади" to "раз в неделю: что прошло как в плане, что проверить"
-    ReminderKind.MONTH_RESULTS -> "Итоги месяца" to "1-го числа: как прошёл прошлый месяц"
-}
-
 private fun time(minutes: Int): String = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
 
 /**
  * «Ещё» → «Настройки» (ТЗ 5.5, ТЗ дизайна 7): группы — заголовками Caveat; расчёт (горизонт словами
- * с овалом, минимум, лимиты, порог), вид (тема словами с овалом, клетка),
+ * с овалом, минимум, лимиты, порог), вид (тема словами с овалом),
  * уведомления (время — моноширинным), автокопия раз в неделю, «О приложении» с лицензиями шрифтов.
  */
 @Composable
@@ -234,7 +222,6 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
                 ChoiceWord(selected = device.theme == mode, onClick = { actions.setTheme(mode) }) { Text(mode.title) }
             }
         }
-        SwitchRow("Клетка на фоне", "выключите — останется чистая бумага с полями", device.grid, actions.setGrid)
         SwitchRow(
             "Подробный вид главной",
             "график остатка, самый низкий остаток, «можно сверх плана» и все цифры — как раньше",
@@ -264,7 +251,8 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
             }
         }
         ReminderKind.entries.forEach { kind ->
-            val (title, hint) = reminderTitle(kind)
+            val title = kind.title
+            val hint = kind.hint
             val on = device.isOn(kind)
             val controls: @Composable () -> Unit = {
                 if (kind != ReminderKind.THREAT) {
@@ -369,7 +357,7 @@ fun SettingsContent(budget: Budget, draft: SettingsDraft?, device: DevicePrefs, 
         val state = rememberTimePickerState(initialHour = minutes / 60, initialMinute = minutes % 60, is24Hour = true)
         NoteDialog(
             onDismissRequest = { pickingTime = null },
-            title = { Text(reminderTitle(kind).first) },
+            title = { Text(kind.title) },
             text = { TimePicker(state = state) },
             confirmButton = {
                 PenButton(onClick = {

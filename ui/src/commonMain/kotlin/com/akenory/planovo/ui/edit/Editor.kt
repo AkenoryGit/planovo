@@ -1,11 +1,16 @@
 package com.akenory.planovo.ui.edit
 
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.CheckNote
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.calc.OperationSource
+import com.akenory.planovo.core.calc.PlanMatch
+import com.akenory.planovo.core.calc.isRunning
+import com.akenory.planovo.core.calc.planMatch
 import com.akenory.planovo.core.edit.Change
-import com.akenory.planovo.core.edit.addOneOff
+import com.akenory.planovo.core.edit.addSpending
+import com.akenory.planovo.core.edit.checkNow
 import com.akenory.planovo.core.edit.addPurchase
 import com.akenory.planovo.core.edit.adjust
 import com.akenory.planovo.core.edit.updateAdjustment
@@ -72,11 +77,17 @@ data class QuickAddDraft(
     /** null — сегодня. */
     val date: LocalDate? = null,
     val note: String = "",
+    /** Ответ «это по плану?» про операцию [plannedFor]; null — не отвечали. */
+    val planned: Boolean? = null,
+    val plannedFor: OpRef? = null,
 ) {
     val total: Money? get() = AmountInput.parse(amount)
 
     /** Можно сохранить: сумма больше нуля и выбрана статья (ТЗ 6: иначе «Сохранить» неактивна). */
     val canSave: Boolean get() = (total?.let { it > Money.ZERO } == true) && categoryId != null
+
+    /** По плану ли трата: ответ — только про ту же запись плана, иначе то, что предложено по умолчанию. */
+    fun isPlanned(match: PlanMatch): Boolean = planned?.takeIf { plannedFor == OpRef.of(match.operation) } ?: match.sure
 }
 
 /** Карточка операции (ТЗ 5.3): какая операция и что в ней правим (null — не правим). */
@@ -91,8 +102,8 @@ interface EditStore {
 /** Правка статьи в меню «Категории»: название, иконка (null — по названию) и цвет (null — из палитры). */
 data class CategoryDraft(val id: Long, val name: String, val icon: String?, val color: Long?)
 
-/** Подсказка после правки с кнопкой «Отменить» (ТЗ 6). */
-class UndoEvent(val text: String, val undo: Change)
+/** Подсказка после правки с кнопкой «Отменить» (ТЗ 6); [onUndo] — вернуть и то, что закрыли вместе с правкой. */
+class UndoEvent(val text: String, val undo: Change, val onUndo: (() -> Unit)? = null)
 
 /**
  * Все правки из экранов. Каждая собирается по свежему снимку из базы и пишется по очереди,
@@ -114,21 +125,22 @@ class Editor(
     private val _card = MutableStateFlow<CardDraft?>(null)
     val card: StateFlow<CardDraft?> = _card.asStateFlow()
 
-    private val _uncheckedOpen = MutableStateFlow(false)
-
-    /** Список «Не отмечено за прошлые дни» (ТЗ 5.1). */
-    val uncheckedOpen: StateFlow<Boolean> = _uncheckedOpen.asStateFlow()
-
     private val _early = MutableStateFlow<Operation?>(null)
 
     /** «Прошло раньше срока?» — операция из будущего, которую отметили; null — вопроса нет. */
     val early: StateFlow<Operation?> = _early.asStateFlow()
 
-    /** «Прошло» одним касанием (лента, главная): у операции из будущего — сначала спросить, перенести ли на сегодня. */
+    /**
+     * «Прошло» одним касанием (лента, главная). Бюджет, который ещё идёт, одним касанием не закрыть: потратили остаток
+     * или нет, спрашивает карточка. У операции из будущего — сначала спросить, перенести ли на сегодня.
+     */
     fun markDone(op: Operation) {
         val day = today()
-        if (day != null && op.isEarlyDone(day)) _early.value = op
-        else apply(if (op.status == OpStatus.FACT) "Вернули в план" else "Прошло", op.date) { toggleDone(op) }
+        when {
+            op.isRunning -> openCard(op)
+            day != null && op.isEarlyDone(day) -> _early.value = op
+            else -> apply(if (op.status == OpStatus.FACT) "Вернули в план" else "Прошло", op.date) { toggleDone(op) }
+        }
     }
 
     fun closeEarly() {
@@ -144,33 +156,38 @@ class Editor(
      * [onFailure] — правка не записалась (например, вернуть закрытый редактор с черновиком).
      */
     fun apply(label: String, at: LocalDate?, onFailure: (() -> Unit)? = null, build: Budget.() -> Change) {
-        scope.launch {
-            try {
-                mutex.withLock {
-                    val budget = repository.load() ?: return@withLock
-                    val change = budget.build()
-                    // Ничего не меняется (повторное касание и т. п.) — не пишем и не показываем «Отменить».
-                    if (change.isEmpty || budget.apply(change) == budget) return@withLock
-                    val day = today() ?: return@withLock
-                    val hint = at?.let {
-                        withContext(Dispatchers.Default) { Forecast(budget, day).consequence(change, it).short() }
-                    }
-                    val undo = repository.apply(change)
-                    _undo.send(UndoEvent(listOfNotNull(label, hint).joinToString(" · "), undo))
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onFailure?.invoke()
-                onError("Не удалось сохранить: ${e.message ?: e::class.simpleName}")
-            }
-        }
+        scope.launch { if (!save(label, at) { build() }) onFailure?.invoke() }
     }
+
+    /** То же, но дождаться записи: false — не записалось, человеку об этом уже сказали. [onUndo] — см. [UndoEvent]. */
+    suspend fun save(label: String, at: LocalDate?, onUndo: (() -> Unit)? = null, build: suspend Budget.() -> Change): Boolean =
+        try {
+            mutex.withLock {
+                val budget = repository.load()
+                val day = today()
+                if (budget == null || day == null) return@withLock false
+                val change = budget.build()
+                // Ничего не меняется (повторное касание и т. п.) — не пишем и не показываем «Отменить».
+                if (change.isEmpty || budget.apply(change) == budget) return@withLock true
+                val hint = at?.let {
+                    withContext(Dispatchers.Default) { Forecast(budget, day).consequence(change, it).short() }
+                }
+                val undo = repository.apply(change)
+                _undo.send(UndoEvent(listOfNotNull(label, hint).joinToString(" · "), undo, onUndo))
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onError("Не удалось сохранить: ${e.message ?: e::class.simpleName}")
+            false
+        }
 
     fun undo(event: UndoEvent) {
         scope.launch {
             try {
                 mutex.withLock { repository.apply(event.undo) }
+                event.onUndo?.invoke()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -201,7 +218,10 @@ class Editor(
         if (!draft.canSave) return
         val date = draft.date ?: day
         _quickAdd.value = null
-        apply("Добавлено", date) { addOneOff(date, amount, category, draft.note, day) }
+        apply("Записано", date) {
+            val match = Forecast(this, day).planMatch(date, amount, category)
+            addSpending(match, match != null && draft.isPlanned(match), date, amount, category, draft.note, day)
+        }
     }
 
     // ——— Карточка операции ———
@@ -368,9 +388,9 @@ class Editor(
         _adjustment.update { change(it ?: base) }
     }
 
-    /** Открыть прежнюю корректировку для правки. */
+    /** Открыть прежнюю сверку для правки. Сверку по картам не правим — сверяют заново. */
     fun openAdjustment(a: Adjustment) {
-        _adjustment.value = AdjustmentDraft.of(a)
+        _adjustment.value = if (CheckNote.parse(a.note) == null) AdjustmentDraft.of(a) else null
     }
 
     fun closeAdjustment() {
@@ -385,7 +405,12 @@ class Editor(
         val id = d.id
         apply("Сверка сохранена", d.date, { _adjustment.compareAndSet(null, d) }) {
             val f = Forecast(this, day)
-            if (id == null) f.adjust(d.date, actual, d.note) else f.updateAdjustment(id, d.date, actual, d.note)
+            val check = d.check
+            when {
+                check != null -> f.checkNow(check, d.passed.mapNotNull { f.find(it) }.filter { it.status == OpStatus.PLAN && it.date == day })
+                id == null -> f.adjust(d.date, actual, d.note)
+                else -> f.updateAdjustment(id, d.date, actual, d.note)
+            }
         }
     }
 
@@ -475,13 +500,4 @@ class Editor(
         apply("Подушка: ${amount.format()}", null, { _cushion.compareAndSet(null, d) }) { setCushion(amount, day) }
     }
 
-    // ——— Не отмечено ———
-
-    fun openUnchecked() {
-        _uncheckedOpen.value = true
-    }
-
-    fun closeUnchecked() {
-        _uncheckedOpen.value = false
-    }
 }

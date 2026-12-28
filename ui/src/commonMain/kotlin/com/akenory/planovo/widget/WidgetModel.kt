@@ -8,8 +8,13 @@ import com.akenory.planovo.core.calc.DailyAllowance
 import com.akenory.planovo.core.calc.bottom
 import com.akenory.planovo.core.calc.dailyAllowance
 import com.akenory.planovo.core.calc.dayOperations
+import com.akenory.planovo.core.calc.isRunning
+import com.akenory.planovo.core.calc.onCards
 import com.akenory.planovo.core.calc.upcoming
 import com.akenory.planovo.core.calc.zoneOf
+import com.akenory.planovo.core.edit.Change
+import com.akenory.planovo.core.edit.editAll
+import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.plusDays
@@ -19,6 +24,7 @@ import com.akenory.planovo.core.yearMonth
 import com.akenory.planovo.ui.components.labelOf
 import com.akenory.planovo.ui.components.signed
 import com.akenory.planovo.ui.edit.OpRef
+import com.akenory.planovo.ui.edit.find
 import kotlinx.datetime.LocalDate
 
 // Что показывает виджет (ТЗ 8, ТЗ дизайна 10) — общее для Android (Glance) и iPhone (WidgetKit, шаг 12.6):
@@ -28,8 +34,18 @@ import kotlinx.datetime.LocalDate
 /** Строка «ближайших»: крупные одного раздела за день — одной строкой (как на главной). */
 data class WidgetLine(val date: LocalDate, val title: String, val amount: Money, val income: Boolean)
 
-/** Сегодняшняя операция с квадратиком: [ref] — по нему касание отмечает «прошло». */
-data class WidgetOp(val ref: String, val title: String, val amount: Money, val income: Boolean, val done: Boolean)
+/**
+ * Сегодняшняя операция с квадратиком: [ref] — по нему касание отмечает «прошло». [running] — начатый бюджет периода
+ * (этап 25): потратили остаток или нет, одним касанием не ответить, поэтому квадратик открывает Planovo.
+ */
+data class WidgetOp(
+    val ref: String,
+    val title: String,
+    val amount: Money,
+    val income: Boolean,
+    val done: Boolean,
+    val running: Boolean = false,
+)
 
 /** Что показать в виджете — одним снимком. null — данных ещё нет. */
 data class WidgetModel(
@@ -92,7 +108,8 @@ data class WidgetModel(
         fun of(f: Forecast, hide: Boolean): WidgetModel {
             val budget = f.budget
             val today = f.today
-            val balance = f.balanceOn(today)
+            // Как на главной: сегодняшние планы ещё не потрачены — эти деньги на картах.
+            val balance = f.onCards()
             val bottom = f.bottom()
             val monthEnd = f.balanceOn(today.yearMonth.lastDay)
             val large = budget.settings.largeOperation
@@ -122,6 +139,7 @@ data class WidgetModel(
                         amount = op.signed(),
                         income = op.kind == SectionKind.INCOME,
                         done = op.status == OpStatus.FACT,
+                        running = op.isRunning,
                     )
                 }
             return WidgetModel(
@@ -167,6 +185,13 @@ private fun String.noRub(): String = removeSuffix("${Money.NBSP}₽").removeSuff
 
 /** Ссылка на операцию для касания квадратика: «RULE:12:20371». */
 fun encodeRef(r: OpRef): String = "${r.source.name}:${r.sourceId}:${r.nominalDate?.toEpochDays() ?: ""}"
+
+/**
+ * «Прошло» из уведомления (этап 25): отмечает названные в нём платежи [refs] одной правкой. Уже отмеченные, убранные
+ * и пропущенные за это время не трогает — человек отвечал на то, что видел.
+ */
+fun Forecast.markPassed(refs: List<String>): Change =
+    budget.editAll(refs.mapNotNull { ref -> decodeRef(ref)?.let { find(it) } }.filter { it.status == OpStatus.PLAN }) { setStatus(it, OpStatus.FACT) }
 
 fun decodeRef(s: String): OpRef? = runCatching {
     val p = s.split(':')

@@ -89,6 +89,9 @@ struct Op: Codable, Hashable {
     var spoken: String
     var income: Bool
     var done: Bool
+    /// Начатый бюджет недели: потратили остаток или нет, касанием не ответить — квадратик открывает Planovo.
+    /// Нет в снимках до этапа 25.
+    var running: Bool?
 }
 
 /// Просьба приложению: отметить операцию [ref] — «прошло» ([done]) или обратно в план.
@@ -399,19 +402,24 @@ struct UpcomingRow: View {
 /// Сегодняшняя операция: квадратик «прошло» (iOS 17 — прямо в виджете), название, сумма.
 struct TodayRow: View {
     let op: Op
+    let day: String
     let margin: CGFloat
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let c = Palette.of(scheme)
         HStack(spacing: 0) {
-            Button(intent: MarkDoneIntent(ref: op.ref, shownDone: op.done)) {
-                Image(systemName: op.done ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 17)).foregroundStyle(c.ink)
-                    .frame(width: margin, height: 28)
+            let box = Image(systemName: op.done ? "checkmark.square.fill" : "square")
+                .font(.system(size: 17)).foregroundStyle(c.ink)
+                .frame(width: margin, height: 28)
+            if op.running == true {
+                Link(destination: URL(string: "planovo://open?to=feed:\(day)")!) { box }
+                    .accessibilityLabel("\(op.title): открыть Planovo — потратили остальное или нет")
+            } else {
+                Button(intent: MarkDoneIntent(ref: op.ref, shownDone: op.done)) { box }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(op.done ? "\(op.title): прошло; вернуть в план" : "\(op.title): отметить «прошло»")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(op.done ? "\(op.title): прошло; вернуть в план" : "\(op.title): отметить «прошло»")
             Text(op.title).font(.system(size: 13)).foregroundStyle(op.done ? c.pencil : c.text).strikethrough(op.done).lineLimit(1)
                 .padding(.leading, 8)
             Spacer(minLength: 6)
@@ -498,7 +506,7 @@ struct LargeView: View {
             if day.upcoming.isEmpty { NoUpcoming() }
             if !day.today.isEmpty {
                 Rule()
-                ForEach(day.today.prefix(3), id: \.ref) { op in TodayRow(op: op, margin: Margins.big) }
+                ForEach(day.today.prefix(3), id: \.ref) { op in TodayRow(op: op, day: day.date, margin: Margins.big) }
             }
             Spacer(minLength: 0)
         }

@@ -1,7 +1,11 @@
 package com.akenory.planovo.ui.more
 
 import com.akenory.planovo.core.Money
+import com.akenory.planovo.core.calc.CardSum
+import com.akenory.planovo.core.calc.CheckNote
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.edit.apply
+import com.akenory.planovo.core.edit.checkNow
 import com.akenory.planovo.core.io.PlanovoFile
 import com.akenory.planovo.core.model.Adjustment
 import com.akenory.planovo.core.model.Purchase
@@ -17,12 +21,41 @@ class AdjustmentDraftTest {
     private val budget = PlanovoFile.decode(requireNotNull(javaClass.getResource("/golden/demo.planovo.json")).readText())
     private val forecast = Forecast(budget, today = LocalDate(2026, 10, 8))
 
+    /** Сверка по картам (этап 25): складывает приложение, долг по кредитке — лимит минус доступно. */
     @Test
-    fun morningIsYesterdayEveningIsToday() {
-        val morning = AdjustmentDraft.new(forecast, hour = 9)
-        assertEquals(LocalDate(2026, 10, 7), morning.date)
-        assertTrue(morning.negative, "в долгу по кредиткам — «в минусе»")
-        assertEquals(LocalDate(2026, 10, 8), AdjustmentDraft.new(forecast, hour = 21).date)
+    fun cardsAreAddedUp() {
+        val first = AdjustmentDraft.now(forecast)
+        assertEquals(LocalDate(2026, 10, 8), first.date)
+        assertEquals(listOf(CardInput("Карта")), first.cards, "сверок по картам ещё не было — одна пустая карта")
+        assertNull(first.actual, "суммы нет — сохранять нечего")
+
+        val d = first.copy(cards = listOf(CardInput("Карта Паши", "12 340"), CardInput("Кредитка", "110 400,50", limit = "300 000")))
+        assertEquals(Money(1_234_000 - 18_959_950), d.actual)
+        assertEquals(d.actual, d.check?.total)
+        assertNull(d.copy(cards = d.cards!!.map { if (it.isCredit) it.copy(limit = "") else it }).actual, "без лимита долг не посчитать")
+        assertEquals("Не похоже на сумму", CardInput("Карта", "12 рублей").amountError)
+    }
+
+    /** Карты и лимиты помнит прошлая сверка: в следующий раз остаётся ввести суммы; в тот же день стоят и они. */
+    @Test
+    fun cardsAreRememberedFromTheLastCheck() {
+        val note = CheckNote(forecast.today, Money.rub(-71_600), listOf(CardSum("Карта Паши", Money.rub(12_340)), CardSum("Кредитка", Money.rub(216_060), Money.rub(300_000))))
+        val checked = budget.apply(forecast.checkNow(note))
+        val again = AdjustmentDraft.now(Forecast(checked, today = LocalDate(2026, 10, 8)))
+        assertEquals(note.cards, again.cards!!.map { it.sum })
+        val later = AdjustmentDraft.now(Forecast(checked, today = LocalDate(2026, 10, 20)))
+        assertEquals(listOf("Карта Паши", "Кредитка"), later.cards!!.map { it.name })
+        assertTrue(later.cards!!.all { it.amount.isEmpty() }, "суммы вводят заново")
+        assertEquals(Money.rub(300_000), Money.parse(later.cards!![1].limit!!), "лимит уже стоит")
+    }
+
+    @Test
+    fun anotherDayStartsFromYesterday() {
+        val past = AdjustmentDraft.past(forecast)
+        assertEquals(LocalDate(2026, 10, 7), past.date)
+        assertTrue(past.negative, "в долгу по кредиткам — «в минусе»")
+        assertNull(past.cards)
+        assertNull(past.check, "сверка на другой день — одной суммой, без карт")
     }
 
     @Test

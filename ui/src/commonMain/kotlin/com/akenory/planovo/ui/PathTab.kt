@@ -223,7 +223,7 @@ internal fun PathTab(
                         name = model.defaultName(),
                         rank = path.rank,
                         stepsDone = path.steps?.done ?: 0,
-                        stepsTotal = path.steps?.total ?: 0,
+                        stepsTotal = path.stepsTotal,
                         month = today.yearMonth.toString(),
                         monthSteps = budget.monthSteps(today),
                     ),

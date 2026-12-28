@@ -53,6 +53,7 @@ import com.akenory.planovo.ui.components.ScreenTitle
 import com.akenory.planovo.ui.components.SectionTitle
 import com.akenory.planovo.ui.components.Spread
 import com.akenory.planovo.ui.components.hand
+import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.components.largeFont
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.sheetText
@@ -186,20 +187,24 @@ private fun RulesContent(forecast: Forecast, editor: Editor, onOpen: (Rule) -> U
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.section.name, style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
-                        Text(
-                            "${s.rules.size} ${Words.plural(s.rules.size, "статья", "статьи", "статей")}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = n.pencil,
+                    val sum: @Composable () -> Unit = {
+                        Amount(
+                            if (income) s.monthly else -s.monthly,
+                            MoneyText.list,
+                            color = if (income) LocalSemanticColors.current.good else n.text,
+                            showPlus = income,
                         )
                     }
-                    Amount(
-                        if (income) s.monthly else -s.monthly,
-                        MoneyText.list,
-                        color = if (income) LocalSemanticColors.current.good else n.text,
-                        showPlus = income,
-                    )
+                    NameAndValue(Modifier.weight(1f), value = sum) {
+                        Column {
+                            Text(s.section.name, style = MaterialTheme.typography.titleMedium, color = n.text, modifier = Modifier.semantics { heading() })
+                            Text(
+                                "${s.rules.size} ${Words.plural(s.rules.size, "статья", "статьи", "статей")}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = n.pencil,
+                            )
+                        }
+                    }
                     Icon(
                         PlanovoIcons.Chevron,
                         contentDescription = null,

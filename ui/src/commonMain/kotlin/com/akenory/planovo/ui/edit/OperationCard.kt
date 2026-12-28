@@ -40,8 +40,13 @@ import androidx.compose.ui.unit.dp
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.CheckNote
 import com.akenory.planovo.core.calc.OperationSource
+import com.akenory.planovo.core.calc.editedAmount
+import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.edit.Change
+import com.akenory.planovo.core.edit.closeRest
+import com.akenory.planovo.core.edit.doneOn
 import com.akenory.planovo.core.edit.apply
 import com.akenory.planovo.core.edit.canMoveFrom
 import com.akenory.planovo.core.edit.consequence
@@ -74,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import com.akenory.planovo.ui.components.InkButton
+import com.akenory.planovo.ui.components.InkButtons
 import com.akenory.planovo.ui.components.OutlineButton
 import com.akenory.planovo.ui.components.PenButton
 import com.akenory.planovo.ui.components.WriteField
@@ -129,6 +135,9 @@ fun OperationCardContent(
     val label = budget.labelOf(op)
     val rule = budget.ruleOf(op)
     val editable = op.isEditable
+    // Бюджет, который ещё идёт: крупно — остаток, правят — его целиком (этап 25).
+    val running = op.envelope?.takeIf { op.isRunning }
+    val whole = op.editedAmount
     var ask by rememberSaveable { mutableStateOf<Ask?>(null) }
     var moveTo by rememberSaveable { mutableStateOf<Long?>(null) } // epoch day выбранной даты переноса
     var pickingDate by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +183,7 @@ fun OperationCardContent(
                 Modifier
                     .fillMaxWidth()
                     .clickable(enabled = editable, onClickLabel = "изменить сумму") {
-                        editor.updateCard { it.copy(amount = AmountInput.of(op.amount)) }
+                        editor.updateCard { it.copy(amount = AmountInput.of(whole)) }
                     },
             ) {
                 // Карточку открыли сами — сумма видна и при скрытых суммах (как в 0.7 и как на клавиатуре правки).
@@ -187,14 +196,20 @@ fun OperationCardContent(
                         kopecks = true,
                     )
                 }
-                if (editable) Text("коснитесь, чтобы изменить сумму", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                if (editable) {
+                    Text(
+                        if (running != null) "осталось · коснитесь, чтобы изменить бюджет" else "коснитесь, чтобы изменить сумму",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
             }
         } else {
             // У возврата (отрицательная сумма) знак сохраняется: клавиатура вводит только величину.
             val newAmount = AmountInput.parse(editing)?.let { if (op.amount.isNegative) -it else it }
             val onKey: (Char) -> Unit = { key -> editor.updateCard { it.copy(amount = AmountInput.press(it.amount ?: "", key)) } }
             val clear = { editor.updateCard { it.copy(amount = "") } }
-            val canSave = newAmount != null && newAmount.kopecks != 0L && newAmount != op.amount
+            val canSave = newAmount != null && newAmount.kopecks != 0L && newAmount != whole
             val save = {
                 if (newAmount != null) {
                     if (op.isRule) ask = Ask.AMOUNT else done("Сумма изменена", op.date) { setAmount(op, newAmount) }
@@ -214,7 +229,7 @@ fun OperationCardContent(
             AmountKeypad(onKey = onKey, onClear = clear, onDone = save, doneEnabled = canSave)
             // До сохранения видно последствие (ТЗ 5.3): «Остаток 31.10: … → … · дно …» — листочком под клавиатурой.
             val preview by produceState<String?>(null, editing, forecast) {
-                value = if (newAmount == null || newAmount == op.amount) null else withContext(Dispatchers.Default) {
+                value = if (newAmount == null || newAmount == whole) null else withContext(Dispatchers.Default) {
                     forecast.consequence(budget.setAmount(op, newAmount), op.date).text()
                 }
             }
@@ -224,7 +239,7 @@ fun OperationCardContent(
                 fun money(m: com.akenory.planovo.core.Money) = m.abs().format(withKopecks = m.kopecks % 100 != 0L)
                 Sticky(Modifier.fillMaxWidth(), fill = LocalNotebook.current.highlight) {
                     Text(
-                        "${money(now)} вместо ${money(op.amount)}. " + (if (op.isRule) "Если только этот раз: $consequence" else consequence),
+                        "${money(now)} вместо ${money(whole)}. " + (if (op.isRule) "Если только этот раз: $consequence" else consequence),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -234,18 +249,29 @@ fun OperationCardContent(
         // Свойства — плиткой, строками «подпись — значение».
         Sticky(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoRow("Дата", Words.fullDate(op.date).replaceFirstChar { it.uppercaseChar() } +
-                    (op.plannedDate?.takeIf { it != op.date }?.let { " · по плану ${Words.short(it)}" } ?: ""))
+                if (running != null) {
+                    InfoRow("Период", if (running.from == running.to) Words.dayMonth(running.to) else Words.period(running.from, running.to))
+                } else {
+                    InfoRow("Дата", Words.fullDate(op.date).replaceFirstChar { it.uppercaseChar() } +
+                        (op.plannedDate?.takeIf { it != op.date }?.let { " · по плану ${Words.short(it)}" } ?: ""))
+                }
                 InfoRow(
                     "Статус",
                     when {
                         op.status == OpStatus.FACT -> "прошло"
                         op.status == OpStatus.SKIPPED -> "пропущено — в расчёт не входит"
+                        running != null && op.needsCheck -> "не отмечено — срок прошёл"
+                        running != null -> "идёт до ${Words.dayMonth(running.to)}"
                         op.needsCheck -> "не отмечено — день прошёл"
                         else -> "план"
                     },
                     if (op.needsCheck) semantic.warning else colors.onSurface,
                 )
+                if (running != null) {
+                    InfoRow("Бюджет", running.whole.format())
+                    if (running.spent > Money.ZERO) InfoRow("Потрачено", running.spent.format())
+                    if (running.partial) InfoRow("После сверки", running.planned.format())
+                }
                 who?.let { InfoRow("Внесено", it) }
                 if (rule != null) {
                     // ТЗ 5.3: «Регулярная: каждое 10-е» и переход к правилу. Шрифт крупнее обычного — «К правилу» строкой ниже,
@@ -270,10 +296,21 @@ fun OperationCardContent(
         // Корректировка счёта (ТЗ 4.6): сумма из банка, правка и удаление.
         val adjustment = if (op.source == OperationSource.ADJUSTMENT) budget.adjustments.firstOrNull { it.id == op.sourceId } else null
         if (adjustment != null) {
-            InfoRow("В банке на конец дня", adjustment.actual.format(withKopecks = true))
-            forecast.calculatedOn(adjustment.date)?.let { InfoRow("По расчёту", it.format(withKopecks = true)) }
+            val check = CheckNote.parse(adjustment.note)
+            if (check != null) {
+                InfoRow("На картах", check.total.format(withKopecks = true))
+                if (check.cards.size > 1) check.cards.forEach { InfoRow(it.name, it.net.format(withKopecks = true)) }
+                InfoRow("По записям", (check.total - op.effect).format(withKopecks = true))
+            } else {
+                InfoRow("В банке на конец дня", adjustment.actual.format(withKopecks = true))
+                forecast.calculatedOn(adjustment.date)?.let { InfoRow("По расчёту", it.format(withKopecks = true)) }
+            }
             ButtonPair(
-                { m -> OutlineButton(onClick = { onOpenAdjustment(adjustment) }, contentPadding = TightButton, modifier = m) { Text("Изменить") } },
+                { m ->
+                    OutlineButton(onClick = { onOpenAdjustment(adjustment) }, contentPadding = TightButton, modifier = m) {
+                        Text(if (check != null) "Сверить заново" else "Изменить")
+                    }
+                },
                 { m ->
                     OutlineButton(
                         onClick = { done("Сверка удалена", op.date) { deleteAdjustment(adjustment.id) } },
@@ -297,6 +334,15 @@ fun OperationCardContent(
             )
 
             // Строка заметки уже даёт черту — вторую линию перед кнопками не рисуем.
+            if (running != null) {
+                RestQuestion(
+                    op, running.started,
+                    onSpent = { done("Потратили", op.date) { doneOn(op, minOf(forecast.today, running.to)) } },
+                    onLeft = { done("Не потратили", op.date) { closeRest(op) } },
+                )
+                PenButton(onClick = { ask = Ask.DELETE }, colors = InkButtons.danger()) { Text("Удалить") }
+                return@Column
+            }
             ButtonPair(
                 { m ->
                     if (op.status == OpStatus.FACT) {
@@ -415,6 +461,21 @@ fun OperationCardContent(
         )
         null -> Unit
     }
+}
+
+/** Остаток бюджета: ушёл без записей или деньги целы. Бюджет закрывают этим ответом, а не «прошло». */
+@Composable
+private fun RestQuestion(op: Operation, started: Boolean, onSpent: () -> Unit, onLeft: () -> Unit) {
+    val rest = op.amount.format(withKopecks = op.amount.kopecks % 100 != 0L)
+    Text(
+        if (started) "Остальные $rest потратили?" else "$rest потратили?",
+        style = MaterialTheme.typography.titleMedium,
+        color = LocalNotebook.current.text,
+    )
+    ButtonPair(
+        { m -> InkButton(onClick = onSpent, contentPadding = TightButton, modifier = m) { Text("Потратили") } },
+        { m -> OutlineButton(onClick = onLeft, contentPadding = TightButton, modifier = m) { Text("Не потратили") } },
+    )
 }
 
 @Composable

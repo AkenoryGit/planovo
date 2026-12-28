@@ -72,7 +72,9 @@ import com.akenory.planovo.ui.components.SectionTitle
 import com.akenory.planovo.ui.components.Sticky
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.hand
+import com.akenory.planovo.ui.components.NameAndValue
 import com.akenory.planovo.ui.components.largeFont
+import com.akenory.planovo.ui.components.titleLines
 import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.edit.CategoryPickerDialog
 import com.akenory.planovo.ui.theme.HandText
@@ -199,12 +201,12 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                 Text(path.name, style = HandText.screen.hand(), color = n.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                 Hint("ранг ${path.rank} из ${Ranks.MAX}" + (path.rankDate?.let { " · с ${Words.dayMonth(it, withYear = it.year != path.today.year)}" } ?: ""))
                 if (steps != null && next != null && !path.paused) {
-                    val part = ((steps.done + steps.partial) / steps.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val part = ((steps.done + steps.partial) / path.stepsTotal.coerceAtLeast(1)).coerceIn(0f, 1f)
                     Box(
                         Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(n.border, RoundedCornerShape(4.dp))
-                            .clearAndSetSemantics { contentDescription = stepsSpoken(steps) },
+                            .clearAndSetSemantics { contentDescription = stepsSpoken(steps, path.stepsTotal) },
                     ) { Box(Modifier.fillMaxWidth(part).height(8.dp).background(n.ink, RoundedCornerShape(4.dp))) }
-                    Hint("${steps.done} из ${steps.total} шагов до «${Ranks.name(next)}»")
+                    Hint("${steps.done} из ${path.stepsTotal} шагов до «${Ranks.name(next)}»")
                 }
             }
         }
@@ -241,7 +243,7 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
                     color = n.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                val total = steps.total + if (path.topUp != null) 1 else 0
+                val total = path.stepsTotal
                 Hint("шаг ${minOf(steps.done + 1, total)} из $total · шаг — ${moneyText(steps.size)}" + if (allSteps) "" else " · все шаги ›")
                 if (allSteps) AllSteps(path, steps, Ranks.name(next))
             }
@@ -254,15 +256,17 @@ fun PathContent(budget: Budget, path: PathView, goals: Goals, actions: PathActio
             Sticky(Modifier.fillMaxWidth()) {
                 SectionTitle("Ближайшие победы")
                 loans.take(3).forEach { p ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        val payoff = p.payoff!!
-                        val left = p.points.count { it.date > path.today && it.date <= payoff }
+                    val payoff = p.payoff!!
+                    val left = p.points.count { it.date > path.today && it.date <= payoff }
+                    val until: @Composable () -> Unit = {
                         Text(
                             if (left in 1..3) "ещё ${Words.payments(left)}" else Words.month(payoff.yearMonth).lowercase(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (left in 1..3) semantic.good else n.pencil,
                         )
+                    }
+                    NameAndValue(Modifier.fillMaxWidth().heightIn(min = 40.dp), value = until) {
+                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines(), overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

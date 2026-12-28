@@ -64,7 +64,6 @@ interface PrefsStore {
     fun device(): DevicePrefs
     fun setTheme(mode: ThemeMode)
     fun setSecure(on: Boolean)
-    fun setGrid(on: Boolean)
     fun setPartnerSpends(on: Boolean)
     fun setReminder(kind: ReminderKind, on: Boolean)
     fun setReminderTime(kind: ReminderKind, minutes: Int)
@@ -131,7 +130,7 @@ class PlanovoModel(
 
     private val _device = MutableStateFlow(prefs.device())
 
-    /** Настройки этого телефона: тема, клетка, уведомления, автокопия (ТЗ 5.5). */
+    /** Настройки этого телефона: тема, уведомления, автокопия (ТЗ 5.5). */
     override val device: StateFlow<DevicePrefs> = _device.asStateFlow()
 
     /** Платформа поменяла настройку сама (папка автокопий) — перечитать. */
@@ -141,11 +140,6 @@ class PlanovoModel(
 
     override fun setTheme(mode: ThemeMode) {
         prefs.setTheme(mode)
-        refreshDevice()
-    }
-
-    override fun setGrid(on: Boolean) {
-        prefs.setGrid(on)
         refreshDevice()
     }
 

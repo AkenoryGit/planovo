@@ -39,8 +39,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Forecast
+import com.akenory.planovo.core.calc.PlanMatch
+import com.akenory.planovo.core.calc.PlanMatchKind
 import com.akenory.planovo.core.calc.frequentCategories
+import com.akenory.planovo.core.calc.lastCheck
+import com.akenory.planovo.core.calc.nameOf
+import com.akenory.planovo.core.calc.planMatch
 import com.akenory.planovo.core.calc.subcategories
 import com.akenory.planovo.core.calc.topCategories
 import com.akenory.planovo.core.model.Budget
@@ -49,6 +55,7 @@ import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.plusDays
 import com.akenory.planovo.core.text.AmountInput
 import com.akenory.planovo.core.text.Words
+import com.akenory.planovo.ui.components.ActionChip
 import com.akenory.planovo.ui.components.CategoryBadge
 import com.akenory.planovo.ui.theme.LocalSemanticColors
 import kotlinx.datetime.LocalDate
@@ -57,6 +64,7 @@ import com.akenory.planovo.ui.components.ChoiceWord
 import com.akenory.planovo.ui.components.InkButton
 import com.akenory.planovo.ui.components.NoteChip
 import com.akenory.planovo.ui.components.PenButton
+import com.akenory.planovo.ui.components.moneyText
 import com.akenory.planovo.ui.components.WriteField
 import com.akenory.planovo.ui.components.PaperSheet
 import com.akenory.planovo.ui.components.paper
@@ -165,7 +173,7 @@ fun QuickAddContent(
                             onChange { it.copy(categoryId = c.id, subcategoryId = null) }
                         }
                     }
-                    NoteChip(selected = false, onClick = { pickingCategory = true }, label = { Text("Все…") })
+                    ActionChip(onClick = { pickingCategory = true }) { Text("Все…") }
                 }
                 draft.categoryId?.let { parent ->
                     val subs = budget.subcategories(parent)
@@ -187,6 +195,14 @@ fun QuickAddContent(
                     }
                 }
 
+                // Сверка, которая уже включает этот день.
+                val anchor = budget.adjustments.filter { it.date >= date }.minByOrNull { it.date }
+                val match = remember(forecast, draft.categoryId, draft.subcategoryId, date, draft.amount) { forecast.matchOf(draft) }
+                // Бюджет сверенного дня не спрашиваем: трата уже в остатке.
+                if (match != null && (match.kind != PlanMatchKind.BUDGET || anchor == null)) {
+                    PlanQuestion(forecast, match, draft) { yes -> onChange { it.copy(planned = yes, plannedFor = OpRef.of(match.operation)) } }
+                }
+
                 // Дата: «Сегодня» по умолчанию, «Вчера», календарь. Будущая — план, сегодня и раньше — факт.
                 Text("Дата", style = MaterialTheme.typography.labelLarge, color = n.pencil)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,21 +216,22 @@ fun QuickAddContent(
                         label = { Text(if (other) Words.weekdayDate(date, today) else "Другая") },
                     )
                 }
-                Text(
-                    if (date > today) "Будущая дата — запишется в план" else "Запишется как факт",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = n.pencil,
-                )
-                // День уже сверен с банком: корректировка — якорь, трата войдёт в неё, остаток после сверки не сдвинется.
-                // Предупреждение — листочек с оранжевой рамкой (ТЗ дизайна 6).
-                forecast.budget.adjustments.filter { it.date >= date }.minByOrNull { it.date }?.let { adj ->
+                if (date > today) Text("Будущая дата — запишется в план", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+                // День уже сверен с банком — трата в той сумме: предупреждение — листочек с оранжевой рамкой (ТЗ дизайна 6).
+                if (anchor != null) {
                     Sticky(Modifier.fillMaxWidth(), border = semantic.warning, fill = semantic.warningContainer) {
                         Text(
-                            "Остаток на ${Words.short(adj.date)} сверен с банком: операция с этой датой считается уже " +
-                                "учтённой в той сумме и прогноз не сдвинет. Если она была после сверки — сверьтесь снова.",
+                            "Остаток на ${Words.short(anchor.date)} сверен с банком — " +
+                                (if (draft.income) "это поступление в нём уже учтено." else "эта трата в нём уже учтена."),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                } else if (date == today && forecast.lastCheck().let { it.isAdjustment && it.date == today }) {
+                    Text(
+                        "Сегодня уже сверялись. Если это было до сверки, выберите «Вчера» — иначе посчитается дважды.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = n.pencil,
+                    )
                 }
 
                 WriteField(
@@ -244,7 +261,7 @@ fun QuickAddContent(
                     onClear = clear,
                     backspace = false,
                 )
-                SaveSummary(budget, draft, date, today)
+                SaveSummary(forecast, draft, date)
                 // «Сохранить» — высокая «✓» на клавиатуре; пока открыта клавиатура телефона (заметка) — кнопкой.
                 if (!imeVisible) {
                     AmountKeypad(onKey = onKey, onClear = clear, onDone = onSave, doneEnabled = draft.canSave)
@@ -283,12 +300,72 @@ fun QuickAddContent(
     }
 }
 
+/** Что в плане похоже на то, что вносят; null — ничего (или статья ещё не выбрана). */
+private fun Forecast.matchOf(draft: QuickAddDraft): PlanMatch? =
+    (draft.subcategoryId ?: draft.categoryId)?.let { planMatch(draft.date ?: today, draft.total?.takeIf { sum -> sum > Money.ZERO }, it) }
+
+/**
+ * «Это по плану?» (этап 25): трата, которая уже есть в плане, не должна вычесться дважды. Платёж отметится на сумму по
+ * факту; бюджет на период уменьшится сам — о нём только строка; про уже отмеченный спрашиваем, входит ли трата в него.
+ */
+@Composable
+private fun PlanQuestion(forecast: Forecast, match: PlanMatch, draft: QuickAddDraft, onAnswer: (Boolean) -> Unit) {
+    val n = LocalNotebook.current
+    val op = match.operation
+    val name = "«${forecast.budget.nameOf(op)}»"
+    val yes = draft.isPlanned(match)
+    val amount = draft.total?.takeIf { it > Money.ZERO }
+    val small = MaterialTheme.typography.bodySmall
+    val envelope = op.envelope
+    val until = envelope?.let { if (it.from == it.to) "на ${Words.relativeDay(it.to, forecast.today)}" else "до ${Words.dayMonth(it.to)}" }.orEmpty()
+    when (match.kind) {
+        PlanMatchKind.PAYMENT -> Column {
+            Text("Это $name из плана — ${moneyText(op.amount)}, ${Words.dayMonth(op.date)}?", style = MaterialTheme.typography.bodyLarge, color = n.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NoteChip(selected = yes, onClick = { onAnswer(true) }, label = { Text("Да, по плану") })
+                NoteChip(selected = !yes, onClick = { onAnswer(false) }, label = { Text("Нет, отдельно") })
+            }
+            if (yes && amount != null && amount != op.amount) {
+                Text("Запишем ${moneyText(amount)} вместо ${moneyText(op.amount)}.", style = small, color = n.pencil)
+            }
+        }
+        PlanMatchKind.BUDGET -> {
+            val rest = envelope?.rest ?: op.amount
+            Column {
+                Text(
+                    when {
+                        rest == Money.ZERO -> "Бюджет $name $until уже потрачен."
+                        !yes -> "Отдельно от бюджета $name."
+                        amount == null -> "Из бюджета $name: осталось ${moneyText(rest)} $until."
+                        amount > rest -> "Из бюджета $name $until — на ${moneyText(amount - rest)} больше, чем осталось."
+                        else -> "Из бюджета $name: останется ${moneyText(rest - amount)} $until."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = n.text,
+                )
+                if (rest > Money.ZERO) {
+                    PenButton(onClick = { onAnswer(!yes) }) { Text(if (yes) "Считать отдельно" else "Взять из бюджета") }
+                }
+            }
+        }
+        PlanMatchKind.MARKED -> Column {
+            Text("$name $until уже отмечено: ${moneyText(op.amount)}. Эта трата —", style = MaterialTheme.typography.bodyLarge, color = n.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NoteChip(selected = !yes, onClick = { onAnswer(false) }, label = { Text("сверх этого") })
+                NoteChip(selected = yes, onClick = { onAnswer(true) }, label = { Text("входит сюда") })
+            }
+        }
+    }
+}
+
 /**
  * Что сохранится — прямо над «Сохранить»: значок и статья, день («сегодня», «вчера», «пт 16 окт»), будущая — «в план».
  * Не хватает суммы или статьи — об этом здесь же.
  */
 @Composable
-private fun SaveSummary(budget: Budget, draft: QuickAddDraft, date: LocalDate, today: LocalDate) {
+private fun SaveSummary(forecast: Forecast, draft: QuickAddDraft, date: LocalDate) {
+    val budget = forecast.budget
+    val today = forecast.today
     val n = LocalNotebook.current
     val problem = when {
         draft.amount.isNotEmpty() && draft.total?.let { it.kopecks > 0 } != true -> "Сумма должна быть больше нуля"
@@ -305,13 +382,14 @@ private fun SaveSummary(budget: Budget, draft: QuickAddDraft, date: LocalDate, t
         add(category.name + (sub?.let { " · ${it.name}" } ?: ""))
         add(Words.relativeDay(date, today))
         if (date > today) add("в план")
+        if (forecast.matchOf(draft)?.let { it.kind == PlanMatchKind.PAYMENT && draft.isPlanned(it) } == true) add("по плану")
     }.joinToString(" · ")
     SaveLine(words, leading = { CategoryBadge(budget, category.id, size = 24.dp) })
 }
 
 /** Чип статьи со значком «цветным карандашом» 24 dp (ТЗ дизайна 7); у выбранного значок — на белом кружке. */
 @Composable
-private fun CategoryChip(budget: Budget, category: Category, selected: Boolean, onClick: () -> Unit) {
+internal fun CategoryChip(budget: Budget, category: Category, selected: Boolean, onClick: () -> Unit) {
     val sheet = LocalNotebook.current.sheet
     val large = largeFont()
     NoteChip(

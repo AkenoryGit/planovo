@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,16 +42,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.CheckNote
 import com.akenory.planovo.core.calc.OperationSource
+import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.SectionKind
+import com.akenory.planovo.core.text.Words
 import com.akenory.planovo.ui.theme.LocalSemanticColors
 import com.akenory.planovo.ui.theme.MoneyText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -68,7 +75,11 @@ import androidx.compose.runtime.remember
 data class OpLabel(val title: String, val subtitle: String?)
 
 fun Budget.labelOf(op: Operation): OpLabel {
-    val categoryId = op.categoryId ?: return OpLabel(op.title.ifBlank { "Сверка с банком" }, op.note.ifBlank { null })
+    val categoryId = op.categoryId ?: return OpLabel(
+        op.title.ifBlank { "Сверка с банком" },
+        // Первая строка заметки сверки — карты и суммы для самого приложения; здесь — только написанное человеком.
+        (CheckNote.parse(op.note)?.let { check -> check.comment.ifBlank { "по картам, ${Words.short(check.date)}" } } ?: op.note).ifBlank { null },
+    )
     val category = category(categoryId)
     val parent = category.parentId?.let { category(it) }
     val title = op.title.ifBlank { category.name }
@@ -78,6 +89,20 @@ fun Budget.labelOf(op: Operation): OpLabel {
         op.note.ifBlank { null },
     ).joinToString(" · ").ifBlank { null }
     return OpLabel(title, subtitle)
+}
+
+/**
+ * Бюджет периода под названием: «до 02.01 · осталось из 6 500 ₽» (сумма строки — сколько осталось); null — это не
+ * бюджет или он уже отмечен.
+ */
+@Composable
+@ReadOnlyComposable
+fun budgetNote(op: Operation): String? {
+    val envelope = op.envelope?.takeIf { op.status == OpStatus.PLAN } ?: return null
+    return listOfNotNull(
+        "до ${Words.short(envelope.to)}".takeIf { envelope.from != envelope.to },
+        if (envelope.started) "осталось из ${moneyText(envelope.whole)}" else null,
+    ).joinToString(" · ").ifEmpty { null }
 }
 
 /** Сумма со знаком для экрана: доход «+», расход «−», корректировка — как есть. */
@@ -144,6 +169,31 @@ fun StatusMark(op: Operation, size: Dp = 24.dp) {
                 drawCircle(semantic.warning, r * 0.36f)
             }
             else -> drawCircle(n.border, r - line / 2f, style = Stroke(line))
+        }
+    }
+}
+
+/**
+ * Галочка выбора («Разбор», сверка): скруглённый квадрат — в отличие от круга «прошло», это ещё не отметка, а то,
+ * что войдёт в кнопку под списком.
+ */
+@Composable
+fun SelectMark(checked: Boolean, size: Dp = 24.dp) {
+    val n = LocalNotebook.current
+    Canvas(Modifier.size(size)) {
+        val line = 2.dp.toPx()
+        val corner = CornerRadius(7.dp.toPx())
+        if (checked) {
+            drawRoundRect(n.accent, cornerRadius = corner)
+            handCheck(Rect(Offset.Zero, this.size), n.onAccent, strokeWidth = 2.4.dp.toPx())
+        } else {
+            drawRoundRect(
+                n.pencil,
+                topLeft = Offset(line / 2f, line / 2f),
+                size = Size(this.size.width - line, this.size.height - line),
+                cornerRadius = corner,
+                style = Stroke(line),
+            )
         }
     }
 }
@@ -235,7 +285,8 @@ private fun BadgeTile(color: Color, size: Dp, content: @Composable BoxScope.(Col
 /**
  * Строка операции: отметка, значок статьи, название и заметка, сумма.
  * [onClick] — карточка операции; [onLongClick] — выбор нескольких; [onMark] — касание кружка
- * («прошло как в плане» одним касанием, ТЗ 6); [selected] — строка выбрана.
+ * («прошло как в плане» одним касанием, ТЗ 6); [selected] — строка выбрана. [checked] — вместо отметки галочка
+ * выбора ([SelectMark]), [onMark] её переключает; [day] — подпись дня, когда список не разбит по дням.
  */
 @Composable
 fun OperationRow(
@@ -247,8 +298,11 @@ fun OperationRow(
     onLongClick: (() -> Unit)? = null,
     onMark: (() -> Unit)? = null,
     selected: Boolean = false,
+    checked: Boolean? = null,
+    day: String? = null,
 ) {
     val label = budget.labelOf(op)
+    val subtitle = listOfNotNull(day, budgetNote(op), label.subtitle).joinToString(" · ").ifEmpty { null }
     val skipped = op.status == OpStatus.SKIPPED
     val colors = MaterialTheme.colorScheme
     val clickModifier = if (onClick != null || onLongClick != null) {
@@ -268,17 +322,23 @@ fun OperationRow(
     ) {
         if (onMark != null && op.source != OperationSource.ADJUSTMENT && op.source != OperationSource.CUSHION) {
             // Зона касания кружка — 48 dp (ТЗ 6: доступность).
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        onClickLabel = if (op.status == OpStatus.FACT) "вернуть в план" else "отметить: прошло",
-                        role = Role.Checkbox,
-                        onClick = onMark,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) { StatusMark(op) }
+            val touch = if (checked != null) {
+                Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = { onMark() })
+                    .semantics { contentDescription = "${label.title} — прошло" }
+            } else {
+                Modifier.clickable(
+                    onClickLabel = when {
+                        op.status == OpStatus.FACT -> "вернуть в план"
+                        op.isRunning -> "потратили или нет"
+                        else -> "отметить: прошло"
+                    },
+                    role = Role.Checkbox,
+                    onClick = onMark,
+                )
+            }
+            Box(Modifier.size(48.dp).clip(CircleShape).then(touch), contentAlignment = Alignment.Center) {
+                if (checked != null) SelectMark(checked) else StatusMark(op)
+            }
         } else {
             StatusMark(op)
         }
@@ -309,7 +369,7 @@ fun OperationRow(
                 onTextLayout = { titleLayout = it },
                 modifier = if (skipped) Modifier.handStrike(strikeColor, seed = label.title.hashCode()) { titleLayout } else Modifier,
             )
-            label.subtitle?.let {
+            subtitle?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,

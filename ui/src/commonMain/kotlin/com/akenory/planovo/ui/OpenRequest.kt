@@ -11,11 +11,13 @@ import kotlinx.datetime.LocalDate
 sealed interface OpenRequest {
     data object QuickAdd : OpenRequest
     data class Feed(val date: LocalDate) : OpenRequest
+
+    /** Вчерашние платежи без отметки — «Разбор» (до этапа 25 — отдельный список «Не отмечено»). */
     data object Unchecked : OpenRequest
     data object Adjustment : OpenRequest
     data object Home : OpenRequest
 
-    /** Недельный разбор (этап 15а). */
+    /** «Разбор» (этапы 15а и 25): и раз в неделю, и после перерыва. */
     data object Week : OpenRequest
 
     /** Итоги месяца (1-го числа). */
@@ -48,7 +50,7 @@ sealed interface OpenRequest {
     }
 }
 
-/** Куда ведёт касание уведомления (ТЗ 8): быстрое добавление, лента на дату, «Не отмечено», корректировка. */
+/** Куда ведёт касание уведомления (ТЗ 8): быстрое добавление, лента на дату, «Разбор», сверка. */
 fun Reminder.openRequest(): OpenRequest = when (kind) {
     ReminderKind.ENTER_SPENDING -> OpenRequest.QuickAdd
     ReminderKind.BIG_DAY, ReminderKind.THREAT -> date?.let { OpenRequest.Feed(it) } ?: OpenRequest.Home
