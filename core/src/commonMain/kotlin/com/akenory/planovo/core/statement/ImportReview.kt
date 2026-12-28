@@ -2,7 +2,6 @@ package com.akenory.planovo.core.statement
 
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Operation
-import com.akenory.planovo.core.model.OpStatus
 import com.akenory.planovo.core.model.SectionKind
 import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.text.Words
@@ -19,7 +18,7 @@ enum class ImportQuestion {
     /** Наличные: на что ушли. Не запоминаем — решение Дмитрия. */
     CASH,
 
-    /** Перевод человеку. */
+    /** Перевод: кому и за что. */
     PERSON,
 
     /** Поступление не по плану. */
@@ -212,17 +211,12 @@ class ImportReview(val statements: List<Statement>, val items: List<ImportItem>,
             .sortedWith(compareByDescending<ImportPlace> { it.total }.thenBy { it.items.first().id })
     }
 
-    /** Бюджеты периодов, из которых берутся покупки. */
+    /** Бюджеты периодов, из которых берутся покупки, — и законченные раньше, если выписка закрывает их последние дни. */
     fun budgets(answers: Map<Int, ImportAnswer>): List<BudgetUse> {
         val outcomes = outcomes(answers)
-        val open = items.filter { it.isExpense && outcomes[it.id] is ImportOutcome.Ask }.map { it.line.date }
-        return items.mapNotNull { item -> (outcomes[item.id] as? ImportOutcome.Enter)?.budget?.let { it to item } }
-            .groupBy({ it.first }, { it.second })
-            .filter { (op) -> op.status == OpStatus.PLAN || routes.isTicked(op) }
-            .map { (op, list) ->
-                val period = op.envelope!!.let { it.from..it.to }
-                BudgetUse(op, list.sumOfMoney { it.amount }, covered = routes.covers(op) && open.none { it in period })
-            }
+        val entered = items.mapNotNull { item -> (outcomes[item.id] as? ImportOutcome.Enter)?.budget?.let { it to item.amount } }
+            .groupBy({ it.first }, { it.second }).mapValues { (_, list) -> list.sumOfMoney { it } }
+        return routes.budgets(entered, open = items.filter { it.isExpense && outcomes[it.id] is ImportOutcome.Ask }.map { it.line.date })
     }
 
     /** Сколько в бюджетах закрытых выпиской периодов осталось: по выписке этого не тратили. */

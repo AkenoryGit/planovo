@@ -143,11 +143,13 @@ class ReconcileTest {
     @Test
     fun nameWithAnInitialIsAPerson() {
         val people = listOf("Перевод Сергей К.", "Сергей К.", "Перевод Сергей Петрович К. Сообщение: за пиццу", "Перевод С. Иван")
-        val others = listOf("Перевод в банк", "Кафе у дома", "Оплата ЖКУ за дек.", "ИП Иванов И.И.", "PYATEROCHKA 1234")
+        val others = listOf("Перевод в банк", "Кафе у дома", "Оплата ЖКУ за дек.", "ИП Иванов И.И.", "PYATEROCHKA 1234", "Комиссия за перевод")
+        assertEquals(people, (people + others).filter(Reconcile::isPersonTransfer))
         val st = statement("Карта", *(people + others).map { line("2026-10-04", -1_000, it) }.toTypedArray())
         val review = Reconcile.review(budget, listOf(st), today)
-        assertEquals(people, review.items.filter { it.question == ImportQuestion.PERSON }.map { it.line.text })
-        assertEquals(others, review.items.filter { it.group == ImportGroup.NEW }.map { it.line.text })
+        // Кому и за что перевели, знает только хозяин — о переводе в банк спросим так же, как о переводе человеку.
+        assertEquals(people + "Перевод в банк", review.items.filter { it.question == ImportQuestion.PERSON }.map { it.line.text })
+        assertEquals(others - "Перевод в банк", review.items.filter { it.group == ImportGroup.NEW }.map { it.line.text })
     }
 
     @Test

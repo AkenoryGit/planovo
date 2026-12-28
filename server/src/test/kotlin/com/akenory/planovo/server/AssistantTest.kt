@@ -3,10 +3,12 @@ package com.akenory.planovo.server
 import com.akenory.planovo.core.Money
 import com.akenory.planovo.core.calc.Forecast
 import com.akenory.planovo.core.calc.Operation
+import com.akenory.planovo.core.calc.onCards
 import com.akenory.planovo.core.edit.deleteCategory
 import com.akenory.planovo.core.edit.setAmount
 import com.akenory.planovo.core.edit.setStatus
 import com.akenory.planovo.core.model.OpStatus
+import com.akenory.planovo.core.sumOfMoney
 import com.akenory.planovo.core.wire.LiveEvent
 import com.akenory.planovo.core.wire.Wire
 import io.ktor.client.HttpClient
@@ -54,6 +56,12 @@ class AssistantTest {
     private fun head(): Long = server.query("SELECT head FROM families WHERE id = ?", family.id) { it.getLong(1) }.single()
     private fun rub(text: String) = Money.parse(text)!!
 
+    /** Сколько ушло из бюджета периода: покупки и сама отметка. */
+    private fun spent(ref: String): Money = op(ref).let { it.envelope!!.spent + if (it.status == OpStatus.FACT) it.amount else Money.ZERO }
+
+    /** «На картах» на телефоне. */
+    private fun onCards(): Double = Forecast(phone.budget, ASSISTANT_TODAY).onCards()!!.kopecks / 100.0
+
     private val december = arrayOf(
         Row("2026-12-05", -14_000.0, "Погашение кредита"),
         Row("2026-12-12", -2_310.5, "PYATEROCHKA 1234", "Продукты"),
@@ -75,11 +83,15 @@ class AssistantTest {
         assertEquals("Сходится с итогами выписки", review.list("statements").single().str("check"))
         assertEquals("2026-12-28", review.list("statements").single().str("to"), "дней после сегодня в выписке ещё нет")
         val planned = review.list("planned")
-        assertEquals(setOf("r4-2026-12-05", "r7-2026-12-12", "r5-2026-12-12", "r7-2026-12-26"), planned.mapTo(HashSet()) { it.str("operation") })
+        assertEquals(setOf("r4-2026-12-05", "r5-2026-12-12"), planned.mapTo(HashSet()) { it.str("operation") })
         val bill = planned.op("r5-2026-12-12")
         assertEquals(9_500.0 to 10_240.15, bill.num("planned") to bill.num("actual"))
-        val week = planned.op("r7-2026-12-26")
-        assertEquals("4500" to "2027-01-01", week.str("left_in_plan") to week.str("left_until"))
+        val budgets = review.list("budgets")
+        assertEquals(listOf("r7-2026-12-12", "r7-2026-12-26"), budgets.map { it.str("operation") })
+        assertEquals(Triple("6500", "2310.50", "2026-12-12..2026-12-18"), budgets[0].let { Triple(it.str("planned"), it.str("spent"), it.str("days")) })
+        assertEquals("4189.50", budgets[0].str("left_in_plan"), "неделя кончилась, но о переводе 16-го ещё спрашиваем: вдруг это тоже продукты")
+        assertEquals("4500" to "2027-01-01", budgets[1].str("left_in_plan") to budgets[1].str("left_until"))
+        assertEquals("6. 2026-12-26 MAGNIT 2000", budgets[1].texts("rows").single())
         assertEquals("3490", review.list("unplanned").single().str("total"))
         assertEquals("5", review.list("questions").single().str("row"))
         assertTrue(review.obj("planned_but_not_found").list("operations").any { it.str("operation") == "r3-2026-12-20" })
@@ -101,12 +113,15 @@ class AssistantTest {
         client.sync()
         assertEquals(OpStatus.FACT, op("r4-2026-12-05").status)
         assertEquals(rub("10240.15"), op("r5-2026-12-12").amount)
-        assertEquals(rub("2310.50"), op("r7-2026-12-12").amount)
-        assertEquals(rub("1000"), op("r6-2026-12-01").amount, "«Прочее» — бюджет на месяц, перевод лёг в него")
+        assertFalse("left_in_plan" in saved.list("budgets").op("r7-2026-12-12"), "на всё ответили — остаток закончившейся недели больше не ждёт")
+        assertEquals(rub("2310.50"), spent("r7-2026-12-12"))
+        assertEquals(OpStatus.FACT, op("r7-2026-12-12").status)
+        assertEquals(OpStatus.PLAN to rub("4500"), op("r7-2026-12-26").let { it.status to it.amount })
+        assertEquals(rub("1000") to rub("7000"), spent("r6-2026-12-01") to op("r6-2026-12-01").amount, "«Прочее» — бюджет на месяц, перевод взят из него")
+        assertEquals(4, phone.budget.oneOffs.size, "покупки записаны по одной — в приложении видно, где и сколько")
         assertEquals(OpStatus.PLAN, op("r3-2026-12-20").status, "ипотеки в выписке не было — план не отмечен")
         assertEquals(OpStatus.PLAN, op("r1-2026-12-10").status)
-        val f = Forecast(phone.budget, ASSISTANT_TODAY)
-        assertEquals(saved.obj("forecast").num("balance_today"), f.balanceOn(ASSISTANT_TODAY)!!.kopecks / 100.0, "в чате и на телефоне один остаток")
+        assertEquals(saved.obj("forecast").num("balance_today"), onCards(), "в чате и на телефоне один остаток")
     }
 
     @Test
@@ -124,7 +139,7 @@ class AssistantTest {
         // Та же выписка целиком ещё раз, через неделю и под другим названием.
         val second = chat.ask("review_statement") { statement("Карта мужа", "2026-12-01", "2026-12-28", december[3]) }
         assertEquals("1", second.list("already_in_budget").single().str("count"))
-        assertTrue(second.list("planned").isEmpty() && second.list("unplanned").isEmpty())
+        assertTrue(second.list("planned").isEmpty() && second.list("budgets").isEmpty() && second.list("unplanned").isEmpty())
         chat.ask("save_statement") { put("review_id", second.str("review_id")) }
         client.sync()
         assertEquals(1, phone.budget.oneOffs.size)
@@ -143,7 +158,7 @@ class AssistantTest {
         assertTrue(third.texts("notes").any { "второй раз не добавлена" in it })
         val card = chat.ask("review_statement") { put("review_id", id); statement("Карта Ани", "2026-12-01", "2026-12-28", Row("2026-12-20", -500.0, "KFC", "Кафе")) }
         assertEquals(2, card.list("statements").size)
-        assertTrue(card.list("planned").op("r9-2026-12-18").texts("rows").single().startsWith("4. "), "номера строк — сквозные")
+        assertTrue(card.list("budgets").op("r9-2026-12-18").texts("rows").single().startsWith("4. "), "номера строк — сквозные")
     }
 
     @Test
@@ -201,7 +216,7 @@ class AssistantTest {
         client.sync()
         assertEquals(before.oneOffs, phone.budget.oneOffs)
         assertEquals(Forecast(before, ASSISTANT_TODAY).operations, Forecast(phone.budget, ASSISTANT_TODAY).operations)
-        assertEquals(undone.obj("forecast").num("balance_today"), Forecast(before, ASSISTANT_TODAY).balanceOn(ASSISTANT_TODAY)!!.kopecks / 100.0)
+        assertEquals(undone.obj("forecast").num("balance_today"), onCards())
         assertTrue("уже отменено" in chat.refusal("undo") { put("action_id", saved.str("action_id")) })
         assertEquals("true", chat.ask("list_actions").list("actions").single().str("undone"))
 
@@ -264,26 +279,49 @@ class AssistantTest {
     // --- Сказанное в чате ---
 
     @Test
-    fun spendingSaidInTheChatGoesToItsPlan() = test { client, chat ->
-        val one = chat.ask("add_operations") { items("items", mapOf("amount" to 3_200, "category" to "Продукты")) }
-        assertEquals("plan", one.list("items").single().str("went_to"))
-        assertEquals("3300", one.list("items").single().str("left_in_plan"))
+    fun spendingSaidInTheChatIsTakenFromItsBudget() = test { client, chat ->
+        val one = chat.ask("add_operations") { items("items", mapOf("amount" to 3_200, "category" to "Продукты")) }.list("items").single()
+        assertEquals("budget", one.str("went_to"))
+        assertEquals("3200" to "3300", one.obj("budget").let { it.str("spent") to it.str("left_in_plan") })
         val retry = chat.ask("add_operations") { items("items", mapOf("amount" to 3_200, "category" to "Продукты")) }
         assertTrue("repeat" in retry, "программа прислала тот же запрос ещё раз — записан один")
         val twin = chat.ask("add_operations") { items("items", mapOf("amount" to 3_200, "category" to "Продукты", "note" to "Лента")) }
         assertEquals("false", twin.str("saved"))
         assertTrue("та же операция" in twin.str("question"))
         val second = chat.ask("add_operations") { items("items", mapOf("amount" to 3_200, "category" to "Продукты", "note" to "Лента")); put("another", true) }
-        assertEquals("6400", second.list("items").single().str("actual"))
+        assertEquals("6400", second.list("items").single().obj("budget").str("spent"))
         client.sync()
-        assertEquals(rub("6400"), op("r7-2026-12-26").amount)
-        assertEquals(rub("100"), phone.budget.oneOffs.single().amount)
+        assertEquals(OpStatus.PLAN to rub("100"), op("r7-2026-12-26").let { it.status to it.amount })
+        assertEquals(listOf("", "Лента"), phone.budget.oneOffs.sortedBy { it.id }.map { it.note })
 
         // Потом пришла выписка с этими же покупками.
         val review = chat.ask("review_statement") {
             statement("Карта Паши", "2026-12-20", "2026-12-28", Row("2026-12-28", -3_200.0, "PYATEROCHKA", "Продукты"), Row("2026-12-28", -3_200.0, "LENTA", "Продукты"))
         }
         assertEquals("2", review.list("already_in_budget").single().str("count"))
+    }
+
+    @Test
+    fun paymentSaidInTheChatFillsItsPlan() = test { client, chat ->
+        val rent = chat.ask("add_operations") { items("items", mapOf("amount" to 9_870, "category" to "Коммунальные и связь", "date" to "2026-12-14")) }.list("items").single()
+        assertEquals(listOf("plan", "r5-2026-12-12", "9500", "9870"), listOf("went_to", "operation", "planned", "actual").map(rent::str))
+        client.sync()
+        assertEquals(OpStatus.FACT to rub("9870"), op("r5-2026-12-12").let { it.status to it.amount })
+        assertTrue(phone.budget.oneOffs.isEmpty(), "платёж по плану — не вторая трата")
+    }
+
+    @Test
+    fun spendingInAMarkedWeekIsAsked() = test { client, chat ->
+        phone.edit(phone.budget.setStatus(op("r7-2026-12-19"), OpStatus.FACT))
+        client.sync()
+        val bread = arrayOf(mapOf("amount" to 900, "category" to "Продукты", "date" to "2026-12-20"))
+        val question = chat.ask("add_operations") { items("items", *bread) }.str("question")
+        assertTrue("входит или была сверх" in question && "6500" in question, question)
+        val extra = chat.ask("add_operations") { items("items", *bread); put("another", true) }.list("items").single()
+        assertEquals("new", extra.str("went_to"))
+        client.sync()
+        assertEquals(rub("6500"), op("r7-2026-12-19").amount, "отметка человека осталась")
+        assertEquals(rub("900"), phone.budget.oneOffs.single().amount)
     }
 
     @Test
@@ -329,6 +367,47 @@ class AssistantTest {
         assertTrue("edit_regular" in chat.refusal("update_operations") { items("items", mapOf("operation" to "r9-2026-12-18", "category" to "Прочее")) })
     }
 
+    /** После перерыва: о неделях еды спрашивают один раз, ответ — одной примерной суммой. */
+    @Test
+    fun budgetsOfAStretchAreAnsweredWithOneSum() = test { client, chat ->
+        chat.ask("add_operations") { items("items", mapOf("amount" to 1_200, "category" to "Продукты", "date" to "2026-12-13")) }
+        val now = chat.ask("get_overview")
+        val pause = now.obj("break_in_records")
+        assertEquals("2026-12-13" to "15", pause.str("since") to pause.str("days"))
+        val waiting = now.obj("unconfirmed")
+        assertTrue(waiting.list("payments").none { it.str("operation").startsWith("r7-") }, "повседневное — по статьям, а не строкой на каждую неделю")
+        val food = waiting.list("budgets").first { it.str("category").endsWith("Продукты") }
+        assertEquals("1200", food.str("spent"))
+        val weeks = food.texts("operations")
+        assertEquals(listOf("r7-2026-11-28", "r7-2026-12-05", "r7-2026-12-12", "r7-2026-12-19").takeLast(weeks.size), weeks)
+
+        chat.ask("update_operations") { items("items", mapOf("operations" to weeks, "status" to "done", "amount" to 20_000)) }
+        client.sync()
+        assertEquals(rub("20000"), weeks.map(::spent).sumOfMoney { it }, "вместе с тем, что уже внесли")
+        assertTrue(weeks.all { !op(it).needsCheck })
+        assertTrue("одной статьи" in chat.refusal("update_operations") { items("items", mapOf("operations" to listOf("r8-2026-12-07", "r9-2026-12-04"), "status" to "done", "amount" to 5_000)) })
+        assertTrue("только у бюджетов" in chat.refusal("update_operations") { items("items", mapOf("operations" to listOf("r3-2026-12-20", "r5-2026-12-12"), "status" to "done", "amount" to 5_000)) })
+        assertTrue("уже есть в этом запросе" in chat.refusal("update_operations") { items("items", mapOf("operations" to listOf("r8-2026-12-07", "r8-2026-12-07"), "status" to "done")) })
+        chat.ask("update_operations") { items("items", mapOf("operations" to listOf("r3-2026-12-20", "r4-2026-12-05", "r5-2026-12-12"), "status" to "done")) }
+        client.sync()
+        assertTrue(listOf("r3-2026-12-20", "r4-2026-12-05", "r5-2026-12-12").all { op(it).status == OpStatus.FACT })
+    }
+
+    @Test
+    fun budgetIsClosedAndSized() = test { client, chat ->
+        val week = "r7-2026-12-26"
+        chat.ask("add_operations") { items("items", mapOf("amount" to 1_500, "category" to "Продукты")) }
+        val sized = chat.ask("update_operations") { items("items", mapOf("operation" to week, "amount" to 8_000)) }.list("operations").single()
+        assertEquals(listOf("plan", "8000", "1500", "6500"), listOf("status", "budget", "spent", "amount").map(sized::str), "без done — сам бюджет недели")
+        chat.ask("update_operations") { items("items", mapOf("operation" to week, "status" to "done", "amount" to 4_100)) }
+        client.sync()
+        assertEquals(rub("4100"), spent(week), "сколько ушло всего — вместе с внесённым")
+        chat.ask("update_operations") { items("items", mapOf("operation" to week, "status" to "plan")) }
+        chat.ask("update_operations") { items("items", mapOf("operation" to week, "status" to "skipped")) }
+        client.sync()
+        assertEquals(rub("1500"), spent(week), "остальное не тратили, а покупка никуда не делась")
+    }
+
     @Test
     fun oneWrongItemStopsTheWholeEdit() = test { _, chat ->
         val head = head()
@@ -352,7 +431,7 @@ class AssistantTest {
         val deleted = chat.ask("delete_regular") { put("regular", "r9"); put("confirm", true) }
         client.sync()
         val cafe = Forecast(phone.budget, ASSISTANT_TODAY).operations.filter { it.categoryId == 9004L }
-        assertTrue(cafe.isNotEmpty() && cafe.all { it.date < ASSISTANT_TODAY }, "прошлое осталось, будущего нет")
+        assertTrue(cafe.isNotEmpty() && cafe.all { it.nominalDate!! < ASSISTANT_TODAY }, "прошлое и начатая неделя остались, будущего нет")
         chat.ask("undo") { put("action_id", deleted.str("action_id")) }
         client.sync()
         assertTrue(Forecast(phone.budget, ASSISTANT_TODAY).operations.any { it.categoryId == 9004L && it.date > ASSISTANT_TODAY })
@@ -362,10 +441,63 @@ class AssistantTest {
     fun bankBalanceIsChecked() = test { client, chat ->
         val answer = chat.ask("set_bank_balance") { put("balance", 61_300.5); put("note", "Обе карты") }
         assertEquals(61_300.5, answer.num("actual"))
+        assertEquals(61_300.5, answer.obj("forecast").num("balance_today"))
         client.sync()
-        assertEquals(rub("61300.50"), Forecast(phone.budget, ASSISTANT_TODAY).balanceOn(ASSISTANT_TODAY))
+        assertEquals(61_300.5, onCards())
         assertEquals("0", chat.ask("get_overview").obj("last_bank_check").str("days_ago"))
         assertTrue("сегодня или раньше" in chat.refusal("set_bank_balance") { put("balance", 1); put("date", "2026-12-29") })
+        assertTrue("cards" in chat.refusal("set_bank_balance") { put("note", "сколько?") })
+
+        // Вечером купили ещё: сумма на картах уменьшилась, а сверка осталась верной.
+        chat.ask("add_operations") { items("items", mapOf("amount" to 300, "category" to "Покупки")) }
+        client.sync()
+        assertEquals(61_000.5, onCards())
+        chat.ask("set_bank_balance") { put("balance", 40_000); put("date", "2026-12-20") }
+        client.sync()
+        assertEquals(rub("40000"), Forecast(phone.budget, ASSISTANT_TODAY).balanceOn(LocalDate(2026, 12, 20)))
+    }
+
+    @Test
+    fun bankBalanceIsAddedUpFromCards() = test { client, chat ->
+        val waiting = chat.ask("get_overview").obj("unconfirmed").str("count").toInt()
+        val cards = arrayOf(mapOf("name" to "Карта Паши", "amount" to 31_250.4), mapOf("name" to "Карта Ани", "amount" to 8_000), mapOf("name" to "Кредитка", "amount" to 92_000, "limit" to 100_000))
+        assertEquals(31_250.4, chat.ask("set_bank_balance") { items("cards", *cards) }.num("actual"), "у кредитки считается долг: 100 000 − 92 000")
+        assertTrue("карты вместе дают" in chat.refusal("set_bank_balance") { items("cards", *cards); put("balance", 131_250.4) })
+        val now = chat.ask("get_overview")
+        assertEquals(listOf("Карта Паши", "Карта Ани", "Кредитка"), now.obj("last_bank_check").list("cards").map { it.str("name") })
+        assertFalse("break_in_records" in now, "остаток известен — начинать можно с сегодня")
+        assertEquals("0", now.obj("unconfirmed").str("count"))
+        assertEquals(waiting - 1, now.obj("unconfirmed_before_bank_check").str("count").toInt(), "старое не пропало; «Прочее» на месяц ещё идёт — его остаток на последние дни")
+        client.sync()
+        assertEquals(31_250.4, onCards())
+        assertTrue("сегодняшние платежи" in chat.refusal("set_bank_balance") { put("balance", 1); put("passed", texts("r3-2026-12-20")) })
+    }
+
+    @Test
+    fun paymentThatHasPassedTodayIsMarkedByTheCheck() = test { client, chat ->
+        val ref = chat.ask("update_operations") { items("items", mapOf("operation" to "r3-2026-12-20", "date" to "2026-12-28")) }.list("operations").single().str("operation")
+        chat.ask("set_bank_balance") { put("balance", 50_000); put("passed", texts(ref)) }
+        client.sync()
+        assertEquals(OpStatus.FACT, op(ref).status)
+        assertEquals(50_000.0, onCards(), "в сумме банка ипотеки уже нет — второй раз не вычитается")
+    }
+
+    /** Что купили, уже не вспомнить: деньги всё равно в итоге месяца. */
+    @Test
+    fun forgottenLineIsWrittenApart() = test { client, chat ->
+        val review = chat.ask("review_statement") {
+            statement("Карта Паши", "2026-12-01", "2026-12-28", Row("2026-12-16", -1_000.0, "Перевод клиенту Анна П."), Row("2026-12-17", 500.0, "Перевод от Олег И."))
+            items("changes", mapOf("row" to 1, "forgot" to true), mapOf("row" to 2, "skip" to true))
+        }
+        assertEquals("Не помню, на что" to "1000", review.list("unplanned").single().let { it.str("category") to it.str("total") })
+        assertTrue("без других решений" in chat.refusal("review_statement") { put("review_id", review.str("review_id")); items("changes", mapOf("row" to 1, "forgot" to true, "category" to "Прочее")) })
+        assertTrue("поступление" in chat.refusal("review_statement") { put("review_id", review.str("review_id")); items("changes", mapOf("row" to 2, "forgot" to true)) })
+        chat.ask("save_statement") { put("review_id", review.str("review_id")) }
+        client.sync()
+        val category = phone.budget.categories.single { it.name == "Не помню, на что" }
+        assertEquals(category.id to rub("1000"), phone.budget.oneOffs.single().let { it.categoryId to it.amount })
+        val report = chat.ask("get_month_report") { put("month", "2026-12") }
+        assertTrue(report.list("sections").flatMap { it.list("categories") }.any { it.str("category").endsWith("Не помню, на что") && it.str("fact") == "1000" })
     }
 
     @Test
@@ -397,7 +529,7 @@ class AssistantTest {
 
         val now = chat.ask("get_overview")
         assertEquals("2026-12-28", now.str("today"))
-        assertEquals(JsonNumber(f.balanceOn(ASSISTANT_TODAY)!!), now.num("balance"))
+        assertEquals(JsonNumber(f.onCards()!!), now.num("balance"), "«На картах»: сегодняшние планы ещё не ушли")
         val waiting = f.operations.filter { it.needsCheck }
         assertEquals(waiting.size, now.obj("unconfirmed").str("count").toInt(), "прошедшие планы ждут подтверждения")
         assertTrue(waiting.size > 10)
@@ -495,10 +627,9 @@ class AssistantTest {
         }
         client.sync()
         assertEquals(OpStatus.FACT, op("r3-2026-12-20").status)
-        assertEquals(rub("1500"), op("r7-2026-12-26").amount, "пять покупок сразу — ни одна не потерялась")
-        assertEquals(rub("5000"), phone.budget.oneOffs.single().amount)
-        val now = chat.ask("get_overview")
-        assertEquals(Forecast(phone.budget, ASSISTANT_TODAY).balanceOn(ASSISTANT_TODAY)!!.kopecks / 100.0, now.num("balance"))
+        assertEquals(rub("1500"), spent("r7-2026-12-26"), "пять покупок сразу — ни одна не потерялась")
+        assertEquals(5 to rub("5000"), phone.budget.oneOffs.size to op("r7-2026-12-26").amount)
+        assertEquals(onCards(), chat.ask("get_overview").num("balance"))
     }
 
     @Test

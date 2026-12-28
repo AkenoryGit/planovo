@@ -6,14 +6,15 @@ import com.akenory.planovo.core.calc.Operation
 import com.akenory.planovo.core.edit.addOneOff
 import com.akenory.planovo.core.edit.apply
 import com.akenory.planovo.core.edit.setAmount
+import com.akenory.planovo.core.edit.setNote
 import com.akenory.planovo.core.edit.setStatus
-import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.OneOff
 import com.akenory.planovo.core.model.OpStatus
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -34,13 +35,13 @@ class StatementSorterTest {
     private fun part(vararg rows: StatementRow, account: String = "Карта Паши", from: String = "2026-12-01", to: String = "2026-12-28") =
         StatementPart(account, LocalDate.parse(from), LocalDate.parse(to), rows.toList())
 
-    private fun sorter(parts: List<StatementPart>, answers: Map<Int, RowAnswer> = emptyMap(), keepRest: Boolean = true) =
+    private fun sorter(parts: List<StatementPart>, answers: Map<Int, RowAnswer> = emptyMap(), keepRest: Boolean? = null) =
         StatementSorter(budget, today, StatementDraft(parts, answers), saved, keepRest)
 
     private fun sort(vararg parts: StatementPart, answers: Map<Int, RowAnswer> = emptyMap()) = sorter(parts.toList(), answers).sort()
 
     /** Записать выписку, как это делает сервер: правка, память о строках, забытое. */
-    private fun save(vararg parts: StatementPart, answers: Map<Int, RowAnswer> = emptyMap(), keepRest: Boolean = true): SortedStatement {
+    private fun save(vararg parts: StatementPart, answers: Map<Int, RowAnswer> = emptyMap(), keepRest: Boolean? = null): SortedStatement {
         val sorter = sorter(parts.toList(), answers, keepRest)
         val sorted = sorter.sort()
         val change = sorter.change(sorted)
@@ -53,6 +54,13 @@ class StatementSorterTest {
     private fun op(ref: String): Operation = Forecast(budget, today, LocalDate(2027, 2, 28)).operations.single { it.ref == ref }
     private fun oneOff(text: String): OneOff = budget.oneOffs.single { text in it.note }
     private fun rub(text: String) = Money.parse(text)!!
+
+    /** Сколько ушло за период бюджета: покупки и сама отметка. */
+    private fun spent(ref: String): Money = op(ref).let { it.envelope!!.spent + if (it.status == OpStatus.FACT) it.amount else Money.ZERO }
+
+    /** Расходы статьи по прогнозу — то, что вычтется из остатка. */
+    private fun food(from: String, to: String): Money =
+        Money(-Forecast(budget, today).operations.filter { it.categoryId == 401L && it.date in LocalDate.parse(from)..LocalDate.parse(to) }.sumOf { it.effect.kopecks })
 
     private fun SortedStatement.fate(n: Int) = rows[n - 1].fate
 
@@ -103,60 +111,68 @@ class StatementSorterTest {
         assertEquals(OpStatus.FACT, gift.status)
         assertEquals(rub("5490"), gift.amount)
         assertEquals(rub("5000"), gift.plannedAmount)
-        assertEquals("Подарок маме", gift.note, "своё название остаётся")
+        assertEquals("Подарок маме; Из выписки: OZON", gift.note, "своё название остаётся")
     }
 
     // --- Недельный план — бюджет на период ---
 
     @Test
-    fun purchasesOfTheWeekAddUpInItsPlan() {
+    fun purchasesAreTakenFromTheBudgetOfTheirWeek() {
         val sorted = save(
             part(
                 row("2026-12-12", -2_310.5, "PYATEROCHKA 1234", 401), row("2026-12-14", -1_800.0, "MAGNIT", 401),
                 row("2026-12-18", -900.0, "PYATEROCHKA 1234", 401), row("2026-12-19", -4_000.0, "LENTA", 401),
             ),
         )
-        assertEquals(listOf("r7-2026-12-12", "r7-2026-12-19"), sorted.plans.map { it.operation.ref })
-        val week = op("r7-2026-12-12")
-        assertEquals(OpStatus.FACT, week.status)
-        assertEquals(rub("5010.50"), week.amount)
-        assertEquals(rub("6500"), week.plannedAmount)
-        assertTrue(week.note.startsWith("Траты: "), week.note)
-        assertEquals(rub("4000"), op("r7-2026-12-19").amount)
-        assertTrue(budget.oneOffs.isEmpty(), "закончившаяся неделя остатка не оставляет")
+        assertTrue(sorted.plans.isEmpty() && sorted.unplanned.isEmpty())
+        assertEquals(listOf("r7-2026-12-12", "r7-2026-12-19"), sorted.budgets.map { it.operation.ref })
+        assertEquals(listOf(rub("5010.50"), rub("4000")), sorted.budgets.map { it.spent })
+        assertTrue(sorted.budgets.all { it.planned == rub("6500") && it.closes && it.left == Money.ZERO })
+        assertEquals(4, budget.oneOffs.size, "каждая покупка записана сама — потом видно, где и сколько")
+        assertEquals(rub("5010.50"), spent("r7-2026-12-12"))
+        assertEquals(rub("9010.50"), food("2026-12-12", "2026-12-25"), "ни дважды, ни сверх: ровно то, что ушло")
+        assertFalse(op("r7-2026-12-12").needsCheck, "закончившаяся неделя больше ни о чём не спрашивает")
+        assertTrue(sorted.missing.none { it.ref in listOf("r7-2026-12-12", "r7-2026-12-19") })
     }
 
     @Test
     fun weekInProgressKeepsItsRestInThePlan() {
         val before = Forecast(budget, today)
-        save(part(row("2026-12-26", -2_000.0, "PYATEROCHKA 1234", 401)))
-        assertEquals(rub("2000"), op("r7-2026-12-26").amount)
-        val rest = oneOff("Остаток плана")
-        assertEquals(OpStatus.PLAN, rest.status)
-        assertEquals(rub("4500"), rest.amount)
-        assertEquals(LocalDate(2027, 1, 1), rest.date, "последний день этой недели")
+        val sorted = save(part(row("2026-12-26", -2_000.0, "PYATEROCHKA 1234", 401)))
+        assertEquals(rub("2000") to rub("4500"), sorted.budgets.single().let { it.spent to it.left })
+        assertEquals(OpStatus.PLAN to rub("4500"), op("r7-2026-12-26").let { it.status to it.amount })
+        assertEquals(1, budget.oneOffs.size, "отдельной записи «остаток» нет: он считается сам")
         val after = Forecast(budget, today)
         assertEquals(before.balanceOn(LocalDate(2027, 1, 2)), after.balanceOn(LocalDate(2027, 1, 2)), "прогноз не стал лучше оттого, что неделю ещё не потратили")
 
-        // Через неделю — следующая выписка: сумма растёт, остаток исчезает.
+        // Через неделю — следующая выписка: потраченное растёт, остаток закрывается, хотя начало недели — в прошлой выписке.
         today = LocalDate(2027, 1, 4)
-        save(part(row("2026-12-30", -1_500.0, "MAGNIT", 401), from = "2026-12-29", to = "2027-01-04"))
-        assertEquals(rub("3500"), op("r7-2026-12-26").amount)
-        assertTrue(budget.oneOffs.isEmpty(), "неделя кончилась — остаток плана убран")
+        val next = save(part(row("2026-12-30", -1_500.0, "MAGNIT", 401), from = "2026-12-29", to = "2027-01-04"))
+        assertEquals(rub("3500") to true, next.budgets.single().let { it.spent to it.closes })
+        assertEquals(rub("3500"), spent("r7-2026-12-26"))
+        assertEquals(OpStatus.FACT to Money.ZERO, op("r7-2026-12-26").let { it.status to it.amount })
     }
 
     @Test
-    fun restCanBeDropped() {
-        save(part(row("2026-12-26", -2_000.0, "PYATEROCHKA 1234", 401)), keepRest = false)
-        assertEquals(rub("2000"), op("r7-2026-12-26").amount)
-        assertTrue(budget.oneOffs.isEmpty())
+    fun restIsClosedOrKeptAsThePersonSays() {
+        val now = part(row("2026-12-26", -2_000.0, "PYATEROCHKA 1234", 401))
+        val past = part(row("2026-12-12", -2_000.0, "PYATEROCHKA 1234", 401))
+        val clean = budget
+        save(now, keepRest = false)
+        assertEquals(OpStatus.FACT to Money.ZERO, op("r7-2026-12-26").let { it.status to it.amount }, "больше тратить не будут")
+        assertEquals(rub("2000"), spent("r7-2026-12-26"))
+        budget = clean
+        saved = emptyList()
+        save(past, keepRest = true)
+        assertEquals(OpStatus.PLAN to rub("4500"), op("r7-2026-12-12").let { it.status to it.amount }, "остальное платили наличными — спросят потом")
     }
 
     @Test
     fun overspentWeekIsShownAsItWas() {
         save(part(row("2026-12-19", -9_120.0, "LENTA", 401)))
-        assertEquals(rub("9120"), op("r7-2026-12-19").amount)
-        assertTrue(budget.oneOffs.isEmpty())
+        assertEquals(rub("9120"), spent("r7-2026-12-19"))
+        assertEquals(rub("9120"), food("2026-12-19", "2026-12-25"))
+        assertFalse(op("r7-2026-12-19").needsCheck)
     }
 
     @Test
@@ -171,8 +187,59 @@ class StatementSorterTest {
     @Test
     fun weekTickedAsPlannedGetsTheRealSumWhenTheStatementCoversIt() {
         budget = budget.apply(budget.setStatus(op("r7-2026-12-19"), OpStatus.FACT))
+        val clean = budget
         save(part(row("2026-12-20", -1_000.0, "LENTA", 401), row("2026-12-24", -3_300.0, "LENTA", 401)))
-        assertEquals(rub("4300"), op("r7-2026-12-19").amount)
+        assertEquals(rub("4300"), food("2026-12-19", "2026-12-25"))
+        assertEquals(rub("4300"), spent("r7-2026-12-19"))
+
+        // Видна только половина недели: остальное остаётся, как отметили.
+        budget = clean
+        saved = emptyList()
+        val half = save(part(row("2026-12-24", -3_300.0, "LENTA", 401), from = "2026-12-22"))
+        assertTrue(half.budgets.single().gap)
+        assertEquals(rub("6500"), half.budgets.single().spent)
+        assertEquals(rub("6500"), food("2026-12-19", "2026-12-25"))
+    }
+
+    @Test
+    fun approximateSumGivesWayToTheStatement() {
+        budget = budget.apply(budget.setStatus(op("r7-2026-12-19"), OpStatus.FACT))
+        budget = budget.apply(budget.setAmount(op("r7-2026-12-19"), rub("5000")))
+        budget = budget.apply(budget.setNote(op("r7-2026-12-19"), "примерно"))
+        save(part(row("2026-12-20", -1_000.0, "LENTA", 401), row("2026-12-24", -4_870.0, "LENTA", 401)))
+        assertEquals(rub("5870"), food("2026-12-19", "2026-12-25"), "по памяти было 5 000 — выписка знает точнее")
+    }
+
+    @Test
+    fun secondCardAddsToAWeekThatIsAlreadyClosed() {
+        save(part(row("2026-12-14", -1_800.0, "MAGNIT", 401)))
+        assertEquals(OpStatus.FACT to Money.ZERO, op("r7-2026-12-12").let { it.status to it.amount })
+        val sorted = save(part(row("2026-12-15", -700.0, "LENTA", 401), account = "Карта Ани"))
+        assertEquals(rub("2500") to rub("6500"), sorted.budgets.single().let { it.spent to it.planned })
+        assertTrue(sorted.unplanned.isEmpty(), "это покупка той же недели, а не трата не по плану")
+        assertEquals(rub("2500"), food("2026-12-12", "2026-12-18"))
+    }
+
+    /** Сервер 0.7.0 складывал покупки в сумму самой отметки, а остаток недели записывал отдельным планом. */
+    @Test
+    fun weekWrittenByThePreviousServerIsContinued() {
+        val week = op("r7-2026-12-26")
+        budget = budget.apply(budget.setStatus(week, OpStatus.FACT))
+        budget = budget.apply(budget.setAmount(week, rub("2000")))
+        budget = budget.apply(budget.addOneOff(LocalDate(2027, 1, 1), rub("4500"), 401, "Остаток плана 26.12", today))
+        budget = budget.copy(oneOffs = budget.oneOffs.map { it.copy(plannedAmount = null) })
+        saved = listOf(RememberedRow("Карта Паши", LocalDate(2026, 12, 26), -200_000, "PYATEROCHKA 1234", 401, "r7-2026-12-26", id = 1, action = 1))
+        val sorted = save(part(row("2026-12-26", -2_000.0, "PYATEROCHKA 1234", 401), row("2026-12-28", -800.0, "MAGNIT", 401)))
+        assertEquals(listOf(RowFate.KNOWN, RowFate.NEW), sorted.rows.map { it.fate })
+        assertEquals(rub("2800") to rub("3700"), sorted.budgets.single().let { it.spent to it.left })
+        assertEquals(rub("3700"), oneOff("Остаток плана").amount, "остаток уменьшился на новую покупку")
+        assertEquals(rub("2800"), spent("r7-2026-12-26"))
+
+        today = LocalDate(2027, 1, 4)
+        save(part(row("2026-12-30", -1_500.0, "LENTA", 401), from = "2026-12-29", to = "2027-01-04"))
+        assertTrue(budget.oneOffs.none { "Остаток плана" in it.note }, "неделя кончилась — остатка больше нет")
+        assertEquals(rub("4300"), spent("r7-2026-12-26"))
+        assertEquals(rub("4300"), food("2026-12-26", "2027-01-01"))
     }
 
     // --- Не по плану ---
@@ -220,10 +287,34 @@ class StatementSorterTest {
     }
 
     @Test
-    fun unplannedAnswerKeepsThePlan() {
-        save(part(row("2026-12-14", -9_300.0, "Ремонт крана", 301)), answers = mapOf(1 to RowAnswer(category = 301, unplanned = true)))
+    fun anotherPurchaseKeepsThePlan() {
+        val leak = part(row("2026-12-14", -9_300.0, "Ремонт крана", 301))
+        assertEquals(RowFate.PLAN, sort(leak).fate(1), "похоже на квартплату")
+        save(leak, answers = mapOf(1 to RowAnswer(category = 301, another = true)))
         assertEquals(OpStatus.PLAN, op("r5-2026-12-12").status)
         assertEquals(rub("9300"), budget.oneOffs.single().amount)
+        assertEquals(rub("6500"), op("r7-2026-12-26").amount)
+    }
+
+    @Test
+    fun purchaseBesideTheBudgetLeavesItWhole() {
+        val sorted = save(part(row("2026-12-26", -7_000.0, "METRO", 401)), answers = mapOf(1 to RowAnswer(category = 401, unplanned = true)))
+        assertTrue(sorted.budgets.isEmpty() && sorted.rows[0].apart)
+        assertEquals(OpStatus.PLAN to rub("6500"), op("r7-2026-12-26").let { it.status to it.amount })
+        assertEquals(rub("7000"), budget.oneOffs.single().plannedAmount, "своя сумма — значит, из бюджета не берётся")
+    }
+
+    @Test
+    fun forgottenPurchaseIsASeparateLine() {
+        val rows = part(row("2026-12-13", -1_500.0, "ИП Иванов"), row("2026-12-14", -900.0, "ИП Петров"), to = "2026-12-15")
+        val sorted = save(rows, answers = mapOf(1 to RowAnswer(forgot = true), 2 to RowAnswer(forgot = true)))
+        assertEquals(listOf(RowFate.NEW, RowFate.NEW), sorted.rows.map { it.fate })
+        val name = budget.categories.single { it.name == "Не помню, на что" }
+        assertEquals(listOf(name.id, name.id), budget.oneOffs.map { it.categoryId }, "деньги ушли — итог месяца верен")
+        val next = sort(part(row("2026-12-18", -1_500.0, "ИП Иванов"), from = "2026-12-16"))
+        assertEquals(RowFate.ASK, next.fate(1), "«не помню» — не ответ на будущее")
+        assertTrue(sort(rows).rows.all { it.fate == RowFate.KNOWN }, "та же выписка о них больше не спросит")
+        assertFailsWith<AssistantRefusal> { sort(part(row("2026-12-16", 4_000.0, "Перевод от Олег И.")), answers = mapOf(1 to RowAnswer(forgot = true))) }
     }
 
     @Test
@@ -261,14 +352,13 @@ class StatementSorterTest {
     @Test
     fun nextStatementOverlapsThePreviousOne() {
         save(part(row("2026-12-19", -4_000.0, "LENTA", 401), row("2026-12-20", -500.0, "LENTA", 401), from = "2026-12-14", to = "2026-12-20"))
-        assertEquals(rub("4500"), op("r7-2026-12-19").amount)
-        assertEquals(rub("2000"), oneOff("Остаток плана").amount)
+        assertEquals(OpStatus.PLAN to rub("2000"), op("r7-2026-12-19").let { it.status to it.amount })
         val sorted = save(
             part(row("2026-12-20", -500.0, "LENTA", 401), row("2026-12-20", -650.0, "LENTA", 401), row("2026-12-22", -300.0, "LENTA", 401), from = "2026-12-20"),
         )
-        assertEquals(listOf(RowFate.KNOWN, RowFate.PLAN, RowFate.PLAN), sorted.rows.map { it.fate })
-        assertEquals(rub("5450"), op("r7-2026-12-19").amount, "4 500 из первой и 950 из второй")
-        assertTrue(budget.oneOffs.isEmpty())
+        assertEquals(listOf(RowFate.KNOWN, RowFate.NEW, RowFate.NEW), sorted.rows.map { it.fate })
+        assertEquals(rub("5450"), spent("r7-2026-12-19"), "4 500 из первой и 950 из второй")
+        assertEquals(rub("5450"), food("2026-12-19", "2026-12-25"))
     }
 
     @Test
@@ -283,8 +373,8 @@ class StatementSorterTest {
     fun sameTicketOnTwoCardsIsTwoTickets() {
         save(part(row("2026-12-15", -32.0, "Автобус", 402), row("2026-12-15", -3_490.0, "OZON", 501), row("2026-12-16", -870.0, "Аптека", 501)))
         val sorted = save(part(row("2026-12-15", -32.0, "Автобус", 402), row("2026-12-17", -1_100.0, "Wildberries", 501), account = "Карта Ани"))
-        assertEquals(RowFate.PLAN, sorted.fate(1))
-        assertEquals(rub("64"), op("r8-2026-12-14").amount)
+        assertEquals(RowFate.NEW, sorted.fate(1), "у каждой карты свой билет — спрашивать не о чем")
+        assertEquals(rub("64"), spent("r8-2026-12-14"))
     }
 
     @Test
@@ -331,11 +421,36 @@ class StatementSorterTest {
     fun saidInTheChatAndThenInTheStatement() {
         val said = StatementPart(MANUAL, LocalDate(2026, 12, 27), LocalDate(2026, 12, 27), listOf(StatementRow(LocalDate(2026, 12, 27), -320_000, "")))
         save(said, answers = mapOf(1 to RowAnswer(category = 401)))
-        assertEquals(rub("3200"), op("r7-2026-12-26").amount)
+        assertEquals(rub("3200"), spent("r7-2026-12-26"))
+        assertEquals("", budget.oneOffs.single().note, "это слова человека, а не выписка")
         val sorted = save(part(row("2026-12-28", -3_200.0, "PYATEROCHKA 1234", 401), row("2026-12-26", -800.0, "MAGNIT", 401)))
-        assertEquals(listOf(RowFate.KNOWN, RowFate.PLAN), sorted.rows.map { it.fate })
-        assertEquals(rub("4000"), op("r7-2026-12-26").amount)
-        assertEquals(rub("2500"), oneOff("Остаток плана").amount)
+        assertEquals(listOf(RowFate.KNOWN, RowFate.NEW), sorted.rows.map { it.fate })
+        assertEquals(rub("4000"), spent("r7-2026-12-26"))
+        assertEquals(rub("2500"), op("r7-2026-12-26").amount)
+    }
+
+    @Test
+    fun roundSumFromTheChatGetsTheBankOne() {
+        val said = StatementPart(MANUAL, LocalDate(2026, 12, 27), LocalDate(2026, 12, 27), listOf(StatementRow(LocalDate(2026, 12, 27), -320_000, "продукты")))
+        save(said, answers = mapOf(1 to RowAnswer(category = 401)))
+        val rows = part(row("2026-12-27", -3_187.4, "PYATEROCHKA 1234", 401))
+        val asked = sort(rows).rows[0]
+        assertEquals(RowFate.ASK, asked.fate, "3 200 и 3 187,40 — та же покупка или ещё одна?")
+        save(rows, answers = mapOf(1 to RowAnswer(operation = asked.hint!!.ref)))
+        assertEquals(rub("3187.40"), budget.oneOffs.single().amount)
+        assertEquals(1, saved.size, "о словах из чата больше не помним: теперь это строка банка")
+        assertEquals(RowFate.KNOWN, sort(rows).fate(1))
+    }
+
+    @Test
+    fun weekMarkedInTheAppAndASpendingFromTheChat() {
+        budget = budget.apply(budget.setStatus(op("r7-2026-12-19"), OpStatus.FACT))
+        val said = StatementPart(MANUAL, LocalDate(2026, 12, 20), LocalDate(2026, 12, 20), listOf(StatementRow(LocalDate(2026, 12, 20), -90_000, "")))
+        assertEquals(RowFate.KNOWN, sort(said, answers = mapOf(1 to RowAnswer(category = 401))).fate(1), "входит в отмеченное или сверх — спросим")
+        val sorted = save(said, answers = mapOf(1 to RowAnswer(category = 401, another = true)))
+        assertTrue(sorted.budgets.isEmpty())
+        assertEquals(rub("6500"), op("r7-2026-12-19").amount, "отметка не меняется")
+        assertEquals(rub("7400"), food("2026-12-19", "2026-12-25"))
     }
 
     // --- Возвраты и свои счета ---
@@ -372,7 +487,18 @@ class StatementSorterTest {
     @Test
     fun refundInsideTheWeekReducesTheWeek() {
         save(part(row("2026-12-19", -4_000.0, "LENTA", 401), row("2026-12-21", 600.0, "Возврат LENTA", 401)))
-        assertEquals(rub("3400"), op("r7-2026-12-19").amount)
+        assertEquals(rub("3400"), spent("r7-2026-12-19"))
+    }
+
+    @Test
+    fun refundUnderAnotherNameFindsItsPurchase() {
+        val rows = part(row("2026-12-15", -3_490.0, "OZON", 501), row("2026-12-18", 1_490.0, "Возврат по операции 15.12", 501))
+        assertEquals(listOf(RowFate.NEW, RowFate.ASK), sort(rows).rows.map { it.fate }, "деньги пришли — что это, скажет человек")
+        val sorted = save(rows, answers = mapOf(2 to RowAnswer(category = 501)))
+        assertEquals(listOf(RowFate.NEW, RowFate.REFUND), sorted.rows.map { it.fate })
+        assertEquals(1, sorted.rows[1].pair)
+        assertEquals(rub("2000"), budget.oneOffs.single().amount)
+        assertTrue(sort(rows).rows.all { it.fate == RowFate.KNOWN })
     }
 
     @Test
@@ -381,17 +507,30 @@ class StatementSorterTest {
         val refund = part(row("2026-12-22", 600.0, "Возврат товара", 401), from = "2026-12-21")
         assertEquals(RowFate.ASK, sort(refund).fate(1), "деньги пришли — что это, скажет человек")
         save(refund, answers = mapOf(1 to RowAnswer(category = 401)))
-        assertEquals(rub("3400"), op("r7-2026-12-19").amount)
+        assertEquals(rub("3400"), spent("r7-2026-12-19"))
+        assertEquals(RowFate.KNOWN, sort(refund).fate(1))
     }
 
     @Test
     fun refundForAnOlderPurchase() {
         save(part(row("2026-12-15", -3_490.0, "OZON", 501), to = "2026-12-16"))
         val ref = "o${budget.oneOffs.single().id}"
-        val refund = part(row("2026-12-20", 1_000.0, "Возврат OZON", 501), from = "2026-12-17")
-        assertEquals(RowFate.ASK, sort(refund).fate(1))
-        save(refund, answers = mapOf(1 to RowAnswer(operation = ref)))
+        val known = part(row("2026-12-20", 1_000.0, "Возврат OZON", 501), from = "2026-12-17")
+        assertEquals(RowFate.PLAN to ref, sort(known).rows[0].let { it.fate to it.operation?.ref }, "место знакомое — покупку находим сами")
+        save(known)
         assertEquals(rub("2490"), budget.oneOffs.single().amount)
+        val other = part(row("2026-12-23", 90.0, "Зачисление", 501), from = "2026-12-21")
+        assertEquals(RowFate.ASK, sort(other).fate(1))
+        save(other, answers = mapOf(1 to RowAnswer(operation = ref)))
+        assertEquals(rub("2400"), budget.oneOffs.single().amount)
+    }
+
+    @Test
+    fun refundWithoutAPurchaseStaysAQuestion() {
+        val rows = part(row("2026-12-20", 1_000.0, "Возврат DNS", 501))
+        val sorted = sort(rows, answers = mapOf(1 to RowAnswer(category = 501)))
+        assertEquals(RowFate.ASK, sorted.fate(1), "покупки на такую сумму нет — спросим, за что вернули")
+        assertTrue("За какую покупку" in sorted.rows[0].why)
     }
 
     @Test

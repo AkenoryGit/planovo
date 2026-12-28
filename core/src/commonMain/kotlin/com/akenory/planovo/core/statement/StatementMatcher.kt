@@ -20,10 +20,15 @@ internal class StatementMatcher(
     private val today: LocalDate,
     private val ownKeys: Set<String>,
     days: ClosedRange<LocalDate>?,
-    known: (Int) -> Long?,
+    memory: StatementMemory,
 ) {
     private class Row(val id: Int, val statement: Int, val line: StatementLine, val key: String) {
+        /** Статья, в которой уверены: по прошлым выпискам и записям. */
         var category: Long? = null
+
+        /** Догадка помощника: платёж по ней узнаём, а про перевод и поступление спрашиваем. */
+        var guess: Long? = null
+        val likely: Long? get() = category ?: guess
         var group: ImportGroup? = null
         var amount = line.amount.abs()
         var refund = Money.ZERO
@@ -49,9 +54,14 @@ internal class StatementMatcher(
         val learned = Reconcile.learnedCategories(budget)
         rows = statements.flatMapIndexed { s, statement -> statement.lines.map { s to it } }.mapIndexed { i, (s, line) ->
             val key = Reconcile.merchantKey(line.text)
-            Row(i, s, line, key).apply { category = (known(i) ?: learned[key])?.takeIf { it.suits(kind) } }
+            Row(i, s, line, key).apply {
+                category = (memory.category(i) ?: learned[key])?.takeIf { it.suits(kind) }
+                guess = memory.guess(i)?.takeIf { it.suits(kind) }
+            }
         }
-        routes = PlanRoutes(budget, if (rows.isEmpty()) emptyList() else operations(rows.minOf { it.line.date }, rows.maxOf { it.line.date }), days)
+        val near = if (rows.isEmpty()) emptyList() else operations(rows.minOf { it.line.date }, rows.maxOf { it.line.date })
+        routes = PlanRoutes(budget, near, days, memory.isFilled)
+        near.filterTo(used, memory.isTaken)
     }
 
     /** Операции рядом с днями выписки и бюджеты периодов, которые она задевает: день бюджета может быть и в конце месяца. */
@@ -83,7 +93,7 @@ internal class StatementMatcher(
         merchant = Reconcile.merchant(row.line.text),
         key = row.key,
         question = row.question,
-        categoryId = row.category.takeIf { row.group != ImportGroup.OWN && row.group != ImportGroup.MERGED },
+        categoryId = row.likely.takeIf { row.group != ImportGroup.OWN && row.group != ImportGroup.MERGED },
         operation = row.operation,
         refund = row.refund,
         pair = row.pair,
@@ -91,10 +101,10 @@ internal class StatementMatcher(
         hint = row.hint,
     )
 
-    /** 1. Встречные пары между выписками: ушло с одной карты и пришло на другую. */
+    /** 1. Встречные пары между выписками: ушло с одной карты и пришло на другую. Покупка в знакомом месте — не перевод. */
     private fun ownPairs() {
         for (out in rows) {
-            if (out.group != null || out.kind != SectionKind.EXPENSE) continue
+            if (out.group != null || out.kind != SectionKind.EXPENSE || out.category != null && !Reconcile.isTransfer(out.line.text)) continue
             val income = rows.firstOrNull {
                 it.group == null && it.statement != out.statement && it.kind == SectionKind.INCOME && it.amount == out.amount &&
                     abs(it.line.date.epochDay - out.line.date.epochDay) <= 1
@@ -127,13 +137,13 @@ internal class StatementMatcher(
      * круглую сумму — может быть и другой тратой: спрашиваем. Совпало до копеек — узнаём и статью этого места.
      */
     private fun recorded() {
-        val facts = routes.operations.filter { it.status == OpStatus.FACT && it.amount > Money.ZERO && !routes.isBudget(it) }
+        val facts = routes.operations.filter { it.status == OpStatus.FACT && it.amount > Money.ZERO && it !in used && !routes.isBudget(it) }
         val matches = rows.filter { it.group == null }.flatMap { row -> facts.mapNotNull { op -> recordedAs(row, op) } }
             .sortedWith(compareBy({ !it.sure }, { !sameText(it.op.note, it.row.line.text) }, { it.row.daysTo(it.op) }, { it.row.differenceWith(it.op) }, { it.row.id }))
         assign(matches, ImportGroup.RECORDED, ImportQuestion.SAME)
-        val taught = rows.filter { it.group == ImportGroup.RECORDED && it.category == null && it.key.isNotEmpty() && !it.amount.isRound }
+        val taught = rows.filter { it.group == ImportGroup.RECORDED && it.likely == null && it.key.isNotEmpty() && !it.amount.isRound }
             .groupBy({ it.key to it.kind }, { it.operation!!.categoryId!! }).filterValues { it.distinct().size == 1 }
-        for (row in rows) if (row.group == null && row.category == null) {
+        for (row in rows) if (row.group == null && row.likely == null) {
             row.category = taught[row.key to row.kind]?.first()?.takeIf { it.suits(row.kind) }
         }
     }
@@ -147,7 +157,7 @@ internal class StatementMatcher(
             val same = sameText(op.note.substringAfterLast(Reconcile.NOTE_PREFIX), row.line.text) || days <= 1
             return if (difference == 0L && same) Match(row, op, sure = true) else null
         }
-        val related = row.category?.let { routes.isRelated(it, op.categoryId!!) } ?: true
+        val related = row.likely?.let { routes.isRelated(it, op.categoryId!!) } ?: true
         return when {
             related && (days <= 1 || !row.amount.isRound) -> Match(row, op, sure = true)
             related || days <= 1 || !row.amount.isRound -> Match(row, op, sure = false)
@@ -161,7 +171,7 @@ internal class StatementMatcher(
      * банк, важнее перевода на свою же карту, с которого их взяли.
      */
     private fun planned() {
-        val plans = routes.operations.filter { it.status == OpStatus.PLAN && it.amount > Money.ZERO && !routes.isBudget(it) }
+        val plans = routes.operations.filter { it.status == OpStatus.PLAN && it.amount > Money.ZERO && it !in used && !routes.isBudget(it) }
         fun matches(list: List<Row>) = list.flatMap { row -> plans.mapNotNull { op -> plannedAs(row, op) } }
             .sortedWith(compareBy({ !it.sure }, { it.row.daysTo(it.op) }, { it.row.differenceWith(it.op) }, { it.row.id }))
         assign(matches(rows.filter { it.group == null }), ImportGroup.PLAN, ImportQuestion.PLAN)
@@ -175,10 +185,10 @@ internal class StatementMatcher(
         val difference = row.differenceWith(op)
         val close = if (row.kind == SectionKind.EXPENSE) difference <= RUBLE else difference * INCOME_SHARE <= op.amount.kopecks
         if (!close) return null
-        val known = row.category
+        val known = row.likely
         if (known != null) return if (routes.isRelated(known, op.categoryId!!)) Match(row, op, sure = true) else null
         val named = namesPayment(row.line.text, budget.nameOf(op) + " " + budget.category(op.categoryId!!).name)
-        val exact = if (row.kind == SectionKind.EXPENSE) difference == 0L && !row.amount.isRound else !Reconcile.isPersonTransfer(row.line.text)
+        val exact = if (row.kind == SectionKind.EXPENSE) difference == 0L && !row.amount.isRound else !Reconcile.isTransfer(row.line.text)
         return Match(row, op, sure = named || exact)
     }
 
@@ -205,8 +215,8 @@ internal class StatementMatcher(
                 Reconcile.isCash(text) -> row.ask(ImportQuestion.CASH)
                 row.category != null -> Unit
                 row.kind == SectionKind.INCOME -> row.ask(ImportQuestion.INCOME)
-                Reconcile.isPersonTransfer(text) -> row.ask(ImportQuestion.PERSON)
-                else -> row.group = ImportGroup.NEW
+                Reconcile.isTransfer(text) -> row.ask(ImportQuestion.PERSON)
+                row.guess == null -> row.group = ImportGroup.NEW
             }
         }
     }
@@ -219,7 +229,7 @@ internal class StatementMatcher(
     /** 7. Статья известна: платёж той же статьи рядом, бюджет периода или новая трата. */
     private fun routed() {
         for (row in rows) {
-            val category = row.category
+            val category = row.likely
             if (row.group != null || category == null) continue
             when (val route = routes.route(row.line.date, row.amount, category) { it !in used }) {
                 is Route.Enter -> {
@@ -242,7 +252,7 @@ internal class StatementMatcher(
                 }
             }
         }
-        for (row in rows) if (row.group == ImportGroup.NEW && row.category != null) row.hint = sameSum(row)
+        for (row in rows) if (row.likely != null && (row.group == ImportGroup.NEW || row.question == ImportQuestion.PERSON)) row.hint = sameSum(row)
     }
 
     /** План на ту же сумму, но с другой статьёй: внесём покупкой, а план останется ждать. */

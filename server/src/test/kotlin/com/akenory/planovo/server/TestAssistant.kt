@@ -207,8 +207,12 @@ fun JsonObjectBuilder.items(name: String, vararg items: Map<String, Any>) {
     putJsonArray(name) { items.forEach { fields -> addJsonObject { fields.forEach { (k, v) -> put(k, element(v)) } } } }
 }
 
+/** Список номеров: `passed`, `operations`. */
+fun texts(vararg values: String): JsonArray = JsonArray(values.map(::JsonPrimitive))
+
 private fun element(value: Any): JsonElement = when (value) {
     is Boolean -> JsonPrimitive(value)
     is Number -> JsonPrimitive(value)
+    is List<*> -> texts(*value.map { it.toString() }.toTypedArray())
     else -> JsonPrimitive(value.toString())
 }

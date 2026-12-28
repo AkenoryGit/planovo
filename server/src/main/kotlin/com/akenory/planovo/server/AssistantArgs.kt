@@ -100,10 +100,10 @@ class Schema {
     fun choice(name: String, about: String, values: Collection<String>, need: Boolean = false) =
         field(name, "string", about, need) { putJsonArray("enum") { values.forEach { add(it) } } }
 
-    fun texts(name: String, about: String, values: Collection<String>) = field(name, "array", about, false) {
+    fun texts(name: String, about: String, values: Collection<String> = emptyList()) = field(name, "array", about, false) {
         putJsonObject("items") {
             put("type", "string")
-            putJsonArray("enum") { values.forEach { add(it) } }
+            if (values.isNotEmpty()) putJsonArray("enum") { values.forEach { add(it) } }
         }
     }
 

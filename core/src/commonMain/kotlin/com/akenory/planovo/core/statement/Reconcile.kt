@@ -32,8 +32,8 @@ object Reconcile {
 
     /**
      * Сверить выписки с бюджетом. [ownKeys] — ключи описаний, которые человек назвал «мой счёт» (хранит телефон);
-     * [known] — статья строки по её номеру, если её уже знают (помощник); [days] — дни, за которые выписка полная:
-     * по умолчанию — от первой до последней строки, у уведомлений банка — таких дней нет.
+     * [days] — дни, за которые выписка полная: по умолчанию — от первой до последней строки, у уведомлений банка таких
+     * дней нет; [memory] — что известно о строках заранее.
      */
     fun review(
         budget: Budget,
@@ -41,8 +41,8 @@ object Reconcile {
         today: LocalDate,
         ownKeys: Set<String> = emptySet(),
         days: ClosedRange<LocalDate>? = fullDays(statements),
-        known: (Int) -> Long? = { null },
-    ): ImportReview = StatementMatcher(budget, statements, today, ownKeys, days, known).review()
+        memory: StatementMemory = StatementMemory(),
+    ): ImportReview = StatementMatcher(budget, statements, today, ownKeys, days, memory).review()
 
     private fun fullDays(statements: List<Statement>): ClosedRange<LocalDate>? {
         val lines = statements.filter { it.name != BankNotice.NAME }.flatMap { it.lines }
@@ -68,7 +68,7 @@ object Reconcile {
                 is ImportOutcome.Enter -> outcome.categoryId
                 ImportOutcome.Forgotten -> forgotten!!
                 is ImportOutcome.Mark -> {
-                    add(b.confirm(outcome.operation, item))
+                    add(b.confirm(outcome.operation, item.line.date, item.amount, item.bankNote))
                     null
                 }
                 is ImportOutcome.Ask, is ImportOutcome.Aside -> null
@@ -76,31 +76,37 @@ object Reconcile {
             val id = Ids.next()
             add(Change(oneOffs = mapOf(id to OneOff(id, item.line.date, item.amount, categoryId, OpStatus.FACT, note = item.bankNote))))
         }
-        for (rest in review.budgets(answers)) {
-            val op = rest.operation
-            if (op.status == OpStatus.FACT) {
-                // Неделю уже отметили «как в плане», а теперь известны сами покупки: внутри отметки остаётся остальное.
-                val left = if (rest.covered && closeRest) Money.ZERO else maxOf(Money.ZERO, op.amount - rest.entered)
-                add(b.setAmount(op, left))
-            } else if (rest.covered && closeRest && rest.left > Money.ZERO) {
-                val now = op.envelope!!.let { op.copy(envelope = it.copy(spent = it.spent + rest.entered)) }
-                add(b.closeRest(now))
-            }
-        }
+        for (use in review.budgets(answers)) add(b.settle(use, close = use.covered && closeRest))
         return total
     }
 
-    /** Платёж подтверждён банком: день и сумма — из выписки, описание — в заметку, по нему потом узнаём статью. */
-    private fun Budget.confirm(op: Operation, item: ImportItem): Change {
-        // Записано рукой: день покупки человек помнит лучше банка — меняем только сумму.
-        if (op.source == OperationSource.ONE_OFF && op.status == OpStatus.FACT) {
-            val sum = setAmount(op, item.amount)
-            return sum + apply(sum).setNote(op, listOf(op.note.trim(), item.bankNote).filter { it.isNotEmpty() }.joinToString("; "))
+    /**
+     * Бюджет периода после покупок выписки. Отмеченный «как в плане» уступает им место: внутри отметки остаётся остальное,
+     * иначе неделя посчиталась бы дважды. [close] — остальное не потратили.
+     */
+    fun Budget.settle(use: BudgetUse, close: Boolean): Change {
+        val op = use.operation
+        return when {
+            op.status == OpStatus.FACT -> setAmount(op, if (close) Money.ZERO else use.left)
+            close && use.left > Money.ZERO -> closeRest(op.envelope!!.let { op.copy(envelope = it.copy(spent = it.spent + use.entered)) })
+            else -> Change()
         }
-        return markPaid(op, item.line.date, item.amount, item.bankNote)
     }
 
-    private val ImportItem.bankNote: String get() = NOTE_PREFIX + line.text.take(NOTE_LIMIT)
+    /** Платёж подтверждён банком: день и сумма — из выписки, описание [note] — в заметку, по нему потом узнаём статью. */
+    fun Budget.confirm(op: Operation, day: LocalDate, amount: Money, note: String): Change {
+        // Записано рукой: день покупки человек помнит лучше банка — меняем только сумму.
+        if (op.source == OperationSource.ONE_OFF && op.status == OpStatus.FACT) {
+            val sum = setAmount(op, amount)
+            return sum + apply(sum).setNote(op, listOf(op.note.trim(), note).filter { it.isNotEmpty() }.joinToString("; "))
+        }
+        return markPaid(op, day, amount, note)
+    }
+
+    /** Заметка операции из выписки: пометка и описание, как у банка. */
+    fun bankNote(text: String): String = NOTE_PREFIX + text.take(NOTE_LIMIT)
+
+    private val ImportItem.bankNote: String get() = bankNote(line.text)
 
     /**
      * Статья по ключу описания — из последней по дате операции, внесённой или подтверждённой выпиской. «Не помню, на
@@ -158,6 +164,9 @@ object Reconcile {
     /** Перевод человеку: «перевод клиенту», телефон получателя или имя с буквой фамилии — «Сергей К.». */
     fun isPersonTransfer(text: String): Boolean = text.lowercase().let { saysPerson(it) || personName(it) != null }
 
+    /** Перевод вообще: человеку, на другую карту, по договору. Кому и за что — знает только хозяин. Комиссия — не перевод. */
+    fun isTransfer(text: String): Boolean = isPersonTransfer(text) || TRANSFER.containsMatchIn(text) && !FEE.containsMatchIn(text)
+
     private fun saysPerson(lower: String): Boolean =
         PERSON_WORDS.containsMatchIn(lower) || (lower.contains("перевод") && PHONE.containsMatchIn(lower))
 
@@ -171,6 +180,8 @@ object Reconcile {
     )
     private val CASH_WORDS = Regex("снятие наличн|выдача наличн|наличные в банкомате|\\batm\\b|банкомат")
     private val PERSON_WORDS = Regex("перевод (клиенту|по номеру|по сбп|через сбп|для )|сбп.*перевод|перевод.*сбп|перевод с карты на карту")
+    private val TRANSFER = Regex("перевод|perevod|p2p|c2c|card2card", RegexOption.IGNORE_CASE)
+    private val FEE = Regex("комисси|komissi|\\bfee\\b", RegexOption.IGNORE_CASE)
     private const val NAME = "(?:[а-яё-]{2,}\\s+){1,2}[а-яё]\\."
     private val NAMED_TRANSFER = Regex("перевод[:,.]?\\s+(?:от\\s+)?($NAME|[а-яё]\\.\\s*[а-яё-]{2,})")
     // Имя без слова «перевод» — только если в описании больше ничего нет.
