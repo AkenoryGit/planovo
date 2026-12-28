@@ -1,5 +1,6 @@
 package com.akenory.planovo.core.calc
 
+import com.akenory.planovo.core.edit.FORGOTTEN
 import com.akenory.planovo.core.model.Budget
 import com.akenory.planovo.core.model.Category
 import com.akenory.planovo.core.model.OpStatus
@@ -26,7 +27,8 @@ fun Budget.subcategories(parentId: Long): List<Category> =
 /**
  * Частые статьи для быстрого добавления (ТЗ 5.2, этап 25): что чаще записывают руками за последние [days] дней, затем
  * повседневные, затем остальные — по числу операций рядом с сегодня. Статьи, где одни регулярные платежи (кредит,
- * связь), — в конце: их отмечают в плане, а не вносят через «+».
+ * связь), — в конце, даже если платёж однажды внесли руками: их отмечают в плане, а не вносят через «+». «Не помню, на
+ * что» сюда не входит: это ответ на вопрос о прошлом, а не статья для новой траты.
  */
 fun Forecast.frequentCategories(kind: SectionKind, limit: Int = 7, days: Int = 30): List<Category> {
     val entered = HashMap<Long, Int>()
@@ -45,13 +47,15 @@ fun Forecast.frequentCategories(kind: SectionKind, limit: Int = 7, days: Int = 3
     val everyday = budget.everydayCategoryIds()
     val envelopes = budget.envelopeRules()
     val (budgets, payments) = budget.rules.partition { it.id in envelopes }
-    val onlyPayments = payments.mapTo(HashSet()) { budget.rootOf(it.categoryId).id } - budgets.mapTo(HashSet()) { budget.rootOf(it.categoryId).id }
+    // Повседневные — не платежи, даже если в плане у них одни ежегодные даты: подарки.
+    val onlyPayments = payments.mapTo(HashSet()) { budget.rootOf(it.categoryId).id } -
+        budgets.mapTo(HashSet()) { budget.rootOf(it.categoryId).id } - everyday
     val all = budget.topCategories(kind)
     val order = all.withIndex().associate { it.value.id to it.index }
-    return all.sortedWith(
-        compareByDescending<Category> { entered[it.id] ?: 0 }
+    return all.filterNot { it.name.equals(FORGOTTEN, ignoreCase = true) }.sortedWith(
+        compareBy<Category> { kind == SectionKind.EXPENSE && it.id in onlyPayments }
+            .thenByDescending { entered[it.id] ?: 0 }
             .thenByDescending { it.id in everyday }
-            .thenBy { kind == SectionKind.EXPENSE && it.id in onlyPayments }
             .thenByDescending { past[it.id] ?: 0 }
             .thenByDescending { future[it.id] ?: 0 }
             .thenBy { order[it.id] },

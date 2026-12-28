@@ -9,6 +9,7 @@ import com.akenory.planovo.core.calc.PlanMatchKind
 import com.akenory.planovo.core.calc.dailyAllowance
 import com.akenory.planovo.core.calc.dayOperations
 import com.akenory.planovo.core.calc.editedAmount
+import com.akenory.planovo.core.calc.frequentCategories
 import com.akenory.planovo.core.calc.isRunning
 import com.akenory.planovo.core.calc.isUsedUp
 import com.akenory.planovo.core.calc.lastCards
@@ -435,6 +436,26 @@ class Stage25Test {
         assertEquals(rub(6_800), f.of(FOOD, "2026-10-10").amount, "8 000 на неделю, из них 1 200 уже потрачено")
     }
 
+    // ——— Быстрые статьи в «+» и в вопросах по выписке ———
+
+    @Test
+    fun quickCategoriesAreForSpendingNotForPayments() {
+        // Квартплату и интернет внесли руками, на два вопроса ответили «Не помню» — траты всё равно впереди платежей.
+        // У подарков в плане только дни рождения, но это не платёж: их покупают.
+        val birthday = Rule(7, GIFTS, rub(3_000), Schedule.Yearly(11, 3), d("2026-11-03"))
+        val b = budget(
+            listOf(salary, rent, net, food, bus, dog, birthday),
+            listOf(
+                spent(1, "2026-10-12", 7_700, RENT), spent(2, "2026-10-12", 600, NET), spent(3, "2026-10-13", 650, NET),
+                spent(4, "2026-10-13", 3_000, THINGS), spent(5, "2026-10-13", 900, UNKNOWN), spent(6, "2026-10-13", 500, UNKNOWN),
+                spent(7, "2026-10-13", 1_000, GIFTS),
+            ),
+        ).let { it.copy(categories = it.categories + Category(GIFTS, 3, "Подарки") + Category(UNKNOWN, 4, FORGOTTEN)) }
+        val f = b.on("2026-10-14")
+        assertEquals(listOf(GIFTS, THINGS, BUS, FOOD, DOG, NET, RENT), f.frequentCategories(SectionKind.EXPENSE).map { it.id })
+        assertEquals(listOf(GIFTS, THINGS, BUS), f.frequentCategories(SectionKind.EXPENSE, limit = 3).map { it.id })
+    }
+
     private companion object {
         const val SALARY = 1L
         const val RENT = 2L
@@ -443,6 +464,8 @@ class Stage25Test {
         const val CAFE = 11L
         const val BUS = 12L
         const val DOG = 13L
+        const val GIFTS = 14L
         const val THINGS = 20L
+        const val UNKNOWN = 30L
     }
 }
