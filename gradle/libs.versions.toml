@@ -33,6 +33,8 @@ firebaseBom = "33.7.0"
 fragment = "1.8.5"
 # Сервер (модуль server, этап 10)
 ktor = "3.1.3"
+# Ktor 3.1.3 берёт Netty 4.1.119 с известными уязвимостями разбора запросов — на сервере поднята до исправленной 4.1.
+netty = "4.1.142.Final"
 postgresql = "42.7.5"
 hikari = "5.1.0"
 logback = "1.5.16"
@@ -74,6 +76,7 @@ firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core", version.ref = "ktor" }
 ktor-server-netty = { group = "io.ktor", name = "ktor-server-netty", version.ref = "ktor" }
+netty-bom = { group = "io.netty", name = "netty-bom", version.ref = "netty" }
 ktor-server-content-negotiation = { group = "io.ktor", name = "ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-server-websockets = { group = "io.ktor", name = "ktor-server-websockets", version.ref = "ktor" }
 ktor-server-status-pages = { group = "io.ktor", name = "ktor-server-status-pages", version.ref = "ktor" }
