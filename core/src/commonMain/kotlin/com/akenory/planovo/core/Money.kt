@@ -29,7 +29,7 @@ value class Money(val kopecks: Long) : Comparable<Money> {
 
     fun abs(): Money = if (kopecks < 0) Money(-kopecks) else this
 
-    /** Тысячи рублей с округлением: «−264» (для сетки месяца). */
+    /** Тысячи рублей с округлением: «−120» (для сетки месяца). */
     fun thousands(): String {
         val t = (abs(kopecks) + 50_000) / 100_000
         return (if (kopecks < 0 && t > 0) MINUS else "") + groupThousands(t)
@@ -52,8 +52,8 @@ value class Money(val kopecks: Long) : Comparable<Money> {
     }
 
     /**
-     * Коротко для целей («осталось 1,43 млн»): от миллиона — миллионы с двумя знаками без лишних нулей
-     * («1,43 млн», «1,4 млн», «2 млн»), от тысячи — тысячи («340 тыс»), меньше — рубли («850 ₽»).
+     * Коротко для целей («осталось 1,25 млн»): от миллиона — миллионы с двумя знаками без лишних нулей
+     * («1,25 млн», «1,4 млн», «2 млн»), от тысячи — тысячи («340 тыс»), меньше — рубли («850 ₽»).
      */
     fun formatBrief(): String {
         val rub = (abs(kopecks) + 50) / 100
@@ -67,7 +67,7 @@ value class Money(val kopecks: Long) : Comparable<Money> {
         return "$minus${groupThousands(whole)}${if (fraction.isEmpty()) "" else ",$fraction"}${NBSP}млн"
     }
 
-    /** Коротко, для графика и виджета (ТЗ 7): «−264 тыс ₽»; до тысячи — рубли: «−850 ₽». */
+    /** Коротко, для графика и виджета (ТЗ 7): «−120 тыс ₽»; до тысячи — рубли: «−850 ₽». */
     fun formatCompact(): String =
         if (abs(kopecks) < 99_950) format() else "${thousands()}${NBSP}тыс$NBSP₽"
 

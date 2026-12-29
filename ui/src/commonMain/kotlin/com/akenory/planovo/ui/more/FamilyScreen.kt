@@ -300,7 +300,7 @@ private fun AccountPart(ui: FamilyUi, actions: FamilyActions, onDelete: () -> Un
                 value = ui.draft.name,
                 onValueChange = actions.setName,
                 label = { Text("Как вас подписывать") },
-                supportingText = { Text("видно в семье: «Внесла Марина»") },
+                supportingText = { Text("видно в семье: «Внесла Аня»") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (ui.draft.name.isNotBlank() && !ui.busy) actions.saveName() }),
@@ -314,7 +314,7 @@ private fun AccountPart(ui: FamilyUi, actions: FamilyActions, onDelete: () -> Un
             PenButton(onClick = actions.report) { Text("Сообщить о проблеме") }
             PenButton(onClick = onDelete, enabled = !ui.busy, colors = InkButtons.danger()) { Text("Удалить аккаунт") }
         }
-        Hint("«Сообщить о проблеме» — журнал последних обменов без сумм: пришлите его в чат.")
+        Hint("«Сообщить о проблеме» — журнал последних обменов без сумм. Отправьте его тому, кто дал вам приложение.")
     }
 }
 
@@ -325,7 +325,7 @@ private fun SignInPart(ui: FamilyUi, actions: FamilyActions) {
     val d = ui.draft
     Hint(
         "Общий бюджет на двоих: у каждого свой вход, правки одного появляются у другого. " +
-            "Без входа Planovo работает как сейчас — только на этом телефоне.",
+            "Без входа Planovo работает только на этом телефоне.",
     )
     if (ui.link != null) {
         Sticky(Modifier.fillMaxWidth(), border = LocalSemanticColors.current.warning) {
@@ -374,7 +374,7 @@ private fun SignInPart(ui: FamilyUi, actions: FamilyActions) {
                 value = d.name,
                 onValueChange = actions.setName,
                 label = { Text("Как вас подписывать") },
-                supportingText = { Text("видно в семье: «Внесла Марина»; если уже входили — можно не писать") },
+                supportingText = { Text("видно в семье: «Внесла Аня»; если уже входили — можно не писать") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (d.codeComplete && !ui.busy) actions.signIn() }),

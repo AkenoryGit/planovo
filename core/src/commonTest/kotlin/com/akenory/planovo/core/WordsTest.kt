@@ -59,11 +59,11 @@ class WordsTest {
 
     @Test
     fun compactMoney() {
-        assertEquals("−264", rub(-264_229).thousands())
+        assertEquals("−120", rub(-120_229).thousands())
         assertEquals("60", rub(59_704).thousands())
         assertEquals("0", rub(-499).thousands(), "меньше половины тысячи — ноль без минуса")
         assertEquals("−1${nb}250", rub(-1_250_000).thousands())
-        assertEquals("−264${nb}тыс$nb₽", rub(-264_229).formatCompact())
+        assertEquals("−120${nb}тыс$nb₽", rub(-120_229).formatCompact())
         assertEquals("−850$nb₽", rub(-850).formatCompact())
         assertEquals(rub(5), rub(-5).abs())
 
@@ -73,17 +73,17 @@ class WordsTest {
         assertEquals("0$nb₽", Money(-40).formatShort(), "меньше половины рубля — ноль без минуса")
         assertEquals("1${nb}тыс", Money(99_960).formatShort(), "999,60 ₽ — уже тысяча")
         assertEquals("23${nb}тыс", rub(23_400).formatShort())
-        assertEquals("−264${nb}тыс", rub(-264_229).formatShort())
+        assertEquals("−120${nb}тыс", rub(-120_229).formatShort())
         assertEquals("1${nb}млн", rub(999_600).formatShort())
         assertEquals("−1,3${nb}млн", rub(-1_250_000).formatShort())
         assertEquals("12${nb}млн", rub(12_340_000).formatShort())
         assertEquals("1${nb}250${nb}млн", rub(1_250_000_000).formatShort())
 
-        // Цели: «осталось 1,43 млн».
-        assertEquals("1,43${nb}млн", rub(1_434_700).formatBrief())
+        // Цели: «осталось 1,25 млн».
+        assertEquals("1,25${nb}млн", rub(1_254_700).formatBrief())
         assertEquals("1,4${nb}млн", rub(1_396_000).formatBrief())
         assertEquals("2${nb}млн", rub(1_999_000).formatBrief())
-        assertEquals("8,54${nb}млн", rub(8_543_304).formatBrief())
+        assertEquals("6,18${nb}млн", rub(6_183_304).formatBrief())
         assertEquals("450${nb}тыс", rub(450_000).formatBrief())
         assertEquals("850$nb₽", rub(850).formatBrief())
     }

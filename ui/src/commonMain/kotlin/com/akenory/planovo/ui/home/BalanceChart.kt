@@ -383,7 +383,7 @@ private fun niceStep(rangeKopecks: Long): Long {
 
 private fun ceilDiv(a: Long, b: Long): Long = -(-a).floorDiv(b)
 
-/** «−264 тыс», «0», «850». */
+/** «−120 тыс», «0», «850». */
 private fun axisMoney(kopecks: Long): String {
     val m = Money(kopecks)
     return if (kotlin.math.abs(kopecks) >= 100_000) "${m.thousands()} тыс" else m.format().removeSuffix("₽").trim()

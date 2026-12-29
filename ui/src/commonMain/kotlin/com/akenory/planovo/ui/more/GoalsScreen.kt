@@ -160,7 +160,7 @@ private fun NowBlock(goals: Goals) {
             }
         }
         else -> Text(
-            "Дальше — копилки на море и развитие и капитал: их Planovo пока не меряет. Ипотеки и подушка — ниже.",
+            "Дальше — копилки на отдых и капитал: их Planovo пока не меряет. Ипотеки и подушка — ниже.",
             style = MaterialTheme.typography.bodyLarge,
         )
     }
@@ -507,7 +507,7 @@ private fun LadderBlock(goals: Goals) {
     val semantic = LocalSemanticColors.current
     Column(Modifier.sheetText()) {
         SectionTitle("Лестница")
-        Text("Ступени семьи — из плана «Финансы». Первые три Planovo отмечает сам.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
+        Text("Первые три ступени Planovo отмечает сам.", style = MaterialTheme.typography.bodySmall, color = n.pencil)
     }
     LEVEL_TITLES.forEachIndexed { i, (title, goal) ->
         val number = i + 1
@@ -541,7 +541,7 @@ private fun LadderBlock(goals: Goals) {
     }
 }
 
-/** «ипотеки по графику — до 2055 · осталось 8,54 млн». */
+/** «ипотеки по графику — до 2046 · осталось 6,18 млн». */
 private fun mortgageLine(goals: Goals, money: (Money) -> String): String {
     val open = goals.mortgages.filter { !it.closed }
     if (open.isEmpty()) return "ипотеки закрыты"

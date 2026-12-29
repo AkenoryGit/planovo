@@ -164,7 +164,7 @@ data class WidgetModel(
         }
     }
 
-    /** «−264 тыс ₽» (ТЗ 7: на виджете — коротко) или точки. */
+    /** «−120 тыс ₽» (ТЗ 7: на виджете — коротко) или точки. */
     fun money(m: Money?, showPlus: Boolean = false): String = when {
         m == null -> "—"
         hide -> "•••••"

@@ -71,7 +71,7 @@ interface FamilyBackend {
         error("Вход с Apple — только на iPhone")
     }
 
-    /** Имя, которое видят в семье («Внесла Марина»). */
+    /** Имя, которое видят в семье («Внесла Аня»). */
     suspend fun rename(name: String) {}
 
     suspend fun createFamily()
