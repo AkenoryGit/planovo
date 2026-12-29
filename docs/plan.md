@@ -236,8 +236,8 @@ Claude — сначала то, что заметно сразу (новая г�
       `CrashReporterTest`, TalkBack); клиент — `PlanovoApi.crash`; сервер 0.6.0 — схема 3 `crash_reports`,
       `Crashes.kt` (`POST /crash`, `GET /admin/crashes`, чистка 90 дней; `CrashTest`), отпечаток ключа —
       `deploy/setup.sh`; workflow «Сбои» в `planovo-archive` (ключ — `crashes/ADMIN_KEY.txt`, старые workflow из
-      вершины архива убраны); правило для Claude — `CLAUDE.md`. Дмитрию: включить Issues в `planovo-archive`
-      (Settings → General → Features). Проверка — сборками в конце этапа и выкладкой сервера.
+      вершины архива убраны); правило для Claude — `CLAUDE.md`. Issues в `planovo-archive` включены 29.12.
+      Проверка — сборками в конце этапа и выкладкой сервера.
 - [x] 14.6 Релиз Android — только при зелёных тестах данных и приложения (`build.yml`: шаг «Снимки экранов» —
       `id: app_tests`, снимки доходят и при красных тестах, тогда отметка «Релиз: … не выпущена»).
 - [x] 14.7 Закрытая проверка в `planovo-archive`: расчёт на настоящей таблице Димы — по кнопке перед выпуском
