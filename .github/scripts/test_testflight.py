@@ -38,6 +38,7 @@ class Apple:
         self.review = {"planovo": {}, "donor": dict(PRIVATE)}
         self.changes = []
         self.refuse = 0
+        self.stranger = 0
 
     def answer(self, method, path, query, body):
         item = lambda kind, key, attributes: {"type": kind, "id": key, "attributes": attributes}
@@ -110,8 +111,13 @@ class Handler(BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(size)) if size else None
         try:
+            if apple.stranger:
+                apple.stranger -= 1
+                raise PermissionError
             data = apple.answer(self.command, url.path, {k: v[0] for k, v in parse_qs(url.query).items()}, body)
             code, answer = (200, {"data": data}) if data is not None else (204, None)
+        except PermissionError:
+            code, answer = 401, {"errors": [{"code": "NOT_AUTHORIZED", "title": "Authentication credentials are missing or invalid."}]}
         except ValueError as e:
             code, answer = 422, {"errors": [{"code": "ENTITY_UNPROCESSABLE", "detail": str(e)}]}
         self.send_response(code)
@@ -152,6 +158,13 @@ assert "открывать сборку некому" in run("people", VERSION, 
 out = run("invite", "--dry")
 assert out.count("сделал бы") == 8 and "на проверку Apple" in out, out
 assert apple.changes == [], apple.changes
+
+# Случайный отказ в доступе — повтор; ключ и правда не подходит — ошибка, а не бесконечные попытки.
+apple.stranger = 2
+assert "Групп: 1" in run("status") and apple.stranger == 0
+apple.stranger = 99
+assert "NOT_AUTHORIZED" in run("status", code=1)
+apple.stranger = 0
 
 # 2. Приглашение: Apple с первого раза не берёт — повторяем; группа, сборка, ссылка с пределом, сведения «Персоналки» целы.
 apple.refuse = 1

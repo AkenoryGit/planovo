@@ -73,7 +73,8 @@ STATES = {
 
 
 def token() -> str:
-    now = int(time.time())
+    # Минута назад: часы машины могут спешить, а подпись «из будущего» Apple не принимает.
+    now = int(time.time()) - 60
     payload = {"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"}
     return jwt.encode(payload, os.environ["ASC_KEY_P8"], algorithm="ES256",
                       headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
@@ -89,7 +90,8 @@ class ApiError(Exception):
 
 
 def call(method: str, path: str, params: dict | None = None, body: dict | None = None):
-    """Запрос к App Store Connect. Чтение при сбое связи или Apple и любой запрос при «слишком часто» — повторяются."""
+    """Запрос к App Store Connect. Повторяются: чтение — при сбое связи или у Apple; любой запрос — когда Apple его не
+    выполняла: «слишком часто» и 401 (бывает посреди удачных запросов с тем же ключом; повтор — с новой подписью)."""
     url = API + path + ("?" + urllib.parse.urlencode(params) if params else "")
     data = json.dumps(body).encode() if body is not None else None
     for attempt in range(1, 5):
@@ -107,7 +109,7 @@ def call(method: str, path: str, params: dict | None = None, body: dict | None =
             except ValueError:
                 pass
             failure = ApiError(e.code, " ".join(text.split())[:500])
-            again = e.code == 429 or (e.code >= 500 and method == "GET")
+            again = e.code in (401, 429) or (e.code >= 500 and method == "GET")
         except OSError as e:
             failure = ApiError(0, f"нет связи ({type(e).__name__})")
             again = method == "GET"
