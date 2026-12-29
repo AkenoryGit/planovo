@@ -1,0 +1,64 @@
+# TestFlight (этап 26, docs/plan.md): что там сейчас и разовое приглашение человека не из семьи.
+# Сборки выпускает «iPhone»; здесь — состояние и проба приглашения, без изменений: сами — в рабочей ветке, когда меняется
+# скрипт, и по кнопке. Кнопка с «invite» (только main, после «да» Дмитрия) — внешняя группа, проверка Apple и ссылка.
+# Репозиторий открытый: имена, почты и ссылка в журнал не попадают; ссылка — только зашифрованной (поле key).
+name: TestFlight
+
+on:
+  push:
+    branches: ['ccr-*']
+    paths:
+      - '.github/workflows/testflight.yml'
+      - '.github/scripts/testflight.py'
+      - '.github/scripts/test_testflight.py'
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'status — только посмотреть; invite — внешняя группа, проверка Apple и ссылка'
+        type: choice
+        options: [status, invite]
+        default: status
+      key:
+        description: 'Для invite: открытый ключ RSA (PEM в base64), которым зашифровать ссылку. Пусто — ссылку не печатать'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Состояние и приглашение
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Библиотеки
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
+            || python3 -m pip install --quiet --user pyjwt cryptography
+
+      - name: Проверка на подставном App Store Connect
+        run: python3 .github/scripts/test_testflight.py
+
+      - name: Состояние
+        run: python3 .github/scripts/testflight.py status
+
+      - name: Проба приглашения без изменений
+        if: inputs.what != 'invite'
+        run: python3 .github/scripts/testflight.py invite --dry
+
+      - name: Приглашение
+        if: inputs.what == 'invite' && github.ref == 'refs/heads/main'
+        env:
+          LINK_KEY: ${{ inputs.key }}
+        run: python3 .github/scripts/testflight.py invite

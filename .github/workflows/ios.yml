@@ -1,7 +1,8 @@
 # Planovo для iPhone в TestFlight без Mac Дмитрия (этап 14, docs/plan.md). Образец — workflow «iPhone» «Персоналки».
 # Машина Mac GitHub собирает архив, подписывает автоматически по ключу App Store Connect API (секреты ASC_KEY_ID,
 # ASC_ISSUER_ID, ASC_KEY_P8 — их задаёт Дмитрий; без них сборка пропускается), выгружает в TestFlight, а потом
-# обычная машина ждёт обработки Apple и добавляет сборку во внутреннюю группу «Семья» (переменная TESTFLIGHT_GROUP).
+# обычная машина ждёт обработки Apple и добавляет сборку во внутреннюю группу «Семья» (переменная TESTFLIGHT_GROUP),
+# а если есть внешняя группа — открывает и ей, людям не из семьи (этап 26).
 #
 # Когда: при выпуске версии (в main поменялся version.properties и есть release-notes/vX.Y.Z.md — как релиз Android),
 # по кнопке (Actions → «iPhone» → Run workflow) и по расписанию — если сборке в TestFlight осталось меньше 30 дней
@@ -237,3 +238,24 @@ jobs:
             || python3 -m pip install --quiet --user pyjwt cryptography
           python3 .github/scripts/testflight.py distribute "${{ needs.check.outputs.version }}" "${{ needs.check.outputs.build || needs.testflight.outputs.build }}" \
             || { echo "::error title=iPhone: группа::Сборка выгружена, но в группу не добавлена — App Store Connect → Planovo → TestFlight → сборка → «+» у групп"; exit 1; }
+
+  # Людям не из семьи сборка сама не приходит: нужны «Что проверить», проверка Apple и внешняя группа (этап 26).
+  # Внешних групп нет — задание ничего не делает. Не вышло — перезапустить только его, Mac не нужен.
+  people:
+    name: Сборка — внешним тестировщикам
+    needs: [check, testflight, group]
+    if: always() && needs.group.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Открыть
+        shell: bash
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
+            || python3 -m pip install --quiet --user pyjwt cryptography
+          python3 .github/scripts/testflight.py people "${{ needs.check.outputs.version }}" "${{ needs.check.outputs.build || needs.testflight.outputs.build }}"
