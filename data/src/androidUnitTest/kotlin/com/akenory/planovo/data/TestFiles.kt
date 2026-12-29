@@ -30,7 +30,7 @@ object TestFiles {
             {"id": 105, "section": 4, "name": "Старая статья", "archived": true}
           ],
           "rules": [
-            {"id": 1, "category": 102, "amount": 1336000, "schedule": {"type": "monthly", "day": 31},
+            {"id": 1, "category": 102, "amount": 1240000, "schedule": {"type": "monthly", "day": 31},
              "start": "2026-10-31", "count": 42, "lastAmount": 320887, "weekendShift": "previous", "title": "Кредит", "note": "27,9%"},
             {"id": 2, "category": 101, "amount": 1300000, "schedule": {"type": "weekly", "days": [1, 3, 6]},
              "start": "2026-10-25", "endDate": "2027-12-31", "note": "аванс"},

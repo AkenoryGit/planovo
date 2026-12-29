@@ -87,7 +87,7 @@ class PlanovoFileTest {
                 OneOff(2, d("2026-10-16"), rub(900), TestData.FOOD, OpStatus.SKIPPED, plannedAmount = rub(900)),
             ),
             purchases = listOf(Purchase(7, "Зимняя резина", rub(30_000), TestData.FOOD, 2, PurchaseStatus.PLANNED, d("2026-11-01"))),
-            adjustments = listOf(Adjustment(1, d("2026-10-20"), rub(-151_530), rub(-148_291), "сверка")),
+            adjustments = listOf(Adjustment(1, d("2026-10-20"), rub(-42_500), rub(-40_000), "сверка")),
             earners = listOf(
                 Earner(1, "Дима", setOf(DayOfWeek.TUESDAY, DayOfWeek.SUNDAY), productionCalendar = true, monthly = mapOf(YearMonth(2026, 10) to rub(120_000)), dailyFacts = mapOf(d("2026-10-01") to rub(3_210))),
             ),
@@ -100,10 +100,10 @@ class PlanovoFileTest {
 
     @Test
     fun readGivesFileInfo() {
-        val text = sample.replace("\"version\": 1,", "\"version\": 1, \"createdAt\": \"2026-10-08T17:24:15\", \"source\": \"Финансы_по_дням 2.0.xlsx\",")
+        val text = sample.replace("\"version\": 1,", "\"version\": 1, \"createdAt\": \"2026-10-08T17:24:15\", \"source\": \"Бюджет.xlsx\",")
         val doc = PlanovoFile.read(text)
         assertEquals("2026-10-08T17:24:15", doc.createdAt)
-        assertEquals("Финансы_по_дням 2.0.xlsx", doc.source)
+        assertEquals("Бюджет.xlsx", doc.source)
         assertEquals(1, doc.version)
         assertEquals(PlanovoFile.decode(text), doc.budget)
         val again = PlanovoFile.read(PlanovoFile.encode(doc.budget, createdAt = "2026-10-09T08:00:00", source = "Planovo 0.1.0"))

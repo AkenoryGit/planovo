@@ -187,7 +187,7 @@ class JournalTest {
             sections = mapOf(3L to Section(3, "Дети", SectionKind.EXPENSE, 4), 4L to null),
             categories = mapOf(30L to Category(30, 3, "Секция", parentId = 21, icon = "pool", color = 0xFF3F6FB5, order = 2, archived = true), 31L to null),
             purchases = mapOf(3L to Purchase(3, "Резина", rub(30_000), FOOD, 2, PurchaseStatus.PLANNED, d("2026-11-01"), "R16"), 4L to null),
-            adjustments = mapOf(2L to Adjustment(2, d("2026-10-11"), rub(-150_000), rub(-151_530), "сверка"), 3L to null),
+            adjustments = mapOf(2L to Adjustment(2, d("2026-10-11"), rub(-40_000), rub(-42_500), "сверка"), 3L to null),
             account = Account(d("2026-10-01"), rub(-16_899), rub(180_000)),
             settings = Settings(12, rub(1_000), rub(7_500)),
             earners = mapOf(

@@ -170,7 +170,7 @@ private fun fraction(have: Money, target: Money): Float =
     if (target <= Money.ZERO) 1f else (have.kopecks.toDouble() / target.kopecks).toFloat().coerceIn(0f, 1f)
 
 /**
- * Сумма и полоса: «Осталось 1 434 700 ₽ из 1 600 000 ₽», под ней — сколько пройдено процентами.
+ * Сумма и полоса: «Осталось 240 000 ₽ из 300 000 ₽», под ней — сколько пройдено процентами.
  * [showLeftOf] — подушка: «из 550 000 ₽» — это цель, а не начало пути.
  */
 @Composable
